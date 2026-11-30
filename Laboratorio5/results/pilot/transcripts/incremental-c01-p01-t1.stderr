@@ -1,6 +1,0 @@
-docker: Error response from daemon: mounts denied: 
-The path /tmp/lab05-harness/incremental-c01/ws is not shared from the host and is not known to Docker.
-You can configure shared paths from Docker -> Preferences... -> Resources -> File Sharing.
-See https://docs.docker.com/ for more info.
-
-Run 'docker run --help' for more information
