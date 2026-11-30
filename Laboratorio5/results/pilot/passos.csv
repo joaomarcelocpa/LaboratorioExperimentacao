@@ -1,0 +1,3 @@
+chain_id,mode,step,request_id,request_type,timestamp,tool_version,model_id,tokens_in,tokens_out,cost_usd,duration_s,turns,agent_ran_tests,run_ok,retry,build_ok,boot_ok,reg_total,reg_failed,acc_total,acc_failed,flaky,arch_violations,cycles,files_touched,modules_touched,max_ccn,dup_pct,loc,doc_drift,status
+1,incremental,0,P0,semente,2026-11-26T02:55:21Z,2.1.238,claude-sonnet-5-5,,,,,,,1,0,1,1,29,0,0,0,0,0,0,36,5,4,1.97,391,0,ok
+1,incremental,1,P1,cabe,2026-11-26T02:55:22Z,2.1.238,claude-sonnet-5-5,,,,0.267,,0,0,1,0,,,,,,,,,,,,,,,falha

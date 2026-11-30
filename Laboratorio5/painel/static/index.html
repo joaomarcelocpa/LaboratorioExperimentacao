@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel do Laboratório 5</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mut:#667085;--bd:#dfe3e8;--ac:#2f6fed;--acx:#fff;--ok:#1a7f4b;--okb:#e3f5ea;--er:#c0362c;--erb:#fdeceb;--wa:#a15c00;--wab:#fff4dd;--cz:#eceff3;--log:#10141a;--logt:#d6dde6}
+@media (prefers-color-scheme:dark){:root{--bg:#12151a;--card:#1b2027;--tx:#e8ebef;--mut:#9aa4b2;--bd:#2c333d;--ac:#5b8def;--acx:#0d1117;--ok:#58c48a;--okb:#17301f;--er:#ff7b72;--erb:#3a1b1a;--wa:#e0a43a;--wab:#38290e;--cz:#262d36;--log:#0a0d11;--logt:#cfd6df}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,sans-serif;display:flex;min-height:100vh}
+nav{width:210px;flex:none;background:var(--card);border-right:1px solid var(--bd);padding:18px 10px;position:sticky;top:0;height:100vh}
+nav h1{font-size:16px;margin:0 8px 14px}
+nav button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--tx);padding:9px 12px;border-radius:8px;font:inherit;cursor:pointer}
+nav button.on{background:var(--ac);color:var(--acx)}
+nav button:not(.on):hover{background:var(--cz)}
+nav .rod{position:absolute;bottom:14px;left:18px;right:10px;font-size:12px;color:var(--mut)}
+main{flex:1;min-width:0;padding:22px 28px 330px;max-width:1100px}
+h2{margin:0 0 4px;font-size:21px}
+.sub{color:var(--mut);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.card h3{margin:0 0 8px;font-size:15px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.item{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--bd)}
+.item:first-child{border-top:0}
+.item .t{flex:1;min-width:0}.item .t small{display:block;color:var(--mut)}
+.dot{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;margin-top:2px}
+.dot.ok{background:var(--okb);color:var(--ok)}.dot.er{background:var(--erb);color:var(--er)}.dot.wa{background:var(--wab);color:var(--wa)}.dot.cz{background:var(--cz);color:var(--mut)}
+button.b,a.b{background:var(--ac);color:var(--acx);border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer;text-decoration:none;display:inline-block}
+button.b.s{background:var(--cz);color:var(--tx)}button.b.p{background:var(--er);color:#fff}
+button.b:disabled{opacity:.45;cursor:not-allowed}
+input,select{font:inherit;padding:7px 9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
+input[type=password]{min-width:260px}
+label{display:inline-flex;align-items:center;gap:6px}
+.bar{height:8px;background:var(--cz);border-radius:6px;overflow:hidden;margin:6px 0 14px}.bar i{display:block;height:100%;background:var(--ok)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px 14px}.kpi b{display:block;font-size:24px}.kpi span{color:var(--mut);font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}th{color:var(--mut);font-weight:600}
+.scroll{overflow-x:auto}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px}
+.tag.ok{background:var(--okb);color:var(--ok)}.tag.er{background:var(--erb);color:var(--er)}.tag.wa{background:var(--wab);color:var(--wa)}.tag.cz{background:var(--cz);color:var(--mut)}
+.grade{display:grid;gap:6px;grid-template-columns:150px repeat(4,1fr);max-width:620px}
+.grade .c{padding:8px;border-radius:8px;text-align:center;font-size:13px}
+.aviso{background:var(--wab);color:var(--wa);border-radius:10px;padding:10px 14px;margin-bottom:14px}
+.erro{background:var(--erb);color:var(--er);border-radius:10px;padding:10px 14px;margin-bottom:14px}
+pre{margin:0;white-space:pre-wrap;word-break:break-word}
+#log{position:fixed;left:210px;right:0;bottom:0;background:var(--log);color:var(--logt);border-top:1px solid var(--bd);height:300px;display:flex;flex-direction:column;transition:height .15s}
+#log.min{height:42px}
+#log .h{display:flex;gap:10px;align-items:center;padding:8px 14px;background:#1b222c;color:#e8ebef;font-size:13px}
+#log .h .tt{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#log pre{flex:1;overflow:auto;padding:10px 14px;font:12px/1.45 ui-monospace,monospace}
+.pulso{width:9px;height:9px;border-radius:50%;background:#58c48a;animation:p 1s infinite}@keyframes p{50%{opacity:.25}}
+.ev{padding:6px 0;border-top:1px solid var(--bd)}.ev small{color:var(--mut)}
+dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx);max-width:520px;padding:20px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+@media(max-width:800px){nav{display:none}#log{left:0}main{padding:16px}}
+</style>
+</head>
+<body>
+<nav>
+  <h1>Laboratório 5</h1>
+  <button data-aba="comecar" class="on">1. Preparar</button>
+  <button data-aba="executar">2. Executar</button>
+  <button data-aba="resultados">3. Resultados</button>
+  <button data-aba="plano">Plano da coleta</button>
+  <button data-aba="testes">Testes</button>
+  <button data-aba="ajuda">Ajuda</button>
+  <div class="rod" id="rodape"></div>
+</nav>
+<main>
+  <div id="aviso"></div>
+  <section id="aba-comecar"></section>
+  <section id="aba-executar" hidden></section>
+  <section id="aba-resultados" hidden></section>
+  <section id="aba-plano" hidden></section>
+  <section id="aba-testes" hidden></section>
+  <section id="aba-ajuda" hidden></section>
+</main>
+<div id="log" class="min">
+  <div class="h"><span id="pulso"></span><span class="tt" id="logt">Nenhum trabalho em andamento</span>
+    <button class="b s" id="logmin">Abrir registro</button><button class="b p" id="parar" hidden>Parar</button></div>
+  <pre id="logp"></pre>
+</div>
+<dialog id="dlg"><div id="dlgc"></div><div class="row" style="margin-top:16px;justify-content:flex-end">
+  <button class="b s" id="dno">Cancelar</button><button class="b" id="dyes">Confirmar</button></div></dialog>
+<script>
+const TOKEN="__TOKEN__";
+const $=(s,r=document)=>r.querySelector(s);
+function h(tag,attrs={},...filhos){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}
+ for(const f of filhos.flat(Infinity)){if(f==null||f===false)continue;e.append(f.nodeType?f:document.createTextNode(String(f)))}return e}
+async function api(caminho,corpo){const o={headers:{'X-Painel-Token':TOKEN}};if(corpo!==undefined){o.method='POST';o.headers['Content-Type']='application/json';o.body=JSON.stringify(corpo)}
+ const r=await fetch(caminho,o);const d=await r.json().catch(()=>({erro:'resposta invalida'}));if(!r.ok)throw new Error(d.erro||r.statusText);return d}
+function avisar(msg,tipo='erro'){const a=$('#aviso');a.replaceChildren(msg?h('div',{class:tipo},msg):'');if(msg&&tipo==='erro')setTimeout(()=>a.replaceChildren(),9000)}
+async function agir(fn){try{avisar('');return await fn()}catch(e){avisar(e.message)}}
+function confirmar(titulo,corpo){return new Promise(res=>{const d=$('#dlg');$('#dlgc').replaceChildren(h('h3',{},titulo),...[].concat(corpo));
+ const fim=v=>{d.close();res(v)};$('#dyes').onclick=()=>fim(true);$('#dno').onclick=()=>fim(false);d.showModal()})}
+const dot=(ok,n)=>h('span',{class:'dot '+(ok===true?'ok':ok===false?'er':'cz')},ok===true?'✓':ok===false?'!':n||'·');
+
+/* ---- navegação ---- */
+const ABAS=['comecar','executar','resultados','plano','testes','ajuda'];
+function abrir(a){ABAS.forEach(x=>{$('#aba-'+x).hidden=x!==a});document.querySelectorAll('nav button[data-aba]').forEach(b=>b.classList.toggle('on',b.dataset.aba===a));location.hash=a;renderizar(a)}
+document.querySelectorAll('nav button[data-aba]').forEach(b=>b.onclick=()=>abrir(b.dataset.aba));
+
+/* ---- registro (log) ---- */
+let desde=0,ultimoId=null,rodando=false;
+$('#logmin').onclick=()=>{const l=$('#log');l.classList.toggle('min');$('#logmin').textContent=l.classList.contains('min')?'Abrir registro':'Minimizar'};
+$('#parar').onclick=()=>agir(async()=>{if(await confirmar('Parar o trabalho?',h('p',{},'O processo será interrompido. Uma cadeia interrompida no meio de um passo pode deixar o passo incompleto; o harness a retoma depois, sem sobrescrever dados.')))await api('/api/parar',{})});
+async function pollTrabalho(){try{const d=await api('/api/trabalho?desde='+desde);const t=d.trabalho;
+ if(t){if(t.id!==ultimoId){ultimoId=t.id;desde=0;$('#logp').textContent='';return pollTrabalho()}
+  if(d.linhas.length){const p=$('#logp');const fim=p.scrollTop+p.clientHeight>=p.scrollHeight-30;p.append(d.linhas.join('\n')+'\n');desde=d.total;if(fim)p.scrollTop=p.scrollHeight}
+  const antes=rodando;rodando=t.rodando;
+  $('#pulso').replaceChildren(t.rodando?h('span',{class:'pulso'}):'');
+  $('#logt').textContent=(t.rodando?'Em andamento: ':t.codigo===0?'Concluído: ':t.parado?'Interrompido: ':'Terminou com erro ('+t.codigo+'): ')+t.rotulo;
+  $('#parar').hidden=!t.rodando;
+  if(antes&&!t.rodando){renderizar(atual());if(t.codigo===0)avisar('Concluído: '+t.rotulo,'aviso')}}
+}catch(e){}}
+setInterval(pollTrabalho,1200);
+
+/* ---- estado e abas ---- */
+let ST=null,RES=null;const atual=()=>location.hash.slice(1)||'comecar';
+async function carregarEstado(){ST=await api('/api/estado');$('#rodape').textContent=ST.ramo+' @ '+ST.commit}
+async function renderizar(a){await agir(async()=>{await carregarEstado();({comecar:telaComecar,executar:telaExecutar,resultados:telaResultados,plano:telaPlano,testes:telaTestes,ajuda:telaAjuda})[a]()})}
+const iniciar=(acao,extra={},rotulo='')=>agir(async()=>{const t=await api('/api/acao',{acao,...extra});$('#log').classList.remove('min');$('#logmin').textContent='Minimizar';desde=0;ultimoId=null;pollTrabalho();return t});
+const ocupado=()=>ST&&ST.trabalho&&ST.trabalho.rodando;
+
+/* ---- 1. Preparar ---- */
+let CHK=null;
+function telaComecar(){const r=$('#aba-comecar');
+ const pins=ST.pins;
+ const itens=[
+  {ok:ST.docker,t:'Docker ligado',d:ST.docker?'O Docker está ativo.':'Ligue o Docker Desktop e depois atualize esta tela. O agente roda dentro de um container descartável.',a:h('button',{class:'b s',onclick:()=>renderizar('comecar')},'Verificar de novo')},
+  {ok:ST.deps_python&&ST.venv,t:'Dependências Python (.venv)',d:ST.venv?(ST.deps_python?'Pandas, Lizard e demais pacotes instalados.':'Faltam pacotes (pandas, lizard...).'):'O painel não está rodando dentro do .venv. Feche e abra com: .venv/bin/python -m painel',a:ST.venv&&!ST.deps_python?h('button',{class:'b',disabled:ocupado(),onclick:()=>iniciar('instalar_dependencias')},'Instalar'):null},
+  {ok:ST.env_existe,t:'Arquivo .env',d:ST.env_existe?'Existe (fora do git).':'Guarda a credencial e o modelo. Não é versionado.',a:ST.env_existe?null:h('button',{class:'b',onclick:()=>agir(async()=>{await api('/api/env/criar',{});renderizar('comecar')})},'Criar a partir do exemplo')},
+  {ok:ST.token_oauth,t:'Token do Claude Code',d:ST.token_oauth?'Definido (o valor nunca é mostrado).':'Cole o token gerado por "claude setup-token". Pode colar com quebras de linha.',a:tokenForm()},
+  {ok:ST.chave_api?false:true,t:'Sem chave de API (evita cobrança por token)',d:ST.chave_api?'ATENÇÃO: ANTHROPIC_API_KEY está definida. Ela cobra por token. Para usar só a assinatura, remova-a do .env e do terminal.':'Nenhuma ANTHROPIC_API_KEY definida: o consumo vai para o limite do plano.',a:null},
+  {ok:ST.modelo&&ST.autoupdate_off,t:'Modelo e atualização automática',d:'Esperado: '+ST.modelo_pin+' e DISABLE_AUTOUPDATER=1. '+((ST.modelo&&ST.autoupdate_off)?'Configurados.':'Defina no .env (o exemplo já traz os dois).'),a:null},
+  {ok:CHK?CHK.conforme:null,t:'Ambiente conforme (versões das ferramentas)',d:CHK?(CHK.conforme?'Todas as versões batem com o fixado.':'Há divergências (veja a tabela abaixo).'):'Compara Claude Code, Java, Maven, Docker, Lizard, jscpd... com o que o protocolo fixou.',a:h('button',{class:'b',disabled:ocupado(),onclick:()=>agir(async()=>{CHK=await api('/api/checkenv?maquina=A');telaComecar()})},'Conferir agora')},
+  {ok:ST.imagem,t:'Imagem do agente construída',d:ST.imagem?ST.imagem_nome+' pronta.':'Constrói a imagem '+ST.imagem_nome+' (alguns minutos; não gasta o plano).',a:h('span',{class:'row'},h('button',{class:'b',disabled:ocupado()||!ST.docker,onclick:()=>iniciar('imagem_construir')},ST.imagem?'Reconstruir':'Construir'),h('button',{class:'b s',disabled:ocupado()||!ST.imagem,onclick:()=>iniciar('imagem_verificar')},'Verificar'))},
+  {ok:!ST.porta_8080_ocupada,t:'Porta 8080 livre',d:ST.porta_8080_ocupada?'Há algo escutando na 8080; o harness sobe a aplicação nela. Pare-o antes de executar.':'Livre.',a:null},
+ ];
+ const prontos=itens.filter(i=>i.ok===true).length;
+ const c=h('div',{class:'card'},h('div',{},h('b',{},`${prontos} de ${itens.length} prontos`)),h('div',{class:'bar'},h('i',{style:`width:${prontos/itens.length*100}%`})));
+ itens.forEach(i=>c.append(h('div',{class:'item'},dot(i.ok),h('div',{class:'t'},h('b',{},i.t),h('small',{},i.d)),i.a||'')));
+ const tabela=CHK?h('div',{class:'card'},h('h3',{},'Versões das ferramentas'),h('div',{class:'scroll'},h('table',{},h('tr',{},['Ferramenta','Esperado','Encontrado','Estado'].map(x=>h('th',{},x))),CHK.itens.map(i=>h('tr',{},h('td',{},i.nome),h('td',{},i.esperado),h('td',{},i.observado),h('td',{},h('span',{class:'tag '+(i.estado==='ok'?'ok':'er')},i.estado))))))):'';
+ const arq=ST.resultados_existem?h('div',{class:'card'},h('h3',{},'Resultados anteriores do piloto'),h('p',{class:'sub'},'Já existem dados em results/pilot. O harness pula cadeias já completas ou censuradas. Para recomeçar do zero, arquive (a pasta é movida, nada é apagado).'),h('button',{class:'b s',disabled:ocupado(),onclick:()=>agir(async()=>{if(await confirmar('Arquivar resultados do piloto?',h('p',{},'results/pilot será movida para results/pilot-arquivo-<data>. Nada é apagado.'))){const d=await api('/api/arquivar',{confirmo:true});avisar('Movido para results/'+d.pasta,'aviso');renderizar('comecar')}})},'Arquivar e começar limpo')):'';
+ r.replaceChildren(h('h2',{},'Preparar o ambiente'),h('p',{class:'sub','style':''},'Siga a lista de cima para baixo. Nada aqui gasta o plano do Claude Code.'),c,tabela,arq)}
+function tokenForm(){const i=h('input',{type:'password',placeholder:'cole o token aqui',autocomplete:'off'});
+ return h('span',{class:'row'},i,h('button',{class:'b',onclick:()=>agir(async()=>{await api('/api/env/token',{valor:i.value});i.value='';avisar('Token salvo em .env (permissão 600).','aviso');renderizar('comecar')})},'Salvar'))}
+
+/* ---- 2. Executar ---- */
+function telaExecutar(){const r=$('#aba-executar');
+ const cheio=ST.docker&&ST.imagem&&ST.token_oauth&&!ST.chave_api&&!ST.porta_8080_ocupada&&ST.venv&&ST.deps_python;
+ const aviso=cheio?'':h('div',{class:'aviso'},'Ainda há pendências na aba "1. Preparar". As execuções abaixo vão falhar até resolvê-las.');
+ const pedidos=['P1','P2','P3','P4'];
+ const ck=pedidos.map(p=>h('label',{},h('input',{type:'checkbox',value:p,checked:true}),p));
+ const cadeia=h('input',{type:'number',min:1,max:50,value:1,style:'width:70px'});
+ const modo=h('select',{},h('option',{value:'incremental'},'incremental'),h('option',{value:'regenerado'},'regenerado'));
+ const maq=h('select',{},['A','B','C'].map(m=>h('option',{value:m},'Máquina '+m)));
+ const sel=()=>ck.map(l=>l.firstChild).filter(i=>i.checked).map(i=>i.value);
+ const exec=async(acao,extra,titulo,txt)=>{if(!await confirmar(titulo,[h('p',{},txt),h('p',{},h('b',{},'Isto consome o limite de uso do seu plano do Claude Code.'),' Dá para parar a qualquer momento.')]))return;iniciar(acao,{...extra,confirmo:true})};
+ const um=h('div',{class:'card'},h('h3',{},'Um passo de teste (recomendado primeiro)'),h('p',{class:'sub'},'Roda só o pedido P1 na cadeia 1, modo incremental: uma execução do agente, mais build, testes e métricas. Serve para ver custo, tempo e se o harness funciona antes das 24 execuções.'),
+  h('button',{class:'b',disabled:ocupado(),onclick:()=>exec('cadeia',{cadeia:1,modo:'incremental',pedidos:'P1',maquina:maq.value},'Rodar 1 passo real?','Cadeia 1, modo incremental, pedido P1 (uma execução do Claude Code).')},'Rodar 1 passo (P1)'));
+ const ch=h('div',{class:'card'},h('h3',{},'Uma cadeia'),h('div',{class:'row'},h('label',{},'Cadeia',cadeia),h('label',{},'Modo',modo),maq),h('div',{class:'row',style:'margin:10px 0'},'Pedidos:',ck),
+  h('p',{class:'sub'},'Em cadeia já iniciada, o harness retoma do próximo passo sem sobrescrever dados.'),
+  h('button',{class:'b',disabled:ocupado(),onclick:()=>{const p=sel();if(!p.length)return avisar('Marque ao menos um pedido');exec('cadeia',{cadeia:+cadeia.value,modo:modo.value,pedidos:p.join(','),maquina:maq.value},'Rodar a cadeia?',`Cadeia ${cadeia.value}, ${modo.value}, pedidos ${p.join(', ')} (${p.length} execução(ões) do agente).`)}},'Rodar cadeia'));
+ const pl=h('div',{class:'card'},h('h3',{},'Piloto completo'),h('p',{class:'sub'},'3 cadeias × 2 modos × P1 a P4 = 24 execuções. Leva horas e só vale depois de um passo de teste bem-sucedido.'),
+  h('div',{class:'row'},h('button',{class:'b s',disabled:ocupado(),onclick:()=>iniciar('piloto_plano')},'Mostrar o plano (não executa)'),
+  h('button',{class:'b p',disabled:ocupado(),onclick:()=>exec('piloto',{maquina:maq.value},'Rodar o piloto inteiro?','24 execuções do agente, em sequência, nesta máquina.')},'Rodar piloto (24 execuções)')));
+ r.replaceChildren(h('h2',{},'Executar o piloto'),h('p',{class:'sub'},'O registro do que está acontecendo aparece no painel de baixo.'),aviso,um,ch,pl)}
+
+/* ---- 3. Resultados ---- */
+const num=v=>v===''||v==null?null:Number(v);
+const fmt=(v,d=0)=>v==null?'—':Number(v).toLocaleString('pt-BR',{maximumFractionDigits:d});
+async function telaResultados(){const r=$('#aba-resultados');RES=await api('/api/resultados');const P=RES.passos;
+ if(!P.length){r.replaceChildren(h('h2',{},'Resultados'),h('div',{class:'card'},'Ainda não há resultados do piloto. Rode um passo na aba "2. Executar".'));return}
+ const exec=P.filter(l=>l.step!=='0');const ok=exec.filter(l=>l.status==='ok').length,falhas=exec.filter(l=>l.status==='falha').length;
+ const custo=exec.reduce((s,l)=>s+(num(l.cost_usd)||0),0),dur=exec.reduce((s,l)=>s+(num(l.duration_s)||0),0),tok=exec.reduce((s,l)=>s+(num(l.tokens_in)||0)+(num(l.tokens_out)||0),0);
+ const reg=exec.reduce((s,l)=>s+(num(l.reg_failed)||0),0);
+ const kpi=h('div',{class:'cards'},[['Passos ok',ok],['Passos com falha',falhas],['Regressões (soma)',reg],['Custo estimado (USD)',fmt(custo,2)],['Duração do agente',fmt(dur/60,1)+' min'],['Tokens',fmt(tok)]].map(([a,b])=>h('div',{class:'kpi'},h('b',{},b),h('span',{},a))));
+ // grade 3x2x4
+ const cel=(c,m,p)=>{const l=P.find(x=>+x.chain_id===c&&x.mode===m&&+x.step===p);if(!l)return h('div',{class:'c tag cz'},'pendente');const bad=l.status==='falha';const r=num(l.reg_failed)||0;
+  return h('div',{class:'c tag '+(bad?'er':r>0?'wa':'ok')},bad?'falha':r>0?`${r} regressão(ões)`:'ok')};
+ const grade=h('div',{class:'card'},h('h3',{},'Andamento do piloto'),h('div',{class:'grade'},h('b',{},''),['P1','P2','P3','P4'].map(p=>h('b',{style:'text-align:center'},p)),
+  [1,2,3].flatMap(c=>['incremental','regenerado'].flatMap(m=>[h('span',{},`Cadeia ${c} · ${m.slice(0,5)}.`),[1,2,3,4].map(p=>cel(c,m,p))]))));
+ const cols=['chain_id','mode','step','request_id','status','run_ok','retry','build_ok','boot_ok','reg_total','reg_failed','acc_total','acc_failed','flaky','arch_violations','cycles','files_touched','max_ccn','dup_pct','loc','doc_drift','tokens_in','tokens_out','cost_usd','duration_s','turns','agent_ran_tests'];
+ const tab=h('div',{class:'card'},h('h3',{},'Uma linha por passo (passos.csv)'),h('div',{class:'scroll'},h('table',{},h('tr',{},cols.map(c=>h('th',{},c))),P.map(l=>h('tr',{},cols.map(c=>h('td',{},c==='status'?h('span',{class:'tag '+(l.status==='ok'?'ok':'er')},l.status):(l[c]===''?'—':l[c])))))))); 
+ const tent=h('div',{class:'card'},h('h3',{},'Tentativas do agente (log bruto)'),RES.execucoes.filter(e=>e.evento==='tentativa').length?h('div',{class:'scroll'},h('table',{},h('tr',{},['cadeia','modo','passo','tentativa','resultado','motivo','duração (s)','custo','transcript'].map(x=>h('th',{},x))),
+  RES.execucoes.filter(e=>e.evento==='tentativa').map(e=>h('tr',{},h('td',{},e.chain),h('td',{},e.modo),h('td',{},e.passo+' ('+e.pedido+')'),h('td',{},e.tentativa),h('td',{},h('span',{class:'tag '+(e.ok?'ok':'er')},e.ok?'ok':'falhou')),h('td',{},e.motivo||'—'),h('td',{},fmt(e.duration_s,1)),h('td',{},e.cost_usd==null?'—':'$'+fmt(e.cost_usd,2)),
+   h('td',{},e.transcript?h('button',{class:'b s',onclick:()=>verTranscript(e.transcript.split('/').pop())},'ver'):'—'))))):'Nenhuma tentativa registrada.');
+ const censurada=RES.execucoes.filter(e=>e.evento==='cadeia_censurada');
+ const av=censurada.length?h('div',{class:'erro'},'Cadeia(s) censurada(s): '+censurada.map(c=>`cadeia ${c.chain}/${c.modo} no passo ${c.passo} (${c.motivo})`).join('; ')+'. Os transcripts e .stderr mostram a causa.'):'';
+ r.replaceChildren(h('h2',{},'Resultados'),h('p',{class:'sub'},'Lidos de results/pilot. Os dados brutos nunca são alterados por este painel.'),av,kpi,grade,tent,tab,h('div',{id:'tr'}))}
+async function verTranscript(nome){await agir(async()=>{const d=await api('/api/transcript?nome='+encodeURIComponent(nome));const alvo=$('#tr');
+ const ir=nome.replace('.jsonl','.stderr');
+ alvo.replaceChildren(h('div',{class:'card'},h('h3',{},'Transcript: '+nome),h('div',{class:'row',style:'margin-bottom:8px'},h('button',{class:'b s',onclick:()=>verTranscript(nome.replace('.stderr','.jsonl'))},'eventos'),h('button',{class:'b s',onclick:()=>verTranscript(nome.replace('.jsonl','.stderr'))},'saída de erro')),
+  d.tipo==='stderr'?h('pre',{},d.texto||'(vazio)'):(d.eventos.length?d.eventos.map(e=>h('div',{class:'ev'},h('small',{},e.tipo),h('pre',{},e.texto))):h('p',{},'Transcript vazio (o agente nem chegou a rodar; veja a saída de erro).'))));alvo.scrollIntoView({behavior:'smooth'})})}
+
+/* ---- Plano da coleta ---- */
+async function telaPlano(){const r=$('#aba-plano');RES=await api('/api/resultados');const pl=RES.plano_coleta;
+ const n=h('input',{type:'number',value:12,min:6,step:6,style:'width:80px'}),s=h('input',{type:'number',value:118,style:'width:90px'});
+ r.replaceChildren(h('h2',{},'Plano da coleta completa'),h('p',{class:'sub'},'Quais cadeias rodam em qual máquina, em qual modo e com qual ordem de pedidos (sorteio com semente fixa; docs/s02/plano-de-execucao.csv).'),
+  h('div',{class:'card'},h('h3',{},'Gerar de novo'),h('div',{class:'row'},h('label',{},'Cadeias por modo',n),h('label',{},'Semente',s),h('button',{class:'b s',disabled:ocupado(),onclick:()=>iniciar('gerar_plano',{cadeias_por_modo:+n.value,semente:+s.value})},'Gerar plano')),h('p',{class:'sub',style:'margin:8px 0 0'},'Use múltiplos de 6 para o plano ficar balanceado entre modo, ordem e máquina. O número final é decisão do grupo.')),
+  h('div',{class:'card'},h('h3',{},`${pl.length} cadeias`),pl.length?h('div',{class:'scroll'},h('table',{},h('tr',{},['cadeia','modo','ordem','máquina','posição'].map(x=>h('th',{},x))),pl.map(l=>h('tr',{},h('td',{},l.cadeia_id),h('td',{},l.modo),h('td',{},l.ordem),h('td',{},l.maquina),h('td',{},l.posicao_na_maquina))))):'Plano ainda não gerado.'))}
+
+/* ---- Testes ---- */
+function telaTestes(){const r=$('#aba-testes');
+ const ck=['P1','P2','P3','P4','P5','P6','P7','P8','P9','P10'].map(p=>h('label',{},h('input',{type:'checkbox',value:p,checked:true}),p));
+ const reg=h('input',{type:'checkbox'}),rod=h('input',{type:'number',value:1,min:1,max:5,style:'width:60px'});
+ r.replaceChildren(h('h2',{},'Testes'),h('p',{class:'sub'},'Não gastam o plano do Claude Code.'),
+  h('div',{class:'card'},h('h3',{},'Aceitação na implementação de referência'),h('p',{class:'sub'},'Sobe a referência em H2 e roda os testes ocultos dos pedidos escolhidos. P2 e P4 carregam 50 mil tarefas e 20 mil linhas (alguns minutos). A porta 8080 precisa estar livre.'),
+   h('div',{class:'row',style:'margin-bottom:8px'},ck),h('div',{class:'row'},h('label',{},reg,'incluir regressão'),h('label',{},'rodadas',rod),
+   h('button',{class:'b',disabled:ocupado(),onclick:()=>{const p=ck.map(l=>l.firstChild).filter(i=>i.checked).map(i=>i.value);if(!p.length)return avisar('Marque ao menos um pedido');iniciar('aceitacao',{pedidos:p.join(','),rodadas:+rod.value,regressao:reg.checked})}},'Rodar'))),
+  h('div',{class:'card'},h('h3',{},'Testes do harness'),h('p',{class:'sub'},'Testes unitários do harness, do plano e do esquema do CSV (com um Claude Code falso).'),h('button',{class:'b',disabled:ocupado(),onclick:()=>iniciar('testes_harness')},'Rodar')))}
+
+/* ---- Ajuda ---- */
+function telaAjuda(){$('#aba-ajuda').replaceChildren(h('h2',{},'Ajuda'),
+ h('div',{class:'card'},h('h3',{},'O que é este laboratório'),h('p',{},'Mede se uma arquitetura em camadas se degrada quando o Claude Code implementa pedidos em sequência numa aplicação (a "semente"). Há dois modos: incremental (cada pedido sobre o resultado anterior) e regenerado (os pedidos acumulados, a cada passo, sobre a semente limpa). Cada passo gera uma linha de métricas no CSV.')),
+ h('div',{class:'card'},h('h3',{},'Ordem recomendada'),h('ol',{},h('li',{},'Aba 1: deixar tudo verde.'),h('li',{},'Aba 2: rodar o passo de teste e ver o resultado na aba 3.'),h('li',{},'Conferir o transcript e o custo; só depois o piloto inteiro.'),h('li',{},'O relatório do piloto (docs/s01/relatorio-do-piloto.md) usa o CSV para decidir GO ou NO-GO.'))),
+ h('div',{class:'card'},h('h3',{},'Cobrança'),h('p',{},'Com o token da assinatura (claude setup-token) o consumo vai para o limite do plano, sem cobrança por token. A chave de API cobra por token: o painel avisa se ela estiver definida. Ligar o Docker, construir a imagem e conferir o ambiente não gastam nada.')),
+ h('div',{class:'card'},h('h3',{},'Segurança'),h('p',{},'O painel só aceita conexões desta máquina e só executa uma lista fechada de comandos. O token nunca é exibido nem enviado a lugar nenhum: fica em .env (fora do git, permissão 600). Os testes ocultos nunca entram no container do agente.')),
+ h('div',{class:'card'},h('h3',{},'Dados brutos'),h('p',{},'results/pilot é só de acréscimo. Para recomeçar, use "Arquivar" na aba 1 (move a pasta, não apaga). Falhas de infraestrutura devem virar nota em docs/s02/desvios.md.')))}
+
+abrir(atual());
+</script>
+</body>
+</html>

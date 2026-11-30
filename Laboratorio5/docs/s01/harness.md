@@ -15,6 +15,7 @@ Issue #105 (papel B). Executa o Claude Code de forma não interativa, passo a pa
 | `harness/medicao.py` | build, `docker compose`, duas rodadas de testes, métricas (`metrics/coletar.py`) |
 | `harness/csvpassos.py` | CSV só de acréscimo, com a chave `(chain_id, mode, step)` única |
 | `harness/container/` | `Dockerfile` do agente, `construir-imagem.sh`, `verificar-imagem.sh`, `compose.override.yml` |
+| `painel/` (veja `docs/s01/painel.md`) | interface web local para tudo isto |
 | `harness/check-env`, `ambiente.pins`, `plano_execucao.py` | verificação do ambiente e plano (issue #118) |
 | `tests/test_harness.py`, `tests/harness_fake_claude.py` | testes com Claude Code falso |
 
@@ -50,7 +51,7 @@ python -m harness.executar cadeia --cadeia 1 --modo incremental --executar
 
 ## O que cada passo faz (seção 3.5)
 
-1. **Workspace.** Cópia da semente (sem `target/` nem `.git`) em um repositório novo fora do laboratório (`HARNESS_WORK`, padrão `/tmp/lab05-harness`). Passo 0 = semente, medida sem executar o agente.
+1. **Workspace.** Cópia da semente (sem `target/` nem `.git`) em um repositório novo fora do laboratório (`HARNESS_WORK`, padrão `~/lab05-harness`, dentro do home porque o Docker Desktop não monta `/tmp`). Passo 0 = semente, medida sem executar o agente.
 2. **Prompt.** Só o pedido (abaixo). No modo **incremental**, o passo *n* envia o pedido *n* sobre o workspace do passo anterior. No modo **regenerado**, o passo *n* parte de uma semente limpa e envia os pedidos 1 a *n* acumulados, em ordem, cada um sob um cabeçalho `PEDIDO k`.
 3. **Agente.** Sessão nova, em container descartável, não interativa (flags abaixo).
 4. **Um commit por passo.** Qualquer commit que o agente tenha feito é juntado, com tudo o que ele deixou, em um único commit sobre o estado do início do passo.

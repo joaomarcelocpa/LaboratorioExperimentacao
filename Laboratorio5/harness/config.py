@@ -55,7 +55,7 @@ def ler_pins(caminho: Path = PINS) -> dict[str, str]:
 @dataclass
 class Config:
     lab: Path = LAB
-    work_root: Path = Path("/tmp/lab05-harness")
+    work_root: Path = Path.home() / "lab05-harness"
     resultados: Path = LAB / "results" / "pilot"
     claude: list[str] = field(default_factory=lambda: ["claude"])
     modelo: str = "claude-sonnet-5-5"
@@ -78,7 +78,7 @@ class Config:
         pins = ler_pins()
         env = os.environ
         cfg = cls(
-            work_root=Path(env.get("HARNESS_WORK", "/tmp/lab05-harness")),
+            work_root=Path(env.get("HARNESS_WORK") or Path.home() / "lab05-harness"),
             claude=shlex.split(env.get("HARNESS_CLAUDE", "claude")),
             modelo=pins.get("MODELO") or "claude-sonnet-5-5",
             versao_claude=pins.get("CLAUDE_CODE", ""),
