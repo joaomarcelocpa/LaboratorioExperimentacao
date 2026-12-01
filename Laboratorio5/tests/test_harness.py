@@ -410,3 +410,13 @@ def test_classificar_mensagem():
     assert agente.classificar_mensagem("API Error: 401 OAuth access token is invalid.") == "autenticacao"
     assert agente.classificar_mensagem("Claude AI usage limit reached") == "limite_de_uso"
     assert agente.classificar_mensagem("ordinary failure") is None
+
+
+def test_workspace_antigo_sem_linhas_no_csv_e_afastado_sem_apagar(tmp_path, env_fake):
+    ctx = contexto(tmp_path, ["P1"])
+    antigo = ctx.cfg.work_root / "incremental-c01" / "ws"
+    antigo.mkdir(parents=True)
+    (antigo / "resto.txt").write_text("de uma execucao anterior")
+    assert rodar_cadeia(ctx, 1, "incremental") == "completa"
+    guardados = list(ctx.cfg.work_root.glob("incremental-c01.antigo-*"))
+    assert len(guardados) == 1 and (guardados[0] / "ws" / "resto.txt").exists()

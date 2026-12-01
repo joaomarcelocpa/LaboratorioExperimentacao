@@ -47,6 +47,17 @@ def verificar_isolamento(ws: Path, ocultas: tuple[Path, ...] = PASTAS_OCULTAS) -
             raise IsolamentoViolado(f"pasta oculta dentro do workspace: {achou[0]}")
 
 
+def afastar(base: Path) -> Path | None:
+    """Move para o lado a pasta de trabalho de uma cadeia que nao tem linhas no CSV (resto de uma execucao
+    interrompida ou arquivada). Nao apaga nada: o workspace e descartavel, mas a pasta fica para consulta."""
+    if not base.exists():
+        return None
+    import time
+    destino = base.with_name(f"{base.name}.antigo-{time.strftime('%Y%m%d-%H%M%S')}")
+    base.rename(destino)
+    return destino
+
+
 def preparar(seed: Path, destino: Path, mensagem: str = "passo 0: semente") -> str:
     if destino.exists():
         raise FileExistsError(f"workspace ja existe: {destino}")

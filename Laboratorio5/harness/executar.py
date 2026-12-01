@@ -115,6 +115,10 @@ def rodar_cadeia(ctx: Contexto, chain: int, modo: str) -> str:
                     "brutos nao se sobrescrevem: registre como desvio e use outro chain_id")
         primeiro = len(existentes)
     else:
+        # sem linhas no CSV: qualquer pasta de trabalho existente e resto de uma execucao interrompida ou arquivada
+        afastada = workspace.afastar(base)
+        if afastada:
+            print(f"aviso: pasta de trabalho antiga movida para {afastada}")
         ws0 = _ws_do_passo(ctx, base, modo, 0)
         workspace.preparar(cfg.seed, ws0)
         if not ctx.medidor.construir(ws0):
