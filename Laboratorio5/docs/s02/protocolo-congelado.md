@@ -2,10 +2,12 @@
 
 Base: PLANEJAMENTO.pdf, seções 3.2, 3.4 e 4.1.
 
-> **Status:** aguardando decisão GO do relatório do piloto (issue #109).
-> As seções com `_a preencher_` dependem dessa decisão e dos pedidos finais P5-P10.
-> Este documento deve ser congelado (tag `protocolo-v1`) **antes da primeira execução
-> da coleta completa**. Qualquer mudança após a tag é um desvio — registrar em `desvios.md`.
+> **Status:** versão para aprovação dos três membros. Depois da aprovação (PR) e da tag
+> `protocolo-v1`, qualquer mudança é um **desvio** — registrar em `desvios.md`.
+> A tag deve ser criada **antes da primeira execução da coleta**.
+>
+> **Mudanças em relação ao planejamento original** (detalhes em `alteracoes-para-o-planejamento.md`):
+> a coleta passa a ter **só o modo incremental**, com **10 cadeias** (prazo de 2 dias e plano de uso limitado).
 
 ---
 
@@ -16,12 +18,22 @@ Base: PLANEJAMENTO.pdf, seções 3.2, 3.4 e 4.1.
 | Versão do Claude Code | `2.1.238` (atualização automática desativada) |
 | Modelo | `claude-sonnet-5-5` |
 | Modo de execução | `claude -p`, saída em JSON, sessão nova a cada passo |
-| Limite de turnos por passo | `_a preencher — decisão do grupo antes da coleta_` |
-| Limite de tempo por passo | `_a preencher — decisão do grupo antes da coleta_` |
+| Modos | **somente incremental** (cada pedido sobre o resultado do passo anterior); o modo regenerado não faz parte da coleta |
+| Limite de turnos por passo | **sem limite por turnos**: a versão `2.1.238` não tem `--max-turns`; o limite efetivo é o de tempo |
+| Limite de tempo por passo | **1.800 s por tentativa do agente** (`HARNESS_TIMEOUT_S`); estourar conta como falha de passo |
+| Orçamento | sem teto por passo; vale o limite de uso do plano de cada membro (regra de interrupção, seção 5) |
+| Credencial | token da assinatura (`claude setup-token`); nenhuma chave de API |
 
 ---
 
 ## 2. Pedidos finais (P1 a P10)
+
+**Validação.** A redação dos pedidos foi lida e validada pelos membros do grupo e por um professor
+antes da coleta (informação do papel B em 2026-12-01). O registro detalhado dessa leitura não está
+versionado: `validacao-dos-pedidos.md` (S01 e S02) traz só o modelo das perguntas.
+Lacunas de texto que apareceram depois, ao escrever os testes e rodar o agente (P1, P2, P4, P5, P6 e P9),
+estão listadas em `docs/s01/testes-p1-p4.md` e `docs/s02/testes-p5-p10.md` e **não** serão corrigidas no texto
+depois da tag: entram como limitações.
 
 | Pedido | Título | Tipo | Arquivo |
 |---|---|---|---|
@@ -59,8 +71,12 @@ mantendo o intercalamento entre tipos mas eliminando o viés de posição dentro
 A distribuição entre ordens é feita por sorteio antes da coleta, com semente fixa documentada
 no log da coleta.
 
-**Número de cadeias:** `_a preencher — estimativa de poder do piloto (cerca de 15-20 por modo)_`
-**Distribuição:** `_n_` cadeias na Ordem A e `_n_` na Ordem B, por modo.
+**Número de cadeias:** **10**, todas no modo incremental.
+**Distribuição:** 5 cadeias na Ordem A e 5 na Ordem B. As máquinas A, B e C recebem 3, 4 e 3 cadeias.
+O sorteio (semente fixa **118**) está em `docs/s02/plano-de-execucao.csv`, gerado por
+`python -m harness.plano_execucao --cadeias-por-modo 10 --modos incremental --semente 118`.
+O plano **não é regerado** depois da tag. Se um membro não completar suas cadeias, as do fim da fila da máquina
+são abandonadas e registradas em `desvios.md`.
 
 ---
 
@@ -89,13 +105,27 @@ Se a execução do agente em um passo falhar (erro de runtime, timeout, saída s
 
 ---
 
+**Interrupção que não é falha de passo.** Erro de autenticação (401, token inválido) ou limite de uso do
+plano **não** grava linha no CSV, **não** gasta a nova tentativa e **não** censura a cadeia: o harness para e,
+ao rodar de novo, retoma do mesmo passo. Só o agente falhar duas vezes (erro, tempo esgotado ou build quebrado)
+censura a cadeia.
+
+---
+
 ## 6. Ajustes do piloto incorporados
 
-`_A preencher após a decisão GO do relatório do piloto (issue #109)._`
+Decisão do piloto: **GO com ajustes** (proposta do papel B, com a cadeia 1 incremental medida; a confirmar no PR).
+A cadeia 1 incremental rodou P1 a P4 na primeira tentativa, sem teste instável. O critério "sem piso nem teto"
+não foi atendido (nenhuma regressão ou violação em P1 a P4) e a variação entre cadeias não pôde ser estimada.
 
 | Ajuste | Descrição | Motivação |
 |---|---|---|
-| _(nenhum até aqui)_ | — | — |
+| Escopo | só modo incremental, 10 cadeias | prazo e limite de uso |
+| Testes de P1 | lista de avisos vazia conta como presente | o Playwright a tratava como invisível |
+| Testes de P2 a P4 e outros | total em cabeçalho (`X-Total-Count`), contagem por responsável e limpeza em laço | listagem paginada |
+| Regressão | teste de ordem de criação com 8 tarefas e caso de vencimentos invertidos | regressão detectada ao acaso |
+| Harness | credencial e limite não censuram; nomes dos testes instáveis no log | achados no piloto |
+| Versão | Claude Code `2.1.238` | versão instalada; só registro |
 
 ---
 
@@ -114,9 +144,9 @@ Essa regra vale também para mudanças no modelo ou na versão do Claude Code.
 
 | Papel | Membro | Concordou? |
 |---|---|---|
-| A (Planejamento) | @bernardordm | `_pendente_` |
-| B (Coleta) | @DevMiguelDiniz | `_pendente_` |
-| C (Análise) | @joaomarcelocpa | `_pendente_` |
+| A (Planejamento) | @bernardordm | `_pendente_` (aprovar o PR) |
+| B (Coleta) | @DevMiguelDiniz | sim (autor do PR) |
+| C (Análise) | @joaomarcelocpa | `_pendente_` (aprovar o PR) |
 
-> Este documento só pode receber a tag `protocolo-v1` quando os três membros concordarem
-> e o relatório do piloto tiver decisão GO ou GO com ajustes incorporados.
+> A concordância é registrada como **aprovação do PR** que traz esta versão. Este documento só recebe a tag
+> `protocolo-v1` depois das duas aprovações e do merge.
