@@ -447,3 +447,20 @@ def test_retomada_descarta_alteracoes_soltas_do_passo_interrompido(tmp_path, env
     (ws / "lixo-de-passo-interrompido.txt").write_text("alteracao solta")
     assert rodar_cadeia(ctx, 1, "incremental") == "completa"
     assert not (ws / "lixo-de-passo-interrompido.txt").exists()
+
+
+def test_retomada_refaz_passo_commitado_mas_sem_linha_no_csv(tmp_path, env_fake):
+    ctx = contexto(tmp_path, ["P1", "P2"])
+    assert rodar_cadeia(ctx, 1, "incremental") == "completa"
+    # simula a parada depois do commit do passo 2 e antes da linha do CSV: apaga a ultima linha
+    linhas = csvpassos.da_cadeia(ctx.saida, 1, "incremental")
+    import csv as _csv
+    com_cabecalho = ctx.saida.read_text(encoding="utf-8").splitlines()
+    ctx.saida.write_text("\n".join(com_cabecalho[:-1]) + "\n", encoding="utf-8")
+    assert len(csvpassos.da_cadeia(ctx.saida, 1, "incremental")) == len(linhas) - 1
+    assert rodar_cadeia(ctx, 1, "incremental") == "completa"
+    refeito = csvpassos.da_cadeia(ctx.saida, 1, "incremental")
+    assert [l["step"] for l in refeito] == ["0", "1", "2"]
+    ws = ctx.cfg.work_root / "incremental-c01" / "ws"
+    assert workspace.contar_commits(ws) == 3
+    assert list((ctx.cfg.resultados / "transcripts" / "interrompidos").glob("incremental-c01-p02-t1*"))

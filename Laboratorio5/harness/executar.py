@@ -135,9 +135,32 @@ def rodar_cadeia(ctx: Contexto, chain: int, modo: str) -> str:
             return "ja_completa"
         if modo == "incremental":
             ws = base / "ws"
-            if not ws.exists() or workspace.contar_commits(ws) != len(existentes):
+            if not ws.exists():
                 raise ErroDeInfra(
-                    f"cadeia {chain}/{modo} tem {len(existentes)} linhas mas o workspace nao confere; dados "
+                    f"cadeia {chain}/{modo} tem {len(existentes)} linhas mas o workspace nao existe; dados "
+                    "brutos nao se sobrescrevem: registre como desvio e use outro chain_id")
+            commits = workspace.contar_commits(ws)
+            if commits == len(existentes) + 1:
+                # o passo foi commitado mas a execucao parou antes de gravar a linha (medicao incompleta):
+                # descarta esse commit e refaz o passo, arquivando os transcripts da tentativa interrompida
+                proximo = len(existentes)
+                workspace.restaurar(ws, "HEAD~1", cfg.work_root)
+                pasta = cfg.resultados / "transcripts"
+                arquivados = []
+                if pasta.is_dir():
+                    destino = pasta / "interrompidos"
+                    destino.mkdir(exist_ok=True)
+                    for f in sorted(pasta.glob(f"{modo}-c{chain:02d}-p{proximo:02d}-t*")):
+                        alvo = destino / f"{f.name}.{ctx.agora().replace(':', '')}"
+                        f.rename(alvo)
+                        arquivados.append(alvo.name)
+                ctx.registrar(evento="passo_descartado_na_retomada", chain=chain, modo=modo, passo=proximo,
+                              motivo="execucao interrompida depois do commit do passo e antes da linha do CSV",
+                              transcripts_arquivados=arquivados)
+                print(f"aviso: passo {proximo} da cadeia {chain} estava incompleto (sem linha no CSV); sera refeito")
+            elif commits != len(existentes):
+                raise ErroDeInfra(
+                    f"cadeia {chain}/{modo} tem {len(existentes)} linhas mas o workspace tem {commits} commits; dados "
                     "brutos nao se sobrescrevem: registre como desvio e use outro chain_id")
         primeiro = len(existentes)
         if modo == "incremental":
