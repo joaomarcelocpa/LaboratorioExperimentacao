@@ -394,6 +394,52 @@ def medir(workspace: Path, cobertura: bool = False) -> dict:
     return r
 
 
+# -- registro automatico (feito pelo harness depois de cada passo) e consolidacao -------------------------------------
+CHAVES = ("chain", "mode", "passo", "request_id", "commit")
+
+
+def linha_do_passo(workspace: Path, chain: int, modo: str, passo: int, pedido: str, commit: str, cobertura: bool = False) -> dict:
+    return {"chain": chain, "mode": modo, "passo": passo, "request_id": pedido, "commit": commit, **medir(workspace, cobertura)}
+
+
+def gravar_linha(destino: Path, linha: dict) -> None:
+    """Grava a linha do passo em <destino>. Idempotente por passo: refazer um passo (retomada) substitui a linha dele,
+    nao duplica. As demais linhas ficam como estao. E dado derivado: o dado bruto do passo e o commit e o transcript."""
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    linhas = []
+    if destino.exists():
+        with destino.open(newline="", encoding="utf-8") as f:
+            linhas = [r for r in csv.DictReader(f) if int(r["passo"]) != int(linha["passo"])]
+    linhas.append({k: ("" if v is None else v) for k, v in linha.items()})
+    linhas.sort(key=lambda r: int(r["passo"]))
+    campos = list(CHAVES) + sorted({k for r in linhas for k in r} - set(CHAVES))
+    tmp = destino.with_suffix(".tmp")
+    with tmp.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=campos, lineterminator="\n", restval="")
+        w.writeheader()
+        w.writerows(linhas)
+    tmp.replace(destino)
+
+
+def consolidar(raiz: Path, saida: Path) -> int:
+    """Junta results/raw/maquina-*/qualidade/*.csv em um arquivo so, com a coluna `maquina`."""
+    linhas = []
+    for arq in sorted(raiz.glob("maquina-*/qualidade/*.csv")):
+        maquina = arq.parent.parent.name.split("-", 1)[1]
+        with arq.open(newline="", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                linhas.append({"maquina": maquina, **r})
+    if not linhas:
+        return 0
+    campos = ["maquina"] + list(CHAVES) + sorted({k for r in linhas for k in r} - set(CHAVES) - {"maquina"})
+    saida.parent.mkdir(parents=True, exist_ok=True)
+    with saida.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=campos, lineterminator="\n", restval="")
+        w.writeheader()
+        w.writerows(linhas)
+    return len(linhas)
+
+
 # -- historico: um instantaneo por commit de passo -------------------------------------------------------------------
 PASSO = re.compile(r"^passo (\d+): (P\d+|semente)", re.IGNORECASE)
 
@@ -428,7 +474,12 @@ def principal(argv: list[str] | None = None) -> int:
     p.add_argument("--modo", default="incremental")
     p.add_argument("--cobertura", action="store_true", help="mede cobertura com JaCoCo (lento: roda os testes)")
     p.add_argument("--saida", type=Path)
+    p.add_argument("--consolidar", type=Path, metavar="RAIZ_RAW", help="junta results/raw/maquina-*/qualidade/*.csv em --saida")
     a = p.parse_args(argv)
+    if a.consolidar:
+        n = consolidar(a.consolidar, a.saida or Path("results/processed/qualidade/qualidade.csv"))
+        print(f"{n} linhas consolidadas")
+        return 0
     if a.workspace:
         import json
         print(json.dumps(medir(a.workspace, a.cobertura), ensure_ascii=False, indent=2))

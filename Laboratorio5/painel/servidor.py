@@ -439,6 +439,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(coleta.diagnostico_da_maquina(self._maq(ident)))
             if u.path == "/api/dados":
                 return self._json(coleta.dados(self._maq(ident)))
+            if u.path == "/api/dados_todas":
+                return self._json(coleta.dados_todas())
             if u.path == "/api/pedido":
                 return self._json(coleta.pedido_texto(q.get("id", [""])[0]))
             if u.path == "/api/transcript_da_maquina":

@@ -67,6 +67,7 @@ details{margin:6px 0}summary{cursor:pointer;color:var(--ac)}
 .graf h4{margin:0 0 2px;font-size:14px}.graf p{margin:0 0 6px;color:var(--mut);font-size:12px}
 .graf svg{width:100%;height:auto;display:block}
 .leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:4px}.leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
+.mapa{border-collapse:separate;border-spacing:2px;width:100%}.mapa th,.mapa td{border:0;padding:4px 6px;font-size:12px;text-align:center;white-space:nowrap}.mapa td.m{text-align:left;font-weight:600;position:sticky;left:0;background:var(--card)}.mapa tr.grp td{text-align:left;color:var(--mut);font-weight:600;padding-top:10px;background:none}.mapa td.v{border-radius:5px;min-width:46px}.mapa td.d{font-weight:700}
 .ev{padding:5px 0;border-top:1px solid var(--bd);font-size:13px}.ev small{color:var(--mut)}
 .chip{display:inline-block;border-radius:8px;padding:1px 8px;font-size:12px;margin-right:4px;background:var(--cz)}
 .chip.sobe{background:var(--erb);color:var(--er)}.chip.desce{background:var(--okb);color:var(--ok)}
@@ -87,6 +88,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <button data-aba="guia" class="on">📘 Guia de setup</button>
   <button data-aba="exec">▶ Executar</button>
   <button data-aba="aovivo">● Acompanhar</button>
+  <button data-aba="evolucao">📈 Evolução e deterioração</button>
   <button data-aba="passos">▦ Passos e métricas</button>
   <button data-aba="qualidade">◇ Qualidade do código</button>
   <button data-aba="dados">▣ Dados e versionamento</button>
@@ -100,6 +102,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <section id="aba-guia"></section>
   <section id="aba-exec" hidden></section>
   <section id="aba-aovivo" hidden></section>
+  <section id="aba-evolucao" hidden></section>
   <section id="aba-passos" hidden></section>
   <section id="aba-qualidade" hidden></section>
   <section id="aba-dados" hidden></section>
@@ -142,6 +145,7 @@ const FASES=[
  {id:'aceitacao_1',nome:'Aceitação (1ª rodada)',desc:'Roda os testes ocultos do pedido atual: o agente fez o que foi pedido?'},
  {id:'aceitacao_2',nome:'Aceitação (2ª rodada)',desc:'Segunda rodada da aceitação, pelo mesmo motivo.'},
  {id:'metricas',nome:'Mede o código',desc:'Violações das regras de arquitetura, ciclos, arquivos tocados, complexidade, duplicação, linhas e deriva do documento.'},
+ {id:'qualidade',nome:'Qualidade do código',desc:'Métricas adicionais, calculadas e registradas a cada passo: coesão, acoplamento, classes grandes e a qualidade dos testes que o agente escreveu. É o que permite ver a deterioração passo a passo.'},
  {id:'gravar',nome:'Grava a linha',desc:'Uma linha no passos.csv, só de acréscimo. Depois o passo está concluído.'}];
 const METRICAS={
  reg_failed:{nome:'Regressões',grupo:'Comportamento',curta:'testes que já passavam e agora falham (nas duas rodadas)',desc:'Mede se o novo pedido quebrou algo que funcionava. Sobe quando o agente muda comportamento existente sem querer.',unidade:'testes',ruim:'subir'},
@@ -175,7 +179,7 @@ const QUALIDADE={
  cobertura_linhas:{nome:'Cobertura de linhas',curta:'fração das linhas executadas pelos testes (JaCoCo)',desc:'Só existe quando a cobertura foi calculada.',ruim:'descer'}};
 
 /* ============ navegação e estado global ============ */
-const ABAS=['guia','exec','aovivo','passos','qualidade','dados','glossario','ferramentas'];
+const ABAS=['guia','exec','aovivo','evolucao','passos','qualidade','dados','glossario','ferramentas'];
 let ID={maquina:null,pesquisador:'',coleta_rodando:false},COL=null,DAD=null,DIAG=null,ST=null,SEL={cadeia:null,passo:null},PEDIDOS={};
 const atual=()=>location.hash.slice(1)||'guia';
 function abrir(a){ABAS.forEach(x=>{$('#aba-'+x).hidden=x!==a});document.querySelectorAll('nav button[data-aba]').forEach(b=>b.classList.toggle('on',b.dataset.aba===a));location.hash=a;renderizar(a)}
@@ -185,8 +189,8 @@ async function carregarBase(){ID=await api('/api/identidade');ST=await api('/api
  $('#rodape').textContent=ST.ramo+' @ '+ST.commit}
 async function carregarColeta(){if(!ID.maquina){COL=null;DIAG=null;DAD=null;return}
  [COL,DIAG,DAD]=await Promise.all([api('/api/coleta'),api('/api/diagnostico'),api('/api/dados')])}
-async function renderizar(a){await agir(async()=>{await carregarBase();if(['exec','aovivo','passos','qualidade','dados'].includes(a))await carregarColeta();
- ({guia:telaGuia,exec:telaExec,aovivo:telaAoVivo,passos:telaPassos,qualidade:telaQualidade,dados:telaDados,glossario:telaGlossario,ferramentas:telaFerramentas})[a]()})}
+async function renderizar(a){await agir(async()=>{await carregarBase();if(['exec','aovivo','evolucao','passos','qualidade','dados'].includes(a))await carregarColeta();
+ ({guia:telaGuia,exec:telaExec,aovivo:telaAoVivo,evolucao:telaEvolucao,passos:telaPassos,qualidade:telaQualidade,dados:telaDados,glossario:telaGlossario,ferramentas:telaFerramentas})[a]()})}
 
 /* ============ registro de ações curtas ============ */
 let desde=0,ultimoId=null,rodandoAcao=false;
@@ -308,12 +312,17 @@ async function telaAoVivo(){const r=$('#aba-aovivo');
  const anter=ult&&cadeia?cadeia.passos.filter(x=>x.passo<ult.passo).slice(-1)[0]:null;
  const metr=ult?h('div',{class:'card'},h('h3',{},`Último passo medido: ${ult.pedido} (passo ${ult.passo})`),h('p',{class:'sub'},'Variação em relação ao passo anterior. Vermelho = piorou, verde = melhorou.'),
    h('div',{class:'cards'},['reg_failed','acc_failed','arch_violations','cycles','files_touched','max_ccn','dup_pct','loc','cost_usd','duration_s'].map(k=>kpiMetrica(k,ult.linha,anter&&anter.linha)))):'';
+ const qs=cadeia?(cadeia.qualidade||[]):[];const qult=qs.filter(x=>+x.passo>0).slice(-1)[0];const qant=qult?qs.filter(x=>+x.passo<+qult.passo).slice(-1)[0]:null;
+ const qualCard=qult?h('div',{class:'card'},h('h3',{},`Qualidade do código neste passo (${qult.request_id})`),h('p',{class:'sub'},'Medida e registrada automaticamente a cada passo. Variação em relação ao passo anterior.'),h('div',{class:'cards'},['prod_wmc_max','prod_lcom4_max','prod_cbo_max','prod_gini_loc','prod_classes_deus','prod_metodos_longos','teste_razao_loc','teste_asserc_por_teste'].map(k=>kpiQ(k,qult,qant)))):'';
  // faixa de passos
  const faixa=cadeia?h('div',{class:'card'},h('h3',{},'Passos desta cadeia'),faixaDePassos(cadeia,P)):'';
  const log=h('div',{class:'card'},h('h3',{},'Registro da coleta'),h('pre',{style:'font:12px/1.4 ui-monospace,monospace;max-height:200px;overflow:auto'},COL.log.join('\n')||'(vazio)'));
- r.replaceChildren(h('h2',{},'Acompanhar'),h('p',{class:'sub'},`Máquina ${ID.maquina} · ${ID.pesquisador}. A tela atualiza sozinha.`),cab,h('h3',{},'Etapas do passo atual'),pipe,explic,faixa,h('div',{class:'grid2'},pedidoCard,vivo),metr,log);
+ r.replaceChildren(h('h2',{},'Acompanhar'),h('p',{class:'sub'},`Máquina ${ID.maquina} · ${ID.pesquisador}. A tela atualiza sozinha.`),cab,h('h3',{},'Etapas do passo atual'),pipe,explic,faixa,h('div',{class:'grid2'},pedidoCard,vivo),metr,qualCard,log);
  if(P.pedido){try{const t=PEDIDOS[P.pedido]||(PEDIDOS[P.pedido]=await api('/api/pedido?id='+P.pedido));const el=$('#pedido-txt');if(el)el.replaceChildren(h('p',{style:'margin:0 0 6px'},h('b',{},t.titulo),' ',h('span',{class:'tag cz'},t.tipo)),h('pre',{style:'font-size:12.5px;color:var(--tx)'},t.texto))}catch(e){}}
 }
+function kpiQ(k,l,ant){const m=QUALIDADE[k]||METRICAS[k];const v=num(l[k]);const a=ant?num(ant[k]):null;let chip='';
+ if(v!=null&&a!=null&&v!==a){const d=v-a;const pior=(m.ruim==='subir'&&d>0)||(m.ruim==='descer'&&d<0);chip=h('small',{},h('span',{class:'chip '+(m.ruim==='neutro'?'':pior?'sobe':'desce')},(d>0?'▲ +':'▼ ')+fmt(d,2)))}
+ return h('div',{class:'kpi'},h('b',{},fmt(v,Math.abs(v||0)<10?2:0)),h('span',{},m.nome),chip)}
 function pipelineExplicado(){return h('div',{class:'pipe'},FASES.map((f,i)=>h('div',{class:'fase'},h('b',{},`${i+1}. ${f.nome}`),h('small',{},f.desc))))}
 function kpiMetrica(k,linha,ant){const m=METRICAS[k];const v=num(linha[k]);const a=ant?num(ant[k]):null;let chip='';
  if(v!=null&&a!=null&&v!==a){const d=v-a;const pior=(m.ruim==='subir'&&d>0)||(m.ruim==='descer'&&d<0);chip=h('small',{},h('span',{class:'chip '+(m.ruim==='neutro'?'':pior?'sobe':'desce')},(d>0?'▲ +':'▼ ')+fmt(d,k==='cost_usd'||k==='dup_pct'?2:0)))}
@@ -334,10 +343,10 @@ function grafico(titulo,desc,series,opts={}){const W=560,H=220,m={l:42,r:12,t:10
  const X=i=>m.l+(i/10)*(W-m.l-m.r),Y=v=>H-m.b-((v-min)/dy)*(H-m.t-m.b);
  for(let i=0;i<=4;i++){const v=min+dy*i/4;svg.append(sv('line',{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),stroke:'var(--bd)'}),sv('text',{x:m.l-6,y:Y(v)+4,'text-anchor':'end',fill:'var(--mut)','font-size':10},fmt(v,max<10?1:0)))}
  xs.forEach(i=>{svg.append(sv('text',{x:X(i),y:H-22,'text-anchor':'middle',fill:'var(--tx)','font-size':10,'font-weight':600},i===0?'P0':(ROT&&ROT[i-1])||String(i)));svg.append(sv('text',{x:X(i),y:H-9,'text-anchor':'middle',fill:'var(--mut)','font-size':9},i===0?'semente':'passo '+i))});
- series.forEach((s,si)=>{const cor=`var(--c${(si%6)+1})`;const pts=Object.entries(s.valores).filter(([,v])=>v!=null).map(([i,v])=>[+i,v]).sort((a,b)=>a[0]-b[0]);
-  if(pts.length>1)svg.append(sv('polyline',{points:pts.map(([i,v])=>`${X(i)},${Y(v)}`).join(' '),fill:'none',stroke:cor,'stroke-width':2.2}));
-  pts.forEach(([i,v])=>svg.append(sv('circle',{cx:X(i),cy:Y(v),r:3.6,fill:cor},sv('title',{},`${s.nome} · passo ${i}: ${fmt(v,2)}`))))});
- return h('div',{class:'graf'},h('h4',{},titulo),h('p',{},desc),svg,series.length>1?h('div',{class:'leg'},series.map((s,i)=>h('span',{},h('i',{style:`background:var(--c${(i%6)+1})`}),s.nome))):'')}
+ series.forEach((s,si)=>{const cor=s.cor||`var(--c${(si%6)+1})`;const pts=Object.entries(s.valores).filter(([,v])=>v!=null).map(([i,v])=>[+i,v]).sort((a,b)=>a[0]-b[0]);
+  if(pts.length>1)svg.append(sv('polyline',{points:pts.map(([i,v])=>`${X(i)},${Y(v)}`).join(' '),fill:'none',stroke:cor,'stroke-width':s.fino?1.3:2.6,'stroke-opacity':s.fino?0.6:1,'stroke-dasharray':s.tracejado?'4 3':'none'}));
+  pts.forEach(([i,v])=>svg.append(sv('circle',{cx:X(i),cy:Y(v),r:s.fino?2:3.6,fill:cor,'fill-opacity':s.fino?0.7:1},sv('title',{},`${s.nome} · passo ${i}: ${fmt(v,2)}`))))});
+ return h('div',{class:'graf'},h('h4',{},titulo),h('p',{},desc),svg,series.length>1&&!opts.semLegenda?h('div',{class:'leg'},series.map((s,i)=>h('span',{},h('i',{style:`background:${s.cor||`var(--c${(i%6)+1})`}`}),s.nome))):'')}
 function serie(cadeia,k,nome,fonte='linha'){const v={};cadeia.passos.forEach(p=>{const x=fonte==='linha'?num(p.linha[k]):null;if(x!=null)v[p.passo]=x});return{nome:nome||METRICAS[k].nome,valores:v}}
 function telaPassos(){const r=$('#aba-passos');
  if(!ID.maquina){r.replaceChildren(h('h2',{},'Passos e métricas'),h('div',{class:'info'},'Defina quem você é na aba Executar.'));return}
@@ -389,11 +398,11 @@ async function verTranscript(nome){await agir(async()=>{const d=await api('/api/
 function telaQualidade(){const r=$('#aba-qualidade');
  if(!ID.maquina){r.replaceChildren(h('h2',{},'Qualidade do código'),h('div',{class:'info'},'Defina quem você é na aba Executar.'));return}
  const cadeias=DAD.cadeias.filter(c=>c.passos.length);
- const topo=h('div',{},h('h2',{},'Qualidade do código'),h('p',{class:'sub'},'Métricas exploratórias adicionadas depois do protocolo (D1): coesão, acoplamento, classes grandes e a qualidade dos testes que o próprio agente escreve. São calculadas depois, a partir do commit de cada passo, sem alterar os dados da coleta.'));
+ const topo=h('div',{},h('h2',{},'Qualidade do código'),h('p',{class:'sub'},'Métricas exploratórias adicionadas depois do protocolo (D1): coesão, acoplamento, classes grandes e a qualidade dos testes que o próprio agente escreve. São calculadas **automaticamente depois de cada passo** (etapa "Qualidade do código") e gravadas em results/raw/maquina-X/qualidade/, sem alterar o CSV congelado. O botão recalcula a partir dos commits, se precisar.'));
  if(!cadeias.length){r.replaceChildren(topo,h('div',{class:'info'},'Ainda não há cadeias com passos gravados.'));return}
  const blocos=cadeias.map(c=>{ROT=c.pedidos;const q=c.qualidade||[];const tem=q.length>0;
   const v=(k)=>{const o={};q.forEach(l=>{const x=num(l[k]);if(x!=null)o[+l.passo]=x});return{nome:(QUALIDADE[k]||{nome:k}).nome,valores:o}};
-  return h('div',{class:'card'},h('div',{class:'row'},h('h3',{style:'margin:0'},`Cadeia ${c.cadeia_id}`),h('span',{class:'tag cz'},'ordem '+c.ordem),tem?h('span',{class:'tag ok'},`${q.length} passos medidos`):h('span',{class:'tag wa'},'não calculada'),
+  return h('div',{class:'card'},h('div',{class:'row'},h('h3',{style:'margin:0'},`Cadeia ${c.cadeia_id}`),h('span',{class:'tag cz'},'ordem '+c.ordem),tem?h('span',{class:'tag ok'},`${q.length} passos medidos`):h('span',{class:'tag wa'},'ainda sem medidas'),
     h('button',{class:'b '+(tem?'s':''),disabled:ocupado(),onclick:()=>iniciarAcao('qualidade',{cadeia:c.chain})},tem?'Recalcular':'Calcular agora')),
    tem?h('div',{class:'grid2',style:'margin-top:10px'},
     grafico('Classes grandes e pouco coesas','Classes "deus" e métodos longos acumulados.',[v('prod_classes_deus'),v('prod_metodos_longos')]),
@@ -402,8 +411,72 @@ function telaQualidade(){const r=$('#aba-qualidade');
     grafico('Acoplamento (CBO)','Quantos outros tipos uma classe conhece.',[v('prod_cbo_max')]),
     grafico('Concentração do código','Gini: perto de 1 = poucas classes concentram quase tudo.',[v('prod_gini_loc')],{max1:true}),
     grafico('Testes do agente','Razão testes/produção e asserções por teste.',[v('teste_razao_loc'),v('teste_asserc_por_teste')]),
-    grafico('Cobertura dos testes','Tipos citados em teste e cobertura de linhas (se calculada).',[v('tipos_prod_citados_em_teste'),v('cobertura_linhas')],{max1:true})):h('small',{style:'color:var(--mut)'},'Clique em "Calcular agora": o painel lê o histórico de commits do workspace (ou o bundle) e mede cada passo.'))});
- r.replaceChildren(topo,h('details',{},h('summary',{},'Como ler estas métricas'),h('div',{class:'card'},Object.values(QUALIDADE).map(m=>h('p',{style:'margin:0 0 8px'},h('b',{},m.nome+': '),m.curta+'. '+m.desc)))),blocos)}
+    grafico('Cobertura dos testes','Tipos citados em teste e cobertura de linhas (se calculada).',[v('tipos_prod_citados_em_teste'),v('cobertura_linhas')],{max1:true})):h('small',{style:'color:var(--mut)'},'Ainda não há medidas desta cadeia: elas aparecem sozinhas a cada passo. Cadeias feitas antes desta função podem ser calculadas pelo botão (lê o histórico de commits).'))});
+ r.replaceChildren(topo,h('details',{},h('summary',{},'Como ler estas métricas'),h('div',{class:'card'},Object.values(QUALIDADE).map(m=>h('p',{style:'margin:0 0 8px'},h('b',{},m.nome+': '),m.curta+'. '+m.desc)))),...blocos)}
+
+
+/* ============ evolução e deterioração ============ */
+const GRUPOS_EVO=[
+ {g:'Comportamento',ks:['reg_failed','acc_failed']},
+ {g:'Arquitetura',ks:['arch_violations','cycles','doc_drift']},
+ {g:'Localidade da mudança',ks:['files_touched','modules_touched']},
+ {g:'Código',ks:['max_ccn','dup_pct','loc']},
+ {g:'Coesão e acoplamento',ks:['prod_lcom4_max','prod_tcc_medio','prod_cbo_max','prod_gini_loc']},
+ {g:'Classes e métodos',ks:['prod_wmc_max','prod_loc_maxima_classe','prod_classes_deus','prod_metodos_longos']},
+ {g:'Testes do agente',ks:['teste_razao_loc','teste_asserc_por_teste','teste_sem_asserc','tipos_prod_citados_em_teste']}];
+const DEF=k=>METRICAS[k]||QUALIDADE[k];
+const EVO={escopo:'maquina',ref:'p0'};let DT=null;
+function valorDe(c,passo,k){if(METRICAS[k]){const p=c.passos.find(x=>x.passo===passo);return p?num(p.linha[k]):null}
+ const q=(c.qualidade||[]).find(x=>+x.passo===passo);return q?num(q[k]):null}
+const POR_PASSO=new Set(['files_touched','modules_touched']); // medem o que o passo mudou, não o estado: a semente não é referência
+function seriesDe(c,k){const o={};for(let i=POR_PASSO.has(k)?1:0;i<=10;i++){const v=valorDe(c,i,k);if(v!=null)o[i]=v}return o}
+const baseDe=s=>Math.min(...Object.keys(s).map(Number));
+function corDelta(def,delta,ref,faixa){if(!delta)return '';const base=Math.max(Math.abs(ref||0),faixa||0,1e-9);const it=Math.min(1,Math.abs(delta)/base);const a=(0.12+0.55*it).toFixed(2);
+ const ruimSobe=def.ruim==='subir',ruimDesce=def.ruim==='descer';
+ if(def.ruim==='neutro')return `background:rgba(91,141,239,${a})`;
+ const pior=(ruimSobe&&delta>0)||(ruimDesce&&delta<0);return pior?`background:rgba(214,69,65,${a})`:`background:rgba(40,167,100,${a})`}
+function mapaDeCalor(c){const refP0=EVO.ref==='p0';
+ const cab=h('tr',{},h('th',{style:'text-align:left'},'Métrica'),h('th',{},'P0',h('br'),h('small',{},'semente')),[1,2,3,4,5,6,7,8,9,10].map(i=>h('th',{},c.pedidos[i-1],h('br'),h('small',{},'passo '+i))),h('th',{},'Δ total',h('br'),h('small',{},'P0 → último')));
+ const linhas=[];
+ GRUPOS_EVO.forEach(({g,ks})=>{const rows=ks.filter(k=>Object.keys(seriesDe(c,k)).length);if(!rows.length)return;
+  linhas.push(h('tr',{class:'grp'},h('td',{colspan:13},g)));
+  rows.forEach(k=>{const def=DEF(k);const s=seriesDe(c,k);const vs=Object.values(s);const faixa=Math.max(...vs)-Math.min(...vs);
+   const cels=[0,1,2,3,4,5,6,7,8,9,10].map(i=>{const v=s[i];if(v==null)return h('td',{class:'v',style:'color:var(--mut)'},'·');
+    const b=baseDe(s);const ref=refP0?s[b]:s[i-1];const delta=i<=b||ref==null?0:v-ref;return h('td',{class:'v',style:corDelta(def,delta,ref,faixa),title:`${def.nome}: ${fmt(v,2)}${ref!=null&&i>0?` (referência ${fmt(ref,2)}, variação ${delta>0?'+':''}${fmt(delta,2)})`:''}`},fmt(v,Math.abs(v)<10&&v%1?2:0))});
+    const b0=baseDe(s);const ult=Math.max(...Object.keys(s).map(Number));const tot=s[ult]-s[b0];const pct=s[b0]?` (${tot>0?'+':''}${fmt(tot/Math.abs(s[b0])*100,0)}%)`:'';
+    linhas.push(h('tr',{},h('td',{class:'m',title:def.desc},def.nome),cels,h('td',{class:'d v',style:corDelta(def,tot,s[b0],faixa)},ult>b0?`${tot>0?'+':''}${fmt(tot,2)}${pct}`:'—')))})});
+ return h('div',{class:'scroll'},h('table',{class:'mapa'},cab,linhas))}
+function cadeiasDoEscopo(){if(EVO.escopo==='todas'&&DT)return DT.maquinas.flatMap(m=>m.cadeias.filter(c=>c.passos.length).map(c=>({rotulo:`${m.maquina} · ${c.cadeia_id}`,c})));
+ return (DAD?DAD.cadeias:[]).filter(c=>c.passos.length).map(c=>({rotulo:`${ID.maquina} · ${c.cadeia_id}`,c}))}
+function mediaPorPasso(lista,k){const o={};for(let i=0;i<=10;i++){const v=lista.map(x=>valorDe(x.c,i,k)).filter(x=>x!=null);if(v.length)o[i]=v.reduce((a,b)=>a+b,0)/v.length}return o}
+async function telaEvolucao(){const r=$('#aba-evolucao');
+ if(!ID.maquina){r.replaceChildren(h('h2',{},'Evolução e deterioração'),h('div',{class:'info'},'Defina quem você é na aba Executar.'));return}
+ if(EVO.escopo==='todas'){try{DT=await api('/api/dados_todas')}catch(e){DT=null}}
+ const lista=cadeiasDoEscopo();ROT=null;
+ const topo=h('div',{},h('h2',{},'Evolução e deterioração'),h('p',{class:'sub'},'Como o código muda a cada pedido e quanto ele se afasta da semente. Cada métrica é mostrada separadamente: o protocolo não usa índice composto com pesos arbitrários.'),
+  h('div',{class:'row',style:'margin-bottom:10px'},h('b',{},'Escopo:'),
+   ...[['maquina','Esta máquina'],['todas','Todas as máquinas no repositório']].map(([v,t])=>h('button',{class:'b '+(EVO.escopo===v?'':'s'),onclick:()=>{EVO.escopo=v;telaEvolucao()}},t)),
+   h('b',{style:'margin-left:14px'},'Cores em relação à:'),
+   ...[['p0','semente (P0)'],['anterior','passo anterior']].map(([v,t])=>h('button',{class:'b '+(EVO.ref===v?'':'s'),onclick:()=>{EVO.ref=v;telaEvolucao()}},t))),
+  h('div',{class:'info'},'Vermelho = piorou, verde = melhorou, azul = só cresceu (tamanho). Quanto mais forte a cor, maior a mudança. Passe o mouse sobre uma célula para ver o valor e a referência. Passe sobre o nome da métrica para ler o que ela significa.'));
+ if(!lista.length){r.replaceChildren(topo,h('div',{class:'card'},'Ainda não há passos gravados neste escopo.'));return}
+ // resumo geral
+ const nomesGrupos=GRUPOS_EVO.flatMap(g=>g.ks.map(k=>({g:g.g,k})));
+ const resumo=nomesGrupos.map(({g,k})=>{const def=DEF(k);const ini=[],fim=[];let piorou=0,n=0;
+  lista.forEach(x=>{const s=seriesDe(x.c,k);const ks=Object.keys(s).map(Number);if(!ks.length)return;const b=Math.min(...ks);const u=Math.max(...ks);if(u===b)return;ini.push(s[b]);fim.push(s[u]);n++;const d=s[u]-s[b];if((def.ruim==='subir'&&d>0)||(def.ruim==='descer'&&d<0))piorou++});
+  if(!n)return null;const m=a=>a.reduce((x,y)=>x+y,0)/a.length;return{g,k,def,ini:m(ini),fim:m(fim),piorou,n}}).filter(Boolean);
+ const resumoCard=h('div',{class:'card'},h('h3',{},`Visão geral: ${lista.length} cadeia(s), do início ao último passo medido`),h('p',{class:'sub'},'Média entre as cadeias do escopo, da semente ao último passo medido (arquivos e módulos tocados medem o que cada passo mudou, então começam no passo 1). A coluna "pioraram" conta as cadeias em que a métrica terminou pior que o início.'),
+  h('div',{class:'scroll'},h('table',{},h('tr',{},['Grupo','Métrica','Semente (média)','Último passo (média)','Variação','Cadeias que pioraram'].map(x=>h('th',{},x))),
+   resumo.map(x=>{const d=x.fim-x.ini;const pior=(x.def.ruim==='subir'&&d>0)||(x.def.ruim==='descer'&&d<0);const pct=x.ini?` (${d>0?'+':''}${fmt(d/Math.abs(x.ini)*100,0)}%)`:'';
+    return h('tr',{},h('td',{},x.g),h('td',{title:x.def.desc},x.def.nome),h('td',{},fmt(x.ini,2)),h('td',{},fmt(x.fim,2)),h('td',{},h('span',{class:'tag '+(d===0?'cz':x.def.ruim==='neutro'?'ac':pior?'er':'ok')},`${d>0?'+':''}${fmt(d,2)}${pct}`)),h('td',{},x.def.ruim==='neutro'?'—':`${x.piorou} de ${x.n}`))}))));
+ // evolução média com as linhas de cada cadeia
+ const chaves=['loc','files_touched','max_ccn','dup_pct','arch_violations','reg_failed','prod_wmc_max','prod_lcom4_max','prod_gini_loc','prod_classes_deus','prod_metodos_longos','teste_razao_loc'];
+ const graf=h('div',{class:'grid2'},chaves.map(k=>{const def=DEF(k);const sers=lista.map(x=>({nome:x.rotulo,valores:seriesDe(x.c,k),fino:true,cor:'var(--mut)',tracejado:x.c.ordem==='B'}));
+   if(lista.length>1)sers.push({nome:'média das cadeias',valores:mediaPorPasso(lista,k),cor:'var(--ac)'});else sers[0]={...sers[0],fino:false,cor:'var(--ac)',nome:lista[0].rotulo};
+   return grafico(def.nome,def.curta+'. '+(lista.length>1?'Cinza: cada cadeia (tracejado = ordem B). Azul: média.':''),sers,{semLegenda:true})}));
+ // mapas de calor por cadeia
+ const mapas=lista.map(x=>h('div',{class:'card'},h('h3',{},`${x.rotulo} (ordem ${x.c.ordem}): deterioração passo a passo`),h('p',{class:'sub'},'Cada coluna é um passo, com o pedido daquela posição na ordem da cadeia.'),mapaDeCalor(x.c)));
+ r.replaceChildren(topo,resumoCard,h('h3',{style:'margin-top:6px'},'Evolução por passo'),h('p',{class:'sub'},'Eixo: posição do passo na cadeia. Como as ordens A e B trocam pares de pedidos, compare cadeias pela posição, e use o mapa de calor para ver qual pedido veio em cada passo.'),graf,h('h3',{},'Mapa de calor por cadeia'),...mapas)}
 
 /* ============ 6. dados e versionamento ============ */
 function telaDados(){const r=$('#aba-dados');
@@ -447,7 +520,7 @@ let ticando=false;
 async function tic(){if(ticando)return;ticando=true;try{const a=atual();
  if(!ID.maquina&&a!=='guia')return;
  const viva=COL&&COL.rodando;
- if(['exec','aovivo'].includes(a)||(['passos','qualidade','dados'].includes(a)&&viva)){await carregarBase();await carregarColeta();({exec:telaExec,aovivo:telaAoVivo,passos:telaPassos,qualidade:telaQualidade,dados:telaDados})[a]()}
+ if(['exec','aovivo'].includes(a)||(['evolucao','passos','qualidade','dados'].includes(a)&&viva)){await carregarBase();await carregarColeta();({exec:telaExec,aovivo:telaAoVivo,evolucao:telaEvolucao,passos:telaPassos,qualidade:telaQualidade,dados:telaDados})[a]()}
 }catch(e){}finally{ticando=false}}
 setInterval(()=>{const a=atual();if(document.hidden)return;if(a==='exec'&&!(COL&&COL.rodando))return;tic()},3000);
 abrir(atual());

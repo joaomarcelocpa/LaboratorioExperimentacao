@@ -5,14 +5,21 @@
 ## Por que
 O CSV por passo mede arquitetura (5 regras, ciclos), localidade, complexidade máxima, duplicação, LOC e deriva documental, mas não mede **coesão**, **classes que concentram responsabilidades** nem a **qualidade dos testes que o próprio agente escreve** (só `src/main` entra no tamanho). Estas métricas cobrem essa lacuna.
 
+## Quando são medidas
+- **Automaticamente, depois de cada passo** (inclusive a semente, passo 0): o harness tem uma etapa "Qualidade do código" entre "Mede o código" e "Grava a linha". Ela mede o estado do passo e grava uma linha em `results/raw/maquina-<X>/qualidade/incremental-cNN.csv` e o evento `qualidade` no `execucoes.jsonl`. Leva segundos e não gasta o plano.
+- **Nunca derruba um passo:** se a medida falhar, o harness só registra `qualidade_falhou` e segue; dá para recalcular depois pelo commit.
+- **Idempotente por passo:** se um passo é refeito na retomada, a linha dele é substituída, não duplicada.
+- A cobertura por JaCoCo (lenta, roda os testes) fica desligada por padrão; `HARNESS_COBERTURA=1` a liga.
+- Cadeias feitas antes desta função (como parte da `inc-08`) podem ser recalculadas pelo histórico de commits (`--historico`, `--bundle` ou o botão da aba Qualidade).
+- O painel mostra a evolução na aba **Evolução e deterioração** (visão geral, evolução por passo e mapa de calor por cadeia), para esta máquina ou para todas as que estiverem no repositório.
+
 ## Como não mexe nos dados da coleta
-- São calculadas **depois**, a partir do commit de cada passo (o harness já faz um commit por passo). Nada é medido durante a coleta.
 - O harness agora guarda o repositório de cada cadeia em `results/raw/maquina-<X>/workspaces/incremental-cNN.bundle` (git bundle). Assim as métricas podem ser calculadas a qualquer momento e por qualquer membro, sem acesso ao disco da máquina.
-- Saída em arquivo separado: `results/processed/qualidade/`. O `passos.csv` não ganha colunas.
+- Saída em arquivo separado: `qualidade/` de cada máquina (consolidado depois com `python -m metrics.qualidade --consolidar results/raw --saida results/processed/qualidade/qualidade.csv`). O `passos.csv` não ganha colunas.
 
 ```bash
 python -m metrics.qualidade --bundle results/raw/maquina-B/workspaces/incremental-c08.bundle \
-    --cadeia 8 --saida results/processed/qualidade/c08.csv        # um instantâneo por passo
+    --cadeia 8 --saida results/raw/maquina-B/qualidade/incremental-c08.csv   # recalcula um instantâneo por passo
 python -m metrics.qualidade --historico ~/lab05-harness/incremental-c08/ws --cadeia 8 --saida ...   # direto do workspace
 python -m metrics.qualidade --workspace <pasta> [--cobertura]                                       # um estado só
 ```

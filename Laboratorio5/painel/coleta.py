@@ -317,6 +317,16 @@ def dados(m: str) -> dict:
             "cadeias": cadeias, "arquivos": arquivos}
 
 
+def dados_todas() -> dict:
+    """Dados de todas as maquinas cujas pastas existem em results/raw (as dos outros pesquisadores aparecem depois do pull)."""
+    maquinas = []
+    for m in MAQUINAS:
+        if (RAW / f"maquina-{m}" / "passos.csv").is_file():
+            d = dados(m)
+            maquinas.append({"maquina": m, "pesquisador": d["pesquisador"], "cadeias": d["cadeias"]})
+    return {"maquinas": maquinas}
+
+
 def transcript(m: str, nome: str) -> dict:
     if not re.fullmatch(r"[\w.\-]+", nome):
         raise ValueError("nome inválido")

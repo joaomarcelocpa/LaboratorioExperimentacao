@@ -57,7 +57,7 @@ def versao_do_claude(cfg: Config) -> str:
     return saida[0]
 
 
-FASES = ("agente", "build", "subir", "regressao_1", "regressao_2", "aceitacao_1", "aceitacao_2", "metricas", "gravar")
+FASES = ("agente", "build", "subir", "regressao_1", "regressao_2", "aceitacao_1", "aceitacao_2", "metricas", "qualidade", "gravar")
 
 
 @dataclass
@@ -132,6 +132,22 @@ class Contexto:
         self.log.parent.mkdir(parents=True, exist_ok=True)
         with self.log.open("a", encoding="utf-8") as f:
             f.write(json.dumps(registro, ensure_ascii=False, default=str) + "\n")
+
+
+def registrar_qualidade(ctx: Contexto, ws: Path, chain: int, modo: str, passo: int, pedido: str) -> None:
+    """Metricas de qualidade adicionais (coesao, classes grandes, testes do agente) do estado deste passo.
+    Grava uma linha em <resultados>/qualidade/<modo>-cNN.csv e o evento `qualidade` no log bruto. Nunca derruba o passo:
+    se falhar, so registra o motivo (as metricas podem ser recalculadas depois pelo commit)."""
+    ctx.fase("qualidade")
+    try:
+        from metrics import qualidade
+        commit = workspace.head(ws)
+        linha = qualidade.linha_do_passo(ws, chain, modo, passo, pedido, commit[:10],
+                                         cobertura=os.environ.get("HARNESS_COBERTURA") == "1")
+        qualidade.gravar_linha(ctx.cfg.resultados / "qualidade" / f"{modo}-c{chain:02d}.csv", linha)
+        ctx.registrar(evento="qualidade", chain=chain, modo=modo, passo=passo, pedido=pedido, commit=commit, metricas=linha)
+    except Exception as e:  # noqa: BLE001 - metrica exploratoria nao pode interromper a coleta
+        ctx.registrar(evento="qualidade_falhou", chain=chain, modo=modo, passo=passo, pedido=pedido, erro=repr(e))
 
 
 def _linha_base(ctx: Contexto, chain: int, modo: str, passo: int, pedido: str, tipo: str, versao: str) -> dict:
@@ -257,6 +273,7 @@ def _rodar_cadeia(ctx: Contexto, chain: int, modo: str) -> str:
         linha.update(medido["medidas"], timestamp=ctx.agora(), run_ok=1, retry=0, status="ok")
         csvpassos.anexar(ctx.saida, linha)
         ctx.registrar(evento="passo0", chain=chain, modo=modo, medicao=medido["medidas"], detalhe=medido["detalhe"])
+        registrar_qualidade(ctx, ws0, chain, modo, 0, "P0")
         ctx.fim_passo()
         primeiro = 1
 
@@ -327,6 +344,7 @@ def _rodar_cadeia(ctx: Contexto, chain: int, modo: str) -> str:
             return "censurada"
         medido = _medir_estado(ctx, ws, pedido, build_ok)
         linha.update(medido["medidas"], status="ok")
+        registrar_qualidade(ctx, ws, chain, modo, passo, pedido)
         ctx.fase("gravar")
         csvpassos.anexar(ctx.saida, linha)
         ctx.registrar(evento="medicao", chain=chain, modo=modo, passo=passo, medicao=medido["medidas"],

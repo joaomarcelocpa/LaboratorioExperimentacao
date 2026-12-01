@@ -525,3 +525,39 @@ def test_diagnostico_aponta_passo_sem_linha_e_o_que_sera_feito(tmp_path, env_fak
     assert any(p["codigo"] == "passo_sem_linha" for p in c1["problemas"])
     assert any("refeito" in a for a in c1["acoes"])
     assert c2["estado"] == "nao_iniciada"
+
+
+def test_qualidade_e_registrada_automaticamente_em_cada_passo(tmp_path, env_fake):
+    import csv as _csv
+    ctx = contexto(tmp_path, ["P1", "P2"])
+    assert rodar_cadeia(ctx, 1, "incremental") == "completa"
+    arq = ctx.cfg.resultados / "qualidade" / "incremental-c01.csv"
+    assert arq.exists()
+    linhas = list(_csv.DictReader(arq.open(encoding="utf-8")))
+    assert [(l["passo"], l["request_id"]) for l in linhas] == [("0", "P0"), ("1", "P1"), ("2", "P2")]
+    assert all(l["commit"] for l in linhas)
+    eventos = [json.loads(l) for l in ctx.log.read_text(encoding="utf-8").splitlines()]
+    assert sum(1 for e in eventos if e["evento"] == "qualidade") == 3
+    fases = [e for e in eventos if e["evento"] == "fases" and e["passo"] == 1][0]["fases"]
+    assert [f["nome"] for f in fases][-2:] == ["qualidade", "gravar"]
+
+
+def test_refazer_um_passo_substitui_a_linha_de_qualidade_em_vez_de_duplicar(tmp_path):
+    import csv as _csv
+    from metrics import qualidade
+    destino = tmp_path / "q.csv"
+    qualidade.gravar_linha(destino, {"chain": 1, "mode": "incremental", "passo": 1, "request_id": "P1", "commit": "aaa", "prod_loc_tipos": 10})
+    qualidade.gravar_linha(destino, {"chain": 1, "mode": "incremental", "passo": 2, "request_id": "P2", "commit": "bbb", "prod_loc_tipos": 20})
+    qualidade.gravar_linha(destino, {"chain": 1, "mode": "incremental", "passo": 1, "request_id": "P1", "commit": "ccc", "prod_loc_tipos": 11, "cobertura_linhas": 0.5})
+    linhas = list(_csv.DictReader(destino.open(encoding="utf-8")))
+    assert [(l["passo"], l["commit"], l["prod_loc_tipos"]) for l in linhas] == [("1", "ccc", "11"), ("2", "bbb", "20")]
+    assert "cobertura_linhas" in linhas[0]
+
+
+def test_consolidar_junta_as_maquinas(tmp_path):
+    from metrics import qualidade
+    for m in ("A", "B"):
+        qualidade.gravar_linha(tmp_path / f"maquina-{m}" / "qualidade" / "incremental-c01.csv",
+                               {"chain": 1, "mode": "incremental", "passo": 0, "request_id": "P0", "commit": m, "prod_loc_tipos": 1})
+    assert qualidade.consolidar(tmp_path, tmp_path / "saida.csv") == 2
+    assert "maquina" in (tmp_path / "saida.csv").read_text(encoding="utf-8").splitlines()[0]

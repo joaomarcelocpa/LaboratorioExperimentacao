@@ -15,10 +15,11 @@ Use sempre o Python do `.venv`. O endereço completo, com o `?t=`, aparece no te
 1. **Guia de setup**: nove passos com os comandos para copiar e o estado de cada um (Docker, Python e ferramentas, **token do Claude Code**, sem chave de API, modelo, teste da credencial, `check-env`, imagem do agente, porta 8080). O campo do token junta as linhas coladas e grava em `.env` (fora do git, permissão 600).
 2. **Executar**: você **escolhe a máquina (A, B ou C) e informa seu nome antes de iniciar**. Os dados de cada pesquisador ficam separados em `results/raw/maquina-<X>/` e a escolha só pode ser trocada com a coleta parada. A tela mostra a fila de cadeias da máquina (do plano de execução), o **diagnóstico** do que existe no disco e os controles.
 3. **Acompanhar**: o passo em andamento ao vivo (etapas, tempo de cada uma, o que o agente está fazendo, texto do pedido) e as variações em relação ao passo anterior.
-4. **Passos e métricas**: para cada cadeia, gráficos por passo (comportamento, arquitetura, localidade, complexidade, tamanho, esforço, custo) e o detalhe de cada passo, com tempos, testes que falharam, violações, tentativas do agente e o que o agente fez no transcript.
-5. **Qualidade do código**: coesão, acoplamento, classes grandes e testes do agente (`docs/s02/metricas-de-qualidade-adicionais.md`); botão para calcular por cadeia.
-6. **Dados e versionamento**: arquivos da máquina e o commit local de `results/raw/maquina-<X>/`.
-7. **Glossário**: o que cada medida quer dizer, em linguagem simples, e o que significa "subir é pior".
+4. **Evolução e deterioração**: a visão geral (início × último passo, e quantas cadeias pioraram, por métrica), a evolução passo a passo de cada métrica com a média entre cadeias e um **mapa de calor por cadeia** (vermelho = piorou, verde = melhorou, em relação à semente ou ao passo anterior). Vale para esta máquina ou para todas as que estiverem no repositório. Não há índice composto: cada métrica é mostrada separadamente, como manda o protocolo.
+5. **Passos e métricas**: para cada cadeia, gráficos por passo (comportamento, arquitetura, localidade, complexidade, tamanho, esforço, custo) e o detalhe de cada passo, com tempos, testes que falharam, violações, tentativas do agente e o que o agente fez no transcript.
+6. **Qualidade do código**: coesão, acoplamento, classes grandes e testes do agente (`docs/s02/metricas-de-qualidade-adicionais.md`), **medidas e registradas automaticamente depois de cada passo**; o botão recalcula pelo histórico de commits.
+7. **Dados e versionamento**: arquivos da máquina e o commit local de `results/raw/maquina-<X>/`.
+8. **Glossário**: o que cada medida quer dizer, em linguagem simples, e o que significa "subir é pior".
 
 ## Controles da coleta
 
