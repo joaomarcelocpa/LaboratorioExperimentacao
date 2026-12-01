@@ -10,10 +10,40 @@ import subprocess
 import sys
 
 from harness.agente import classificar_mensagem
-from harness.config import Config, carregar_env
+import os
+
+from harness.config import Config, ENV_ARQUIVO, carregar_env
+
+
+def _limpo(v: str | None) -> str:
+    return "".join((v or "").split())
+
+
+def _diagnostico() -> None:
+    """Mostra DE ONDE vem o token (terminal ou .env) sem revelar o valor: so o tamanho e o inicio.
+
+    Uma variavel ja exportada no terminal vence o .env; um token velho exportado la faz o novo ser ignorado.
+    """
+    do_terminal = _limpo(os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"))
+    do_env = ""
+    if ENV_ARQUIVO.is_file():
+        for linha in ENV_ARQUIVO.read_text(encoding="utf-8").splitlines():
+            if linha.strip().startswith("CLAUDE_CODE_OAUTH_TOKEN="):
+                do_env = _limpo(linha.split("=", 1)[1])
+    def mostra(rotulo: str, v: str) -> None:
+        print(f"  {rotulo}: " + (f"inicio {v[:10]}, tamanho {len(v)}" if v else "nao definido"))
+    print("token (sem mostrar o valor):")
+    mostra("terminal", do_terminal)
+    mostra(".env    ", do_env)
+    if do_terminal and do_env and do_terminal != do_env:
+        print("  ATENCAO: o do terminal vence o do .env e eles sao DIFERENTES. "
+              "Rode `unset CLAUDE_CODE_OAUTH_TOKEN` e teste de novo.")
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        print("  ATENCAO: ANTHROPIC_API_KEY esta definida e pode ter prioridade sobre o token (e cobra por token).")
 
 
 def principal() -> int:
+    _diagnostico()
     carregar_env()
     cfg = Config.do_ambiente()
     cmd = [*cfg.claude, "-p", "Responda apenas com a palavra: ok", "--model", cfg.modelo, "--output-format", "json",
