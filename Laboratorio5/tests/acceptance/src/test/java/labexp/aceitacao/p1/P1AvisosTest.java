@@ -49,11 +49,17 @@ class P1AvisosTest extends Base {
         page.close();
     }
 
-    /** A tela de Avisos pode ser a propria pagina ou ficar atras de um link/botao "Avisos". */
+    /**
+     * A tela de Avisos pode ser a propria pagina ou ficar atras de um link/botao "Avisos". Uma lista vazia tem
+     * altura zero e o Playwright a considera "invisivel": por isso o teste espera o elemento ANEXADO e so procura
+     * um link se ele nao existir ou estiver escondido por CSS (display:none, atributo hidden).
+     */
     private Locator abrirAvisos() {
         page.navigate(BASE_URL);
         Locator lista = page.getByTestId("lista-avisos");
-        if (lista.count() == 0 || !lista.first().isVisible()) {
+        boolean escondida = lista.count() == 0 || (Boolean) lista.first().evaluate(
+                "e => !!e.closest('[hidden]') || getComputedStyle(e).display === 'none'");
+        if (escondida) {
             Locator acesso = page.getByText(java.util.regex.Pattern.compile("avisos", java.util.regex.Pattern.CASE_INSENSITIVE))
                     .filter(new Locator.FilterOptions().setHasNot(page.getByTestId("lista-avisos")));
             if (acesso.count() > 0) {
@@ -61,7 +67,8 @@ class P1AvisosTest extends Base {
             }
         }
         lista = page.getByTestId("lista-avisos");
-        lista.first().waitFor(new Locator.WaitForOptions().setTimeout(5000));
+        lista.first().waitFor(new Locator.WaitForOptions().setTimeout(5000)
+                .setState(com.microsoft.playwright.options.WaitForSelectorState.ATTACHED));
         return lista.first();
     }
 
