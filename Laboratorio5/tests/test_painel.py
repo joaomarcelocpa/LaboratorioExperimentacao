@@ -46,3 +46,10 @@ def test_salvar_token_junta_linhas_e_nao_devolve_valor(tmp_path, monkeypatch):
 def test_transcript_so_aceita_nome_simples():
     with pytest.raises(ValueError):
         s.transcript("../../.env")
+
+
+def test_testar_credencial_exige_confirmacao():
+    _, consome, _ = s.montar("testar_credencial", {})
+    assert consome
+    with pytest.raises(PermissionError):
+        s.iniciar("testar_credencial", {})

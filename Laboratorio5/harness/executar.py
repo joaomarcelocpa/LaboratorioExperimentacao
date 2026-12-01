@@ -140,6 +140,18 @@ def rodar_cadeia(ctx: Contexto, chain: int, modo: str) -> str:
             transcript = cfg.resultados / "transcripts" / f"{modo}-c{chain:02d}-p{passo:02d}-t{tentativa}.jsonl"
             workspace.verificar_isolamento(ws)
             res = agente.executar(cfg, ws, prompt, transcript)
+            if res.motivo in ("autenticacao", "limite_de_uso"):
+                # nao e dado sobre o agente: nao grava linha, nao censura, nao usa a nova tentativa
+                ctx.registrar(evento="interrompido", chain=chain, modo=modo, passo=passo, pedido=pedido,
+                              tentativa=tentativa, motivo=res.motivo, mensagem=res.mensagem,
+                              transcript=str(transcript))
+                workspace.restaurar(ws, base_commit, cfg.work_root)
+                dica = ("a credencial foi recusada (token invalido ou incompleto): gere outro com "
+                        "`claude setup-token` e salve em .env" if res.motivo == "autenticacao" else
+                        "o limite de uso do plano foi atingido: espere a janela renovar e rode de novo, "
+                        "a cadeia continua deste passo")
+                raise ErroDeInfra(f"passo {passo} ({pedido}) interrompido, nada foi gravado no CSV: {dica}. "
+                                  f"Mensagem do agente: {res.mensagem}")
             build_ok = 0
             commit = None
             if res.ok:

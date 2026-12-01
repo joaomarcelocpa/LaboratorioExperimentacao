@@ -113,13 +113,13 @@ async function pollTrabalho(){try{const d=await api('/api/trabalho?desde='+desde
   $('#pulso').replaceChildren(t.rodando?h('span',{class:'pulso'}):'');
   $('#logt').textContent=(t.rodando?'Em andamento: ':t.codigo===0?'Concluído: ':t.parado?'Interrompido: ':'Terminou com erro ('+t.codigo+'): ')+t.rotulo;
   $('#parar').hidden=!t.rodando;
-  if(antes&&!t.rodando){renderizar(atual());if(t.codigo===0)avisar('Concluído: '+t.rotulo,'aviso')}}
+  if(antes&&!t.rodando){if(t.acao==='testar_credencial'){CREDENCIAL=t.codigo===0}renderizar(atual());if(t.codigo===0)avisar('Concluído: '+t.rotulo,'aviso')}}
 }catch(e){}}
 setInterval(pollTrabalho,1200);
 
 /* ---- estado e abas ---- */
-let ST=null,RES=null;const atual=()=>location.hash.slice(1)||'comecar';
-async function carregarEstado(){ST=await api('/api/estado');$('#rodape').textContent=ST.ramo+' @ '+ST.commit}
+let ST=null,RES=null,CREDENCIAL=null;const atual=()=>location.hash.slice(1)||'comecar';
+async function carregarEstado(){ST=await api('/api/estado');ST.credencial_testada=CREDENCIAL;$('#rodape').textContent=ST.ramo+' @ '+ST.commit}
 async function renderizar(a){await agir(async()=>{await carregarEstado();({comecar:telaComecar,executar:telaExecutar,resultados:telaResultados,plano:telaPlano,testes:telaTestes,ajuda:telaAjuda})[a]()})}
 const iniciar=(acao,extra={},rotulo='')=>agir(async()=>{const t=await api('/api/acao',{acao,...extra});$('#log').classList.remove('min');$('#logmin').textContent='Minimizar';desde=0;ultimoId=null;pollTrabalho();return t});
 const ocupado=()=>ST&&ST.trabalho&&ST.trabalho.rodando;
@@ -133,6 +133,7 @@ function telaComecar(){const r=$('#aba-comecar');
   {ok:ST.deps_python&&ST.venv,t:'Dependências Python (.venv)',d:ST.venv?(ST.deps_python?'Pandas, Lizard e demais pacotes instalados.':'Faltam pacotes (pandas, lizard...).'):'O painel não está rodando dentro do .venv. Feche e abra com: .venv/bin/python -m painel',a:ST.venv&&!ST.deps_python?h('button',{class:'b',disabled:ocupado(),onclick:()=>iniciar('instalar_dependencias')},'Instalar'):null},
   {ok:ST.env_existe,t:'Arquivo .env',d:ST.env_existe?'Existe (fora do git).':'Guarda a credencial e o modelo. Não é versionado.',a:ST.env_existe?null:h('button',{class:'b',onclick:()=>agir(async()=>{await api('/api/env/criar',{});renderizar('comecar')})},'Criar a partir do exemplo')},
   {ok:ST.token_oauth,t:'Token do Claude Code',d:ST.token_oauth?'Definido (o valor nunca é mostrado).':'Cole o token gerado por "claude setup-token". Pode colar com quebras de linha.',a:tokenForm()},
+  {ok:ST.credencial_testada===true?true:ST.credencial_testada===false?false:null,t:'Credencial aceita pelo Claude Code',d:'Faz uma chamada mínima ("responda ok") para ter certeza de que o token vale antes de gastar o plano de verdade. Consome quase nada.',a:h('button',{class:'b',disabled:ocupado()||!ST.token_oauth,onclick:()=>agir(async()=>{if(await confirmar('Testar a credencial?',h('p',{},'Uma chamada de poucos tokens ao Claude Code, usando o token do .env.'))){ST.credencial_testada=null;iniciar('testar_credencial',{confirmo:true})}})},'Testar'),},
   {ok:ST.chave_api?false:true,t:'Sem chave de API (evita cobrança por token)',d:ST.chave_api?'ATENÇÃO: ANTHROPIC_API_KEY está definida. Ela cobra por token. Para usar só a assinatura, remova-a do .env e do terminal.':'Nenhuma ANTHROPIC_API_KEY definida: o consumo vai para o limite do plano.',a:null},
   {ok:ST.modelo&&ST.autoupdate_off,t:'Modelo e atualização automática',d:'Esperado: '+ST.modelo_pin+' e DISABLE_AUTOUPDATER=1. '+((ST.modelo&&ST.autoupdate_off)?'Configurados.':'Defina no .env (o exemplo já traz os dois).'),a:null},
   {ok:CHK?CHK.conforme:null,t:'Ambiente conforme (versões das ferramentas)',d:CHK?(CHK.conforme?'Todas as versões batem com o fixado.':'Há divergências (veja a tabela abaixo).'):'Compara Claude Code, Java, Maven, Docker, Lizard, jscpd... com o que o protocolo fixou.',a:h('button',{class:'b',disabled:ocupado(),onclick:()=>agir(async()=>{CHK=await api('/api/checkenv?maquina=A');telaComecar()})},'Conferir agora')},

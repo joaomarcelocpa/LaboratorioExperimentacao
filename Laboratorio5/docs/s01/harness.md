@@ -95,6 +95,10 @@ Variáveis: `DISABLE_AUTOUPDATER=1` e `ANTHROPIC_MODEL`.
 - `harness/container/verificar-imagem.sh` confere versão, atualização automática e ausência de pastas ocultas na imagem. Deve rodar nas três máquinas.
 - P9: a cadeia que inclui P9 sobe com `compose.override.yml`, que injeta `NOTIFICACAO_URL` no serviço `app`. Se o agente renomear esse serviço, P9 precisa de tratamento manual. P1 a P4 não usam o override.
 
+## Falhas que não são dado
+
+Se o agente responde com erro de **autenticação** (`401`, token inválido ou incompleto) ou de **limite do plano**, isso não diz nada sobre o agente. O harness registra o evento `interrompido` em `execucoes.jsonl`, restaura o workspace, **não grava linha no CSV, não usa a nova tentativa e não censura a cadeia**: ele para com uma mensagem, e rodar de novo retoma do mesmo passo. Para conferir a credencial antes de gastar o plano de verdade, use `python -m harness.credencial` (uma chamada mínima), ou o botão "Testar" no painel.
+
 ## Dados brutos
 
 - `passos.csv` só recebe linhas novas; uma chave `(chain_id, mode, step)` repetida é recusada.

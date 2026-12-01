@@ -2,7 +2,7 @@
 """Claude Code falso para testar o harness SEM gastar o plano. Imita --version, --help e `-p ... stream-json`.
 
 Controle por variaveis de ambiente:
-  FAKE_CLAUDE_MODO        ok (padrao) | erro | sem_resultado | dormir | primeira_falha | cache
+  FAKE_CLAUDE_MODO        ok (padrao) | erro | sem_resultado | dormir | primeira_falha | cache | auth | limite
   FAKE_CLAUDE_ESTADO      pasta para contadores (modo primeira_falha)
   FAKE_CLAUDE_PROMPTS     arquivo onde cada prompt recebido e acrescentado (separado por \\x00)
   FAKE_CLAUDE_TESTES      1 = o transcript inclui um `mvn test` do agente
@@ -60,9 +60,11 @@ def main() -> int:
     uso = {"input_tokens": 100, "output_tokens": 50}
     if modo == "cache":
         uso.update({"cache_creation_input_tokens": 1000, "cache_read_input_tokens": 10000})
-    erro = modo == "erro"
+    erro = modo in ("erro", "auth", "limite")
+    mensagem = {"auth": "Failed to authenticate. API Error: 401 OAuth access token is invalid.",
+                "limite": "Claude AI usage limit reached"}.get(modo, "")
     print(json.dumps({"type": "result", "subtype": "error_during_execution" if erro else "success",
-                      "is_error": erro, "num_turns": 7, "total_cost_usd": 0.25, "session_id": "fake",
+                      "is_error": erro, "result": mensagem, "num_turns": 7, "total_cost_usd": 0.25, "session_id": "fake",
                       "usage": uso}))
     return 0
 

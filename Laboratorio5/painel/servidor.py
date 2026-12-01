@@ -98,6 +98,8 @@ def montar(acao: str, p: dict) -> tuple[list[str], bool, str]:
         return [str(LAB / "harness/container/verificar-imagem.sh")], False, "Verificar a imagem do agente"
     if acao == "instalar_dependencias":
         return [PY, "-m", "pip", "install", "-r", "requirements.txt"], False, "Instalar dependencias Python"
+    if acao == "testar_credencial":
+        return [PY, "-m", "harness.credencial"], True, "Testar a credencial (uma chamada minima)"
     if acao == "piloto_plano":
         return [PY, "-m", "harness.executar", "piloto"], False, "Mostrar o plano do piloto (nao executa nada)"
     if acao == "cadeia":

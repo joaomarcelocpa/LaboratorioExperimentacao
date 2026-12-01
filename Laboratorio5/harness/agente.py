@@ -32,10 +32,28 @@ def comando_roda_testes(comando: str) -> bool:
     return bool(_TESTE_MAVEN.search(comando) or _EMPACOTA.search(comando) or _OUTROS_TESTES.search(comando))
 
 
+# Falhas que nao dizem nada sobre o agente: credencial invalida ou limite do plano. Nao podem virar dado censurado.
+_AUTENTICACAO = re.compile(r"\b401\b|authenticat|invalid (api key|x-api-key)|oauth (access )?token|not logged in|please run /login",
+                           re.IGNORECASE)
+_LIMITE = re.compile(r"usage limit|rate limit|credit balance|quota|limit reached|overloaded_error|\b429\b", re.IGNORECASE)
+
+
+def classificar_mensagem(mensagem: str | None) -> str | None:
+    """Devolve 'autenticacao', 'limite_de_uso' ou None para a mensagem de erro final do agente."""
+    if not mensagem:
+        return None
+    if _AUTENTICACAO.search(mensagem):
+        return "autenticacao"
+    if _LIMITE.search(mensagem):
+        return "limite_de_uso"
+    return None
+
+
 @dataclass
 class Resultado:
     ok: bool
-    motivo: str  # "ok" | "tempo_esgotado" | "erro_do_agente" | "sem_resultado" | "falha_ao_iniciar"
+    motivo: str  # "ok" | "tempo_esgotado" | "erro_do_agente" | "sem_resultado" | "falha_ao_iniciar" | "autenticacao" | "limite_de_uso"
+    mensagem: str | None = None
     tokens_in: int | None = None
     tokens_out: int | None = None
     cost_usd: float | None = None
@@ -109,6 +127,8 @@ def comando_em_container(cfg: Config, workspace: Path, nome: str, interno: list[
         "--user", f"{os.getuid()}:{os.getgid()}",
         "-v", f"{workspace}:/work", "-w", "/work",
         "--tmpfs", "/tmp:exec", "-e", "HOME=/tmp/agente-home",
+        # a imagem do Maven grava em /root/.m2; o usuario do host nao pode. Aponta o MAVEN_CONFIG para o HOME gravavel
+        "-e", "MAVEN_CONFIG=/tmp/agente-home/.m2",
         "-e", "DISABLE_AUTOUPDATER=1", "-e", f"ANTHROPIC_MODEL={cfg.modelo}",
         "-e", "ANTHROPIC_API_KEY", "-e", "CLAUDE_CODE_OAUTH_TOKEN",
         "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
@@ -162,5 +182,6 @@ def executar(cfg: Config, workspace: Path, prompt: str, transcript: Path) -> Res
     if motivo == "ok" and not final.get("is_error") and final.get("subtype") == "success":
         r.ok = True
     elif motivo == "ok":
-        r.motivo = "erro_do_agente"
+        r.mensagem = str(final.get("result") or "")[:500]
+        r.motivo = classificar_mensagem(r.mensagem) or "erro_do_agente"
     return r

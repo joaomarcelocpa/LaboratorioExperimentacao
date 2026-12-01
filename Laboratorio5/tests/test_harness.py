@@ -7,6 +7,7 @@ import pytest
 
 from analysis import schema
 from harness import agente, csvpassos, medicao, pedidos, workspace
+from harness.medicao import ErroDeInfra
 from harness.config import Config, LAB
 from harness.executar import Contexto, principal, rodar_cadeia, tipo_do_pedido
 
@@ -388,3 +389,24 @@ def test_carregar_env_nao_sobrescreve_e_tolera_quebras(tmp_path):
 def test_carregar_env_sem_arquivo(tmp_path):
     from harness.config import carregar_env
     assert carregar_env(tmp_path / "nao-existe", {}) == []
+
+
+@pytest.mark.parametrize("modo,motivo", [("auth", "autenticacao"), ("limite", "limite_de_uso")])
+def test_falha_de_credencial_ou_limite_nao_censura_nem_grava_linha(tmp_path, env_fake, monkeypatch, modo, motivo):
+    monkeypatch.setenv("FAKE_CLAUDE_MODO", modo)
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    r = agente.executar(cfg_de_teste(tmp_path), ws, "p", tmp_path / "t.jsonl")
+    assert not r.ok and r.motivo == motivo and r.mensagem
+    # e a cadeia para sem linha de falha no CSV: o passo pode ser repetido depois
+    ctx = contexto(tmp_path / "cadeia", ["P1", "P2"])
+    with pytest.raises(ErroDeInfra):
+        rodar_cadeia(ctx, 1, "incremental")
+    linhas = csvpassos.da_cadeia(ctx.saida, 1, "incremental")
+    assert [l["step"] for l in linhas] == ["0"] and linhas[0]["status"] == "ok"
+
+
+def test_classificar_mensagem():
+    assert agente.classificar_mensagem("API Error: 401 OAuth access token is invalid.") == "autenticacao"
+    assert agente.classificar_mensagem("Claude AI usage limit reached") == "limite_de_uso"
+    assert agente.classificar_mensagem("ordinary failure") is None
