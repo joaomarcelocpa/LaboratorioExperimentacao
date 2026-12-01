@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
+import time
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -55,6 +57,9 @@ def versao_do_claude(cfg: Config) -> str:
     return saida[0]
 
 
+FASES = ("agente", "build", "subir", "regressao_1", "regressao_2", "aceitacao_1", "aceitacao_2", "metricas", "gravar")
+
+
 @dataclass
 class Contexto:
     cfg: Config
@@ -62,6 +67,61 @@ class Contexto:
     saida: Path
     pedidos: list[str]
     agora: Callable[[], str] = agora_utc
+    maquina: str = "?"
+    cadeia_id: str = ""
+    ordem: str = ""
+    _estado: dict = field(default_factory=dict)
+
+    # -- progresso: o que a interface mostra "ao vivo" (arquivo efemero, nao e dado bruto) ----------------------------
+    @property
+    def progresso(self) -> Path:
+        return self.cfg.resultados / "progresso.json"
+
+    def _escrever(self, estado: str = "executando", mensagem: str = "") -> None:
+        e = self._estado
+        corpo = {"estado": estado, "mensagem": mensagem, "maquina": self.maquina, "cadeia_id": self.cadeia_id,
+                 "ordem": self.ordem, "chain": e.get("chain"), "modo": e.get("modo"), "passo": e.get("passo"),
+                 "pedido": e.get("pedido"), "total_passos": len(self.pedidos), "pedidos": list(self.pedidos),
+                 "fase": e.get("fase"), "fase_inicio": e.get("fase_inicio"), "tentativa": e.get("tentativa"),
+                 "fases": e.get("fases", []), "atualizado_em": self.agora(), "pid": os.getpid()}
+        self.progresso.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.progresso.with_suffix(".tmp")
+        tmp.write_text(json.dumps(corpo, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(self.progresso)
+
+    def iniciar_passo(self, chain: int, modo: str, passo: int, pedido: str) -> None:
+        self._estado = {"chain": chain, "modo": modo, "passo": passo, "pedido": pedido, "fases": [], "fase": None}
+        self._escrever()
+
+    def fase(self, nome: str, tentativa: int | None = None) -> None:
+        """Marca o inicio de uma fase do passo (e fecha a anterior), para a interface acompanhar."""
+        e = self._estado
+        agora = self.agora()
+        if e.get("fases") and e["fases"][-1].get("fim") is None:
+            ultima = e["fases"][-1]
+            ultima["fim"] = agora
+            ultima["segundos"] = round((datetime.fromisoformat(agora.replace("Z", "+00:00"))
+                                        - datetime.fromisoformat(ultima["inicio"].replace("Z", "+00:00"))).total_seconds(), 1)
+        e["fase"], e["fase_inicio"], e["tentativa"] = nome, agora, tentativa
+        e.setdefault("fases", []).append({"nome": nome, "inicio": agora, "fim": None, "segundos": None})
+        self._escrever()
+
+    def fim_passo(self) -> None:
+        self.fase("concluido")
+        e = self._estado
+        self.registrar(evento="fases", chain=e.get("chain"), modo=e.get("modo"), passo=e.get("passo"),
+                       pedido=e.get("pedido"),
+                       fases=[{"nome": f["nome"], "segundos": f["segundos"]} for f in e["fases"] if f["nome"] != "concluido"])
+
+    def parado_ou_pausa(self) -> None:
+        """Pausa ao fim do passo: com o arquivo PAUSAR presente, espera (processo vivo, nada se perde)."""
+        pausou = False
+        while (self.cfg.resultados / "PAUSAR").exists() and not (self.cfg.resultados / "PARAR").exists():
+            pausou = True
+            self._escrever("pausada", "pausada ao fim do passo; clique em Continuar")
+            time.sleep(2)
+        if pausou:
+            self._escrever("executando")
 
     @property
     def log(self) -> Path:
@@ -85,10 +145,12 @@ def _medir_estado(ctx: Contexto, ws: Path, pedido: str | None, build_ok: int) ->
     boot_ok = 0
     nomes: dict = {}
     try:
+        ctx.fase("subir")
         boot_ok = int(m.subir(ws))
-        testes = medir_testes(m, pedido, nomes)
+        testes = medir_testes(m, pedido, nomes, ctx.fase)
     finally:
         m.descer(ws)
+    ctx.fase("metricas")
     produto = m.produto(ws, "HEAD")
     medidas = {"build_ok": build_ok, "boot_ok": boot_ok, **testes,
                **{k: produto[k] for k in ("arch_violations", "cycles", "files_touched", "modules_touched",
@@ -185,7 +247,9 @@ def _rodar_cadeia(ctx: Contexto, chain: int, modo: str) -> str:
         if afastada:
             print(f"aviso: pasta de trabalho antiga movida para {afastada}")
         ws0 = _ws_do_passo(ctx, base, modo, 0)
+        ctx.iniciar_passo(chain, modo, 0, "P0")
         workspace.preparar(cfg.seed, ws0)
+        ctx.fase("build")
         if not ctx.medidor.construir(ws0):
             raise ErroDeInfra("a semente nao compila: nao ha linha-base valida")
         medido = _medir_estado(ctx, ws0, None, 1)
@@ -193,12 +257,17 @@ def _rodar_cadeia(ctx: Contexto, chain: int, modo: str) -> str:
         linha.update(medido["medidas"], timestamp=ctx.agora(), run_ok=1, retry=0, status="ok")
         csvpassos.anexar(ctx.saida, linha)
         ctx.registrar(evento="passo0", chain=chain, modo=modo, medicao=medido["medidas"], detalhe=medido["detalhe"])
+        ctx.fim_passo()
         primeiro = 1
 
     for passo in range(primeiro, len(ctx.pedidos) + 1):
         if parada_pedida(ctx):
             raise ErroDeInfra("parada pedida (arquivo PARAR): nada foi perdido; remova o arquivo e rode de novo para continuar")
+        ctx.parado_ou_pausa()
+        if parada_pedida(ctx):
+            raise ErroDeInfra("parada pedida (arquivo PARAR): nada foi perdido; remova o arquivo e rode de novo para continuar")
         pedido = ctx.pedidos[passo - 1]
+        ctx.iniciar_passo(chain, modo, passo, pedido)
         ws = _ws_do_passo(ctx, base, modo, passo)
         if modo == "regenerado":
             base_commit = workspace.preparar(cfg.seed, ws, f"semente (passo {passo}, regenerado)")
@@ -210,6 +279,7 @@ def _rodar_cadeia(ctx: Contexto, chain: int, modo: str) -> str:
         for tentativa in (1, 2):
             transcript = cfg.resultados / "transcripts" / f"{modo}-c{chain:02d}-p{passo:02d}-t{tentativa}.jsonl"
             workspace.verificar_isolamento(ws)
+            ctx.fase("agente", tentativa)
             res = agente.executar(cfg, ws, prompt, transcript)
             if res.motivo in ("autenticacao", "limite_de_uso"):
                 # nao e dado sobre o agente: nao grava linha, nao censura, nao usa a nova tentativa
@@ -226,6 +296,7 @@ def _rodar_cadeia(ctx: Contexto, chain: int, modo: str) -> str:
             build_ok = 0
             commit = None
             if res.ok:
+                ctx.fase("build", tentativa)
                 commit = workspace.fechar_passo(ws, base_commit, f"passo {passo}: {pedido}")
                 build_ok = int(ctx.medidor.construir(ws))
             ctx.registrar(evento="tentativa", chain=chain, modo=modo, passo=passo, pedido=pedido,
@@ -249,14 +320,18 @@ def _rodar_cadeia(ctx: Contexto, chain: int, modo: str) -> str:
         if not (res.ok and build_ok):
             # falha de passo: medidas do produto vazias, a cadeia termina e o dado e censurado
             linha.update(status="falha", build_ok=0)
+            ctx.fase("gravar")
             csvpassos.anexar(ctx.saida, linha)
             ctx.registrar(evento="cadeia_censurada", chain=chain, modo=modo, passo=passo, motivo=res.motivo)
+            ctx.fim_passo()
             return "censurada"
         medido = _medir_estado(ctx, ws, pedido, build_ok)
         linha.update(medido["medidas"], status="ok")
+        ctx.fase("gravar")
         csvpassos.anexar(ctx.saida, linha)
         ctx.registrar(evento="medicao", chain=chain, modo=modo, passo=passo, medicao=medido["medidas"],
                       detalhe=medido["detalhe"])
+        ctx.fim_passo()
     return "completa"
 
 
@@ -272,6 +347,9 @@ def verificar_ambiente(cfg: Config, maquina: str) -> None:
 def _argumentos(argv: list[str] | None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="comando", required=True)
+    dg = sub.add_parser("diagnostico", help="mostra o que ficou incompleto e o que a retomada fara (nao altera nada)")
+    dg.add_argument("--maquina", required=True, choices=["A", "B", "C"])
+    dg.add_argument("--resultados", type=Path, default=None)
     c = sub.add_parser("colecao", help="roda as cadeias de UMA maquina conforme o plano de execucao")
     c.add_argument("--maquina", required=True, choices=["A", "B", "C"])
     c.add_argument("--plano", type=Path, default=LAB / "docs" / "s02" / "plano-de-execucao.csv")
@@ -315,7 +393,9 @@ def _colecao(a) -> int:
     if a.resultados:
         cfg.resultados = a.resultados
     saida = cfg.resultados / "passos.csv"
+    ultimo_ctx = Contexto(cfg, None, saida, list(ORDEM_A), maquina=a.maquina)
     try:
+        ultimo_ctx._escrever("iniciando", "conferindo o ambiente")
         if not a.sem_check_env:
             verificar_ambiente(cfg, a.maquina)
         limpar_restos_de_execucao_interrompida(cfg)
@@ -324,17 +404,26 @@ def _colecao(a) -> int:
                 raise ErroDeInfra("parada pedida (arquivo PARAR)")
             pedidos = ORDEM_A if r["ordem"] == "A" else ORDEM_B
             cfg.compose_override = "P9" in pedidos
-            ctx = Contexto(cfg, Medidor(cfg, leve=a.leve), saida, list(pedidos))
+            ctx = Contexto(cfg, Medidor(cfg, leve=a.leve), saida, list(pedidos), maquina=a.maquina,
+                           cadeia_id=r["cadeia_id"], ordem=r["ordem"])
+            ctx.parado_ou_pausa()
+            ultimo_ctx = ctx
             resultado = rodar_cadeia(ctx, int(r["cadeia_id"].split("-")[1]), r["modo"])
             print(f"== {r['cadeia_id']} / {r['modo']} / ordem {r['ordem']}: {resultado}")
             if a.so_uma and resultado != "ja_completa":
                 break
     except (ErroDeInfra, workspace.IsolamentoViolado, ped.PedidoInexistente) as e:
         print(f"ERRO: {e}", file=sys.stderr)
-        return 1
+        parada = "parada pedida" in str(e)
+        ultimo_ctx._escrever("parada" if parada else "erro", str(e))
+        return 0 if parada else 1
+    except BaseException:
+        ultimo_ctx._escrever("erro", "interrompida de forma inesperada")
+        raise
     problemas = csvpassos.validar_arquivo(saida)
     for pr in problemas:
         print(f"CSV invalido: {pr}", file=sys.stderr)
+    ultimo_ctx._escrever("finalizada", "todas as cadeias desta máquina foram processadas")
     return 1 if problemas else 0
 
 
@@ -342,6 +431,9 @@ def principal(argv: list[str] | None = None) -> int:
     a = _argumentos(argv)
     if a.comando == "colecao":
         return _colecao(a)
+    if a.comando == "diagnostico":
+        from harness import diagnostico
+        return diagnostico.principal(["--maquina", a.maquina, *(["--resultados", str(a.resultados)] if a.resultados else [])])
     cfg = Config.do_ambiente(container=not a.sem_container)
     cfg.compose_override = "P9" in a.pedidos.replace(" ", "").split(",")
     saida = a.saida or cfg.resultados / "passos.csv"

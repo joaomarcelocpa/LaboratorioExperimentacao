@@ -1,4 +1,5 @@
 """Testes do harness com Claude Code falso e medidor falso: nada aqui gasta o plano nem precisa de Docker."""
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -474,3 +475,53 @@ def test_cadeia_completa_guarda_o_workspace_em_bundle(tmp_path, env_fake):
     assert bundle.exists()
     log = subprocess.run(["git", "bundle", "list-heads", str(bundle)], capture_output=True, text=True)
     assert log.returncode == 0 and "refs/heads" in log.stdout
+
+
+def test_progresso_e_fases_ficam_registrados(tmp_path, env_fake):
+    ctx = contexto(tmp_path, ["P1"])
+    assert rodar_cadeia(ctx, 1, "incremental") == "completa"
+    corpo = json.loads((ctx.cfg.resultados / "progresso.json").read_text(encoding="utf-8"))
+    assert corpo["fase"] == "concluido" and corpo["pedido"] == "P1" and corpo["total_passos"] == 1
+    eventos = [json.loads(l) for l in ctx.log.read_text(encoding="utf-8").splitlines()]
+    fases = [e for e in eventos if e["evento"] == "fases" and e["passo"] == 1][0]
+    nomes = [f["nome"] for f in fases["fases"]]
+    assert nomes[0] == "agente" and "build" in nomes and "regressao_1" in nomes and "metricas" in nomes and nomes[-1] == "gravar"
+
+
+def test_pausar_espera_ao_fim_do_passo_e_continua_quando_o_arquivo_some(tmp_path, env_fake):
+    import threading
+    ctx = contexto(tmp_path, ["P1", "P2"])
+    ctx.cfg.resultados.mkdir(parents=True, exist_ok=True)
+    (ctx.cfg.resultados / "PAUSAR").write_text("")
+    resultado = {}
+    def rodar():
+        try:
+            resultado["r"] = rodar_cadeia(ctx, 1, "incremental")
+        except BaseException as e:  # noqa: BLE001
+            resultado["erro"] = repr(e)
+    t = threading.Thread(target=rodar, daemon=True)
+    t.start()
+    try:
+        t.join(timeout=6)
+        assert t.is_alive(), f"deveria estar pausada: {resultado}"
+        assert json.loads((ctx.cfg.resultados / "progresso.json").read_text(encoding="utf-8"))["estado"] == "pausada"
+    finally:
+        (ctx.cfg.resultados / "PAUSAR").unlink(missing_ok=True)
+    t.join(timeout=60)
+    assert resultado.get("r") == "completa", resultado
+
+
+def test_diagnostico_aponta_passo_sem_linha_e_o_que_sera_feito(tmp_path, env_fake):
+    from harness import diagnostico
+    ctx = contexto(tmp_path, ["P1", "P2"])
+    assert rodar_cadeia(ctx, 1, "incremental") == "completa"
+    linhas = ctx.saida.read_text(encoding="utf-8").splitlines()
+    ctx.saida.write_text("\n".join(linhas[:-1]) + "\n", encoding="utf-8")
+    plano = tmp_path / "plano.csv"
+    plano.write_text("cadeia_id,modo,ordem,maquina,posicao_na_maquina\ninc-01,incremental,A,A,1\ninc-02,incremental,B,A,2\n")
+    d = diagnostico.diagnosticar("A", ctx.cfg.resultados, plano, ctx.cfg)
+    c1, c2 = d["cadeias"]
+    assert c1["estado"] == "em_andamento" and c1["passos_gravados"] == 1
+    assert any(p["codigo"] == "passo_sem_linha" for p in c1["problemas"])
+    assert any("refeito" in a for a in c1["acoes"])
+    assert c2["estado"] == "nao_iniciada"
