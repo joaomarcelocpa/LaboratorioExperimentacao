@@ -80,16 +80,17 @@ def _medir_estado(ctx: Contexto, ws: Path, pedido: str | None, build_ok: int) ->
     """boot, duas rodadas de regressao e de aceitacao e metricas do produto, no estado atual do workspace."""
     m = ctx.medidor
     boot_ok = 0
+    nomes: dict = {}
     try:
         boot_ok = int(m.subir(ws))
-        testes = medir_testes(m, pedido)
+        testes = medir_testes(m, pedido, nomes)
     finally:
         m.descer(ws)
     produto = m.produto(ws, "HEAD")
     medidas = {"build_ok": build_ok, "boot_ok": boot_ok, **testes,
                **{k: produto[k] for k in ("arch_violations", "cycles", "files_touched", "modules_touched",
                                            "max_ccn", "dup_pct", "loc", "doc_drift")}}
-    return {"medidas": medidas, "detalhe": produto.get("detalhe")}
+    return {"medidas": medidas, "detalhe": {**(produto.get("detalhe") or {}), "testes": nomes}}
 
 
 def _ws_do_passo(ctx: Contexto, base: Path, modo: str, passo: int) -> Path:

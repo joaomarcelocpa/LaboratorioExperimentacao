@@ -42,18 +42,25 @@ def contar_rodadas(rodada1: dict[str, bool], rodada2: dict[str, bool]) -> dict[s
     nomes = set(rodada1) | set(rodada2)
     falhou1 = {n for n in nomes if rodada1.get(n) is False}
     falhou2 = {n for n in nomes if rodada2.get(n) is False}
-    return {"total": len(nomes), "failed": len(falhou1 & falhou2), "flaky": len(falhou1 ^ falhou2)}
+    return {"total": len(nomes), "failed": len(falhou1 & falhou2), "flaky": len(falhou1 ^ falhou2),
+            "nomes_falhos": sorted(falhou1 & falhou2), "nomes_instaveis": sorted(falhou1 ^ falhou2)}
 
 
-def medir_testes(medidor, pedido: str | None) -> dict[str, int]:
-    """reg_total, reg_failed, acc_total, acc_failed e flaky (regressao + aceitacao do pedido atual)."""
+def medir_testes(medidor, pedido: str | None, detalhe: dict | None = None) -> dict[str, int]:
+    """reg_total, reg_failed, acc_total, acc_failed e flaky (regressao + aceitacao do pedido atual).
+
+    Se `detalhe` for dado, recebe os NOMES dos testes que falharam e dos que ficaram instaveis (para o log bruto,
+    ja que o CSV so guarda contagens)."""
     reg = contar_rodadas(medidor.regressao(), medidor.regressao())
     if pedido is None:
-        acc = {"total": 0, "failed": 0, "flaky": 0}
+        acc = {"total": 0, "failed": 0, "flaky": 0, "nomes_falhos": [], "nomes_instaveis": []}
     else:
         acc = contar_rodadas(medidor.aceitacao(pedido), medidor.aceitacao(pedido))
         if acc["total"] == 0:
             raise ErroDeInfra(f"nenhum teste de aceitacao encontrado para {pedido}: suite vazia passaria em silencio")
+    if detalhe is not None:
+        detalhe.update({"regressao_falhos": reg["nomes_falhos"], "regressao_instaveis": reg["nomes_instaveis"],
+                        "aceitacao_falhos": acc["nomes_falhos"], "aceitacao_instaveis": acc["nomes_instaveis"]})
     return {"reg_total": reg["total"], "reg_failed": reg["failed"], "acc_total": acc["total"],
             "acc_failed": acc["failed"], "flaky": reg["flaky"] + acc["flaky"]}
 

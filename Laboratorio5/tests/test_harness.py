@@ -243,7 +243,9 @@ def test_regressao_e_flaky_pelas_duas_rodadas():
     r1 = {"a": True, "b": False, "c": False, "d": True}
     r2 = {"a": True, "b": False, "c": True, "d": True}
     # b falha nas duas (regressao), c difere entre as rodadas (flaky)
-    assert medicao.contar_rodadas(r1, r2) == {"total": 4, "failed": 1, "flaky": 1}
+    r = medicao.contar_rodadas(r1, r2)
+    assert {k: r[k] for k in ("total", "failed", "flaky")} == {"total": 4, "failed": 1, "flaky": 1}
+    assert r["nomes_falhos"] == ["b"] and r["nomes_instaveis"] == ["c"]
 
 
 def test_suite_de_aceitacao_vazia_nao_passa_em_silencio():
