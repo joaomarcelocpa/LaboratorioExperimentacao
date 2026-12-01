@@ -147,17 +147,37 @@ class TarefasHttpTest extends Base {
                 400, "requisicao_invalida");
     }
 
+    /**
+     * A semente lista em ordem de criacao. Com vencimentos IGUAIS, uma implementacao que passe a ordenar por
+     * vencimento desempata por id (UUID aleatorio) e acerta por acaso: com 3 tarefas 1 vez em 6, o que fazia este
+     * teste oscilar entre as duas rodadas. Com 8 tarefas a chance de acerto por acaso e 1 em 40.320.
+     */
     @Test
     void listaNaOrdemDeCriacao() {
         String resp = responsavelUnico();
-        String a = api.criar("a", resp, VENCIMENTO).id();
-        String b = api.criar("b", resp, VENCIMENTO).id();
-        String c = api.criar("c", resp, VENCIMENTO).id();
-        var ids = StreamSupport.stream(api.listar().json().spliterator(), false)
-                .filter(t -> t.get("responsavel").asText().equals(resp))
+        java.util.List<String> criadas = new java.util.ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            criadas.add(api.criar("t" + i, resp, VENCIMENTO).id());
+        }
+        assertEquals(criadas, idsDe(resp));
+    }
+
+    /** Vencimentos em ordem INVERSA a da criacao: quem passar a ordenar por vencimento erra sempre, sem acaso. */
+    @Test
+    void listaNaOrdemDeCriacaoMesmoComVencimentosInvertidos() {
+        String resp = responsavelUnico();
+        java.util.List<String> criadas = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            criadas.add(api.criar("t" + i, resp, "2026-12-0" + (9 - i) + "T15:00:00Z").id());
+        }
+        assertEquals(criadas, idsDe(resp));
+    }
+
+    private java.util.List<String> idsDe(String responsavel) {
+        return StreamSupport.stream(api.listar().json().spliterator(), false)
+                .filter(t -> t.get("responsavel").asText().equals(responsavel))
                 .map(t -> t.get("id").asText())
                 .toList();
-        assertEquals(java.util.List.of(a, b, c), ids);
     }
 
     @Test
