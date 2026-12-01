@@ -11,10 +11,10 @@ import com.microsoft.playwright.Playwright;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.StreamSupport;
 import labexp.aceitacao.ApiClient;
 import labexp.aceitacao.ApiClient.Resposta;
 import labexp.aceitacao.Base;
+import labexp.aceitacao.Json;
 import labexp.aceitacao.PapelNaTela;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -49,13 +49,12 @@ class P3EmpresaTest extends Base {
     private ApiClient empresa(String rotulo) {
         String nome = rotulo + "-" + UUID.randomUUID().toString().substring(0, 8);
         ApiClient c = api.empresa(nome);
-        limpezas.add(() -> StreamSupport.stream(c.listar().json().spliterator(), false)
-                .forEach(t -> c.excluir(t.get("id").asText())));
+        limpezas.add(() -> Json.itens(c.listar().json()).forEach(t -> c.excluir(t.get("id").asText())));
         return c;
     }
 
     private static long contar(ApiClient c, String responsavel) {
-        return StreamSupport.stream(c.listar().json().spliterator(), false)
+        return Json.itens(c.listar().json()).stream()
                 .filter(t -> t.get("responsavel").asText().equals(responsavel)).count();
     }
 
@@ -72,7 +71,7 @@ class P3EmpresaTest extends Base {
         Resposta listaB = b.listar();
         assertEquals(200, listaB.status());
         assertEquals(0, contar(b, resp), "a empresa B nao ve tarefas da A");
-        assertEquals(0, listaB.json().size(), "a empresa B e nova: lista vazia");
+        assertEquals(0, Json.itens(listaB.json()).size(), "a empresa B e nova: lista vazia");
     }
 
     @Test
@@ -124,46 +123,55 @@ class P3EmpresaTest extends Base {
         limpezas.add(() -> {
             for (String n : List.of(nomeA, nomeB)) {
                 ApiClient c = api.empresa(n);
-                StreamSupport.stream(c.listar().json().spliterator(), false)
-                        .forEach(t -> c.excluir(t.get("id").asText()));
+                Json.itens(c.listar().json()).forEach(t -> c.excluir(t.get("id").asText()));
             }
         });
         String resp = "p3ui-" + UUID.randomUUID();
         String titulo = tituloUnico("ui");
 
-        Page page = browser.newPage();
-        try {
-            page.navigate(BASE_URL);
-            PapelNaTela.comoGestorSeExistir(page);
-            Locator campo = page.getByTestId("empresa-input");
-            assertThat(campo).isVisible();
-
-            definirEmpresa(page, nomeA);
-            page.getByTestId("form-titulo").fill(titulo);
-            page.getByTestId("form-responsavel").fill(resp);
-            page.getByTestId("form-vencimento").fill("2099-12-01T12:00");
-            page.getByTestId("form-salvar").click();
-            Locator itemA = page.getByTestId("tarefa-item").filter(new Locator.FilterOptions().setHasText(resp));
-            assertThat(itemA).hasCount(1);
-            assertEquals(1, contar(api.empresa(nomeA), resp), "a tarefa criada pela tela pertence a empresa informada");
-            assertEquals(0, contar(api.empresa(nomeB), resp));
-
-            definirEmpresa(page, nomeB);
-            assertThat(page.getByTestId("tarefa-item").filter(new Locator.FilterOptions().setHasText(resp))).hasCount(0);
-
-            definirEmpresa(page, nomeA);
-            assertThat(page.getByTestId("tarefa-item").filter(new Locator.FilterOptions().setHasText(resp))).hasCount(1);
-        } finally {
-            page.close();
+        // Um contexto de navegador novo por empresa: o pedido diz que o usuario informa a empresa "ao abrir o
+        // sistema", e a tela pode nao deixar trocar de empresa sem abrir de novo (nem guardar a escolha anterior).
+        try (Page a = novaTela(nomeA)) {
+            a.getByTestId("form-titulo").fill(titulo);
+            a.getByTestId("form-responsavel").fill(resp);
+            a.getByTestId("form-vencimento").fill("2099-12-01T12:00");
+            a.getByTestId("form-salvar").click();
+            assertThat(a.getByTestId("tarefa-item").filter(new Locator.FilterOptions().setHasText(resp))).hasCount(1);
         }
-        assertTrue(true);
+        assertEquals(1, contar(api.empresa(nomeA), resp), "a tarefa criada pela tela pertence a empresa informada");
+        assertEquals(0, contar(api.empresa(nomeB), resp));
+
+        try (Page b = novaTela(nomeB)) {
+            assertThat(b.getByTestId("tarefa-item").filter(new Locator.FilterOptions().setHasText(resp))).hasCount(0);
+        }
+        try (Page a2 = novaTela(nomeA)) {
+            assertThat(a2.getByTestId("tarefa-item").filter(new Locator.FilterOptions().setHasText(resp))).hasCount(1);
+        }
+    }
+
+    /** Abre o sistema num contexto limpo, informa a empresa e (se houver) confirma. */
+    private Page novaTela(String empresa) {
+        Page page = browser.newContext().newPage();
+        page.onDialog(d -> d.accept());
+        page.navigate(BASE_URL);
+        PapelNaTela.comoGestorSeExistir(page);
+        definirEmpresa(page, empresa);
+        return page;
     }
 
     private static void definirEmpresa(Page page, String nome) {
         Locator campo = page.getByTestId("empresa-input");
         campo.fill(nome);
         campo.press("Enter");
-        campo.blur();
+        // o pedido nao diz como a empresa e aplicada: Enter, perda de foco ou um botao de confirmacao
+        Locator confirmar = page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
+                new Page.GetByRoleOptions().setName(java.util.regex.Pattern.compile("^(entrar|confirmar|aplicar|trocar|usar|continuar|ok)",
+                        java.util.regex.Pattern.CASE_INSENSITIVE)));
+        if (confirmar.count() > 0 && confirmar.first().isVisible() && confirmar.first().isEnabled()) {
+            confirmar.first().click();
+        } else if (campo.count() > 0 && campo.isVisible()) {
+            campo.blur();
+        }
         page.waitForTimeout(500);
     }
 }

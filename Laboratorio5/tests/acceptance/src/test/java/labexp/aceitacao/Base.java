@@ -56,7 +56,7 @@ public abstract class Base {
     /** Apaga todas as tarefas visiveis. So para testes que exigem a base vazia. */
     protected void esvaziarBase() {
         List<Callable<Integer>> exclusoes = new java.util.ArrayList<>();
-        for (var t : api.listar().json()) {
+        for (var t : Json.itens(api.listar().json())) {
             String id = t.get("id").asText();
             exclusoes.add(() -> api.excluir(id).status());
         }
@@ -66,7 +66,7 @@ public abstract class Base {
     @AfterEach
     void limpar() {
         List<Callable<Integer>> exclusoes = new java.util.ArrayList<>();
-        for (var t : api.listar().json()) {
+        for (var t : Json.itens(api.listar().json())) {
             if (responsaveis.contains(t.get("responsavel").asText())) {
                 String id = t.get("id").asText();
                 exclusoes.add(() -> api.excluir(id).status());

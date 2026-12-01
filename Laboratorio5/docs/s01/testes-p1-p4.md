@@ -44,6 +44,22 @@ P3 e P4 definem identificadores; **P1 e P2 não definem nenhum**, e P4 não defi
 
 Os testes de P1 a P4 criam o estado pela API como gestor e, quando usam a tela para criar ou importar, colocam a tela no papel gestor com a mesma regra do P6 (`PapelNaTela.comoGestorSeExistir`).
 
+## Revisão de robustez (depois do primeiro passo real)
+
+O primeiro passo real do piloto mostrou que um teste pode reprovar uma solução correta (lista de avisos vazia considerada invisível). Os testes de P2 a P4 foram revisados atrás de defeitos do mesmo tipo, e estes foram corrigidos:
+
+| Teste | Fragilidade | Correção |
+|---|---|---|
+| P4 | a confirmação da importação pode ser um `window.confirm`, e o padrão do Playwright é **cancelar** o diálogo | a página aceita os diálogos |
+| P4 | `importar-csv` pode estar num envoltório (label, área de soltar) e não no `<input type=file>` | usa o input interno ou o seletor de arquivo do navegador |
+| P4 | totais com separador de milhar ("19.950", "Linha 19.607") eram lidos errado; "93" casava dentro de outros números | separadores de milhar removidos e comparação com limite de dígitos |
+| P4 | a tela pode limpar o formulário quando a importação termina, reprovando a checagem de "tela responde" | a checagem para quando o resultado final aparece |
+| P3 | a tela pode só deixar informar a empresa ao abrir o sistema, ou exigir um botão de confirmar | um contexto de navegador novo por empresa e clique no botão de confirmação, se houver |
+| P2 | numa resposta paginada, a checagem do último item da ordenação exigia a lista inteira | só confere o último item quando a resposta vem completa; paginada, confere o início e a ordem |
+| P2 a P10 | listas dentro de um objeto ou paginadas quebravam a carga e a limpeza | `Base` lê as listas com a leitura tolerante |
+
+Continuam em aberto, por serem lacunas do texto e não do teste: os nomes dos parâmetros de P2, a rota de avisos de P1, a rota e o botão de P4.
+
 ## Referência
 
 `reference/` é uma única base de código com P1 a P10, hexagonal e com as regras ArchUnit verdes.

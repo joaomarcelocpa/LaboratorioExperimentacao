@@ -52,6 +52,8 @@ class P4ImportacaoCsvTest extends Base {
     @BeforeEach
     void abrirPagina() {
         page = browser.newPage();
+        // "confirma a importacao" pode ser um window.confirm: o padrao do Playwright e CANCELAR, entao aceita
+        page.onDialog(d -> d.accept());
         page.navigate(BASE_URL);
         PapelNaTela.comoGestorSeExistir(page);
     }
@@ -87,15 +89,34 @@ class P4ImportacaoCsvTest extends Base {
         return arquivo;
     }
 
+    /** O data-testid pode estar no proprio input[type=file] ou num envoltorio (label, area de soltar). */
+    private void escolherArquivo(Path csv) {
+        Locator campo = page.getByTestId("importar-csv");
+        Locator interno = campo.locator("input[type=file]");
+        boolean ehInput = (Boolean) campo.first().evaluate("e => e.tagName === 'INPUT' && e.type === 'file'");
+        if (ehInput) {
+            campo.first().setInputFiles(csv);
+        } else if (interno.count() > 0) {
+            interno.first().setInputFiles(csv);
+        } else {
+            page.waitForFileChooser(() -> campo.first().click()).setFiles(csv);
+        }
+    }
+
     private void importar(Path csv) {
-        page.getByTestId("importar-csv").setInputFiles(csv);
+        escolherArquivo(csv);
         // "escolhe o arquivo e confirma": se houver botao de confirmacao, clica nele
         Locator confirmar = page.getByRole(com.microsoft.playwright.options.AriaRole.BUTTON,
                 new Page.GetByRoleOptions().setName(Pattern.compile("importar|confirmar|enviar", Pattern.CASE_INSENSITIVE)));
         page.waitForTimeout(300);
-        if (confirmar.count() > 0 && confirmar.first().isVisible()) {
+        if (confirmar.count() > 0 && confirmar.first().isVisible() && confirmar.first().isEnabled()) {
             confirmar.first().click();
         }
+    }
+
+    /** Tira separadores de milhar (19.950 ou 19,950) para comparar numeros. */
+    private static String semMilhar(String texto) {
+        return texto.replaceAll("(?<=\\d)[.,](?=\\d{3}(?!\\d))", "");
     }
 
     private String aguardarResultado(String contem, long limiteMs) {
@@ -105,7 +126,7 @@ class P4ImportacaoCsvTest extends Base {
         while (System.currentTimeMillis() < fim) {
             if (area.count() > 0) {
                 texto = area.innerText();
-                if (texto.replaceAll("[.,\\s]", "").contains(contem)) {
+                if (Pattern.compile("(?<!\\d)" + contem + "(?!\\d)").matcher(semMilhar(texto)).find()) {
                     return texto;
                 }
             }
@@ -117,12 +138,13 @@ class P4ImportacaoCsvTest extends Base {
 
     private Set<Integer> linhasCitadas(String texto) {
         Set<Integer> r = new HashSet<>();
+        texto = semMilhar(texto);
         Matcher m = Pattern.compile("(?i)linha\\D{0,3}(\\d+)").matcher(texto);
         while (m.find()) {
             r.add(Integer.parseInt(m.group(1)));
         }
         if (r.isEmpty()) { // formato sem a palavra "linha": usa todos os numeros que nao sejam os totais
-            Matcher n = Pattern.compile("\\d+").matcher(texto.replaceAll("(?<=\\d)[.,](?=\\d{3})", ""));
+            Matcher n = Pattern.compile("\\d+").matcher(texto);
             while (n.find()) {
                 r.add(Integer.parseInt(n.group()));
             }
@@ -172,7 +194,14 @@ class P4ImportacaoCsvTest extends Base {
             Locator campo = page.getByTestId("form-titulo");
             if (campo.count() > 0 && campo.isVisible()) {
                 campo.fill("digitando-" + consultas);
-                assertEquals("digitando-" + consultas, campo.inputValue(), "a tela nao respondeu durante a importacao");
+                String lido = campo.inputValue();
+                boolean terminou = page.getByTestId("resultado-importacao").count() > 0
+                        && !page.getByTestId("resultado-importacao").innerText().isBlank()
+                        && semMilhar(page.getByTestId("resultado-importacao").innerText()).contains(String.valueOf(LINHAS - INVALIDAS));
+                if (terminou) {
+                    break; // a tela pode limpar o formulario quando a importacao acaba; depois disso nao ha o que observar
+                }
+                assertEquals("digitando-" + consultas, lido, "a tela nao respondeu durante a importacao");
             }
             consultas++;
         }
