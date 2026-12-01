@@ -1,0 +1,7 @@
+# controle da execução (efêmero)
+**/progresso.json
+**/coleta.pid
+**/PAUSAR
+**/PARAR
+**/colecao.log
+*.tmp

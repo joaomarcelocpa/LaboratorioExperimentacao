@@ -26,6 +26,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from painel import coleta
+
 LAB = Path(__file__).resolve().parent.parent
 ESTATICO = Path(__file__).resolve().parent / "static"
 PINS = LAB / "harness" / "ambiente.pins"
@@ -100,6 +102,13 @@ def montar(acao: str, p: dict) -> tuple[list[str], bool, str]:
         return [PY, "-m", "pip", "install", "-r", "requirements.txt"], False, "Instalar dependencias Python"
     if acao == "testar_credencial":
         return [PY, "-m", "harness.credencial"], True, "Testar a credencial (uma chamada minima)"
+    if acao == "qualidade":
+        m = _maquina(p)
+        n = _inteiro(p.get("cadeia", 1), 1, 50, "cadeia")
+        try:
+            return coleta.comando_qualidade(m, n), False, f"Métricas de qualidade da cadeia {n} (máquina {m})"
+        except FileNotFoundError as e:
+            raise ValueError(str(e))
     if acao == "piloto_plano":
         return [PY, "-m", "harness.executar", "piloto", "--modos", "incremental"], False, "Mostrar o plano do piloto (nao executa nada)"
     if acao == "cadeia":
@@ -383,6 +392,12 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(corpo)
 
+    @staticmethod
+    def _maq(ident: dict) -> str:
+        if not ident.get("maquina"):
+            raise ValueError("escolha antes quem é o pesquisador (máquina A, B ou C) na aba Executar")
+        return ident["maquina"]
+
     def _autorizado(self) -> bool:
         return secrets.compare_digest(self.headers.get("X-Painel-Token", ""), self.token)
 
@@ -415,6 +430,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(resultados())
             if u.path == "/api/transcript":
                 return self._json(transcript(q.get("nome", [""])[0]))
+            if u.path == "/api/identidade":
+                return self._json(coleta.identidade())
+            ident = coleta.identidade()
+            if u.path == "/api/coleta":
+                return self._json(coleta.status(self._maq(ident)))
+            if u.path == "/api/diagnostico":
+                return self._json(coleta.diagnostico_da_maquina(self._maq(ident)))
+            if u.path == "/api/dados":
+                return self._json(coleta.dados(self._maq(ident)))
+            if u.path == "/api/pedido":
+                return self._json(coleta.pedido_texto(q.get("id", [""])[0]))
+            if u.path == "/api/transcript_da_maquina":
+                return self._json(coleta.transcript(self._maq(ident), q.get("nome", [""])[0]))
             if u.path == "/api/trabalho":
                 desde = int(q.get("desde", ["0"])[0])
                 if not ATUAL:
@@ -440,8 +468,33 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"erro": "corpo invalido"}, 400)
         caminho = urlparse(self.path).path
         try:
+            if caminho == "/api/identidade":
+                return self._json(coleta.definir_identidade(str(dados.get("maquina", "")), str(dados.get("pesquisador", ""))))
+            if caminho.startswith("/api/coleta/") or caminho == "/api/versionar":
+                m = self._maq(coleta.identidade())
+                if caminho == "/api/coleta/iniciar":
+                    if dados.get("confirmo") is not True:
+                        raise PermissionError("iniciar a coleta consome o plano do Claude Code: confirme explicitamente")
+                    return self._json(coleta.iniciar(m))
+                if caminho == "/api/coleta/pausar":
+                    coleta.pausar(m); return self._json({"ok": True})
+                if caminho == "/api/coleta/continuar":
+                    coleta.continuar(m); return self._json({"ok": True})
+                if caminho == "/api/coleta/parar-fim-do-passo":
+                    coleta.parar_ao_fim_do_passo(m); return self._json({"ok": True})
+                if caminho == "/api/coleta/parar-agora":
+                    if dados.get("confirmo") is not True:
+                        raise PermissionError("confirme: o passo em andamento será refeito ao retomar")
+                    return self._json(coleta.parar_agora(m))
+                if caminho == "/api/versionar":
+                    if dados.get("confirmo") is not True:
+                        raise PermissionError("confirme o commit local dos dados desta máquina")
+                    return self._json(coleta.versionar(m))
             if caminho == "/api/acao":
-                t = iniciar(str(dados.get("acao", "")), dados)
+                dados_acao = dict(dados)
+                if dados_acao.get("acao") == "qualidade":
+                    dados_acao["maquina"] = self._maq(coleta.identidade())
+                t = iniciar(str(dados.get("acao", "")), dados_acao)
                 return self._json(t.meta())
             if caminho == "/api/parar":
                 if ATUAL:

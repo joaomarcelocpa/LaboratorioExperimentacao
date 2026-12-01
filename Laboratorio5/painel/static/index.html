@@ -5,80 +5,109 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Painel do Laboratório 5</title>
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mut:#667085;--bd:#dfe3e8;--ac:#2f6fed;--acx:#fff;--ok:#1a7f4b;--okb:#e3f5ea;--er:#c0362c;--erb:#fdeceb;--wa:#a15c00;--wab:#fff4dd;--cz:#eceff3;--log:#10141a;--logt:#d6dde6}
-@media (prefers-color-scheme:dark){:root{--bg:#12151a;--card:#1b2027;--tx:#e8ebef;--mut:#9aa4b2;--bd:#2c333d;--ac:#5b8def;--acx:#0d1117;--ok:#58c48a;--okb:#17301f;--er:#ff7b72;--erb:#3a1b1a;--wa:#e0a43a;--wab:#38290e;--cz:#262d36;--log:#0a0d11;--logt:#cfd6df}}
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mut:#667085;--bd:#dfe3e8;--ac:#2f6fed;--acx:#fff;--ok:#1a7f4b;--okb:#e3f5ea;--er:#c0362c;--erb:#fdeceb;--wa:#a15c00;--wab:#fff4dd;--cz:#eceff3;--log:#10141a;--logt:#d6dde6;--c1:#2f6fed;--c2:#d9534f;--c3:#1a9b5c;--c4:#d98c00;--c5:#8a4fd9;--c6:#0e9aa7}
+@media (prefers-color-scheme:dark){:root{--bg:#12151a;--card:#1b2027;--tx:#e8ebef;--mut:#9aa4b2;--bd:#2c333d;--ac:#5b8def;--acx:#0d1117;--ok:#58c48a;--okb:#17301f;--er:#ff7b72;--erb:#3a1b1a;--wa:#e0a43a;--wab:#38290e;--cz:#262d36;--log:#0a0d11;--logt:#cfd6df;--c1:#6c9bff;--c2:#ff8a80;--c3:#58c48a;--c4:#f0b64a;--c5:#b58cff;--c6:#4fd1dc}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,sans-serif;display:flex;min-height:100vh}
-nav{width:210px;flex:none;background:var(--card);border-right:1px solid var(--bd);padding:18px 10px;position:sticky;top:0;height:100vh}
-nav h1{font-size:16px;margin:0 8px 14px}
-nav button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--tx);padding:9px 12px;border-radius:8px;font:inherit;cursor:pointer}
+nav{width:224px;flex:none;background:var(--card);border-right:1px solid var(--bd);padding:16px 10px;position:sticky;top:0;height:100vh;overflow:auto}
+nav h1{font-size:16px;margin:0 8px 4px}
+nav .quem{margin:0 8px 14px;font-size:12px;color:var(--mut)}
+nav button{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:0;color:var(--tx);padding:9px 12px;border-radius:8px;font:inherit;cursor:pointer}
 nav button.on{background:var(--ac);color:var(--acx)}
 nav button:not(.on):hover{background:var(--cz)}
-nav .rod{position:absolute;bottom:14px;left:18px;right:10px;font-size:12px;color:var(--mut)}
-main{flex:1;min-width:0;padding:22px 28px 330px;max-width:1100px}
-h2{margin:0 0 4px;font-size:21px}
-.sub{color:var(--mut);margin:0 0 18px}
+nav .sep{height:1px;background:var(--bd);margin:10px 8px}
+nav .rod{margin:14px 8px 0;font-size:12px;color:var(--mut)}
+main{flex:1;min-width:0;padding:22px 28px 330px;max-width:1180px}
+h2{margin:0 0 4px;font-size:22px}
+h3{margin:0 0 8px;font-size:15px}
+.sub{color:var(--mut);margin:0 0 16px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px 18px;margin-bottom:14px}
-.card h3{margin:0 0 8px;font-size:15px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}
 .item{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--bd)}
 .item:first-child{border-top:0}
 .item .t{flex:1;min-width:0}.item .t small{display:block;color:var(--mut)}
-.dot{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;margin-top:2px}
+.dot{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;margin-top:2px}
 .dot.ok{background:var(--okb);color:var(--ok)}.dot.er{background:var(--erb);color:var(--er)}.dot.wa{background:var(--wab);color:var(--wa)}.dot.cz{background:var(--cz);color:var(--mut)}
 button.b,a.b{background:var(--ac);color:var(--acx);border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer;text-decoration:none;display:inline-block}
-button.b.s{background:var(--cz);color:var(--tx)}button.b.p{background:var(--er);color:#fff}
+button.b.s{background:var(--cz);color:var(--tx)}button.b.p{background:var(--er);color:#fff}button.b.w{background:var(--wa);color:#fff}button.b.g{background:var(--ok);color:#fff}
 button.b:disabled{opacity:.45;cursor:not-allowed}
-input,select{font:inherit;padding:7px 9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
+input,select,textarea{font:inherit;padding:7px 9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
 input[type=password]{min-width:260px}
 label{display:inline-flex;align-items:center;gap:6px}
-.bar{height:8px;background:var(--cz);border-radius:6px;overflow:hidden;margin:6px 0 14px}.bar i{display:block;height:100%;background:var(--ok)}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
-.kpi{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px 14px}.kpi b{display:block;font-size:24px}.kpi span{color:var(--mut);font-size:13px}
+.bar{height:8px;background:var(--cz);border-radius:6px;overflow:hidden;margin:6px 0 12px}.bar i{display:block;height:100%;background:var(--ok)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 14px}.kpi b{display:block;font-size:22px}.kpi span{color:var(--mut);font-size:12px}
+.kpi small{display:block;font-size:12px}
 table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}th{color:var(--mut);font-weight:600}
 .scroll{overflow-x:auto}
-.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px}
-.tag.ok{background:var(--okb);color:var(--ok)}.tag.er{background:var(--erb);color:var(--er)}.tag.wa{background:var(--wab);color:var(--wa)}.tag.cz{background:var(--cz);color:var(--mut)}
-.grade{display:grid;gap:6px;grid-template-columns:150px repeat(4,1fr);max-width:620px}
-.grade .c{padding:8px;border-radius:8px;text-align:center;font-size:13px}
+.tag{display:inline-block;padding:1px 9px;border-radius:10px;font-size:12px}
+.tag.ok{background:var(--okb);color:var(--ok)}.tag.er{background:var(--erb);color:var(--er)}.tag.wa{background:var(--wab);color:var(--wa)}.tag.cz{background:var(--cz);color:var(--mut)}.tag.ac{background:var(--ac);color:var(--acx)}
 .aviso{background:var(--wab);color:var(--wa);border-radius:10px;padding:10px 14px;margin-bottom:14px}
 .erro{background:var(--erb);color:var(--er);border-radius:10px;padding:10px 14px;margin-bottom:14px}
+.info{background:var(--cz);border-radius:10px;padding:10px 14px;margin-bottom:14px}
 pre{margin:0;white-space:pre-wrap;word-break:break-word}
-#log{position:fixed;left:210px;right:0;bottom:0;background:var(--log);color:var(--logt);border-top:1px solid var(--bd);height:300px;display:flex;flex-direction:column;transition:height .15s}
+code,.cmd{font-family:ui-monospace,monospace;font-size:13px}
+.cmd{display:block;background:var(--log);color:var(--logt);border-radius:8px;padding:9px 12px;margin:6px 0;position:relative;white-space:pre-wrap;word-break:break-all}
+.cmd button{position:absolute;right:6px;top:6px;font-size:11px;padding:2px 8px;border-radius:6px;border:0;background:#2a3340;color:#cfd6df;cursor:pointer}
+details{margin:6px 0}summary{cursor:pointer;color:var(--ac)}
+/* pipeline */
+.pipe{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 14px}
+.fase{flex:1;min-width:112px;border:1px solid var(--bd);border-radius:10px;padding:8px 10px;background:var(--card);font-size:12px}
+.fase b{display:block;font-size:13px}.fase.feita{background:var(--okb);border-color:transparent}.fase.agora{border-color:var(--ac);box-shadow:0 0 0 2px var(--ac) inset}.fase.agora b{color:var(--ac)}
+.fase small{color:var(--mut)}
+.pulso{display:inline-block;width:9px;height:9px;border-radius:50%;background:#58c48a;animation:p 1s infinite;margin-right:6px}@keyframes p{50%{opacity:.25}}
+.faixa{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0 12px}
+.passo{min-width:62px;text-align:center;border-radius:9px;padding:5px 6px;font-size:12px;cursor:pointer;border:1px solid var(--bd);background:var(--card)}
+.passo.ok{background:var(--okb);border-color:transparent}.passo.er{background:var(--erb);border-color:transparent}.passo.wa{background:var(--wab);border-color:transparent}.passo.sel{outline:2px solid var(--ac)}.passo.agora{border-color:var(--ac)}.passo.cz{color:var(--mut)}
+.passo b{display:block;font-size:13px}
+/* graficos */
+.graf{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px 14px}
+.graf h4{margin:0 0 2px;font-size:14px}.graf p{margin:0 0 6px;color:var(--mut);font-size:12px}
+.graf svg{width:100%;height:auto;display:block}
+.leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:4px}.leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
+.ev{padding:5px 0;border-top:1px solid var(--bd);font-size:13px}.ev small{color:var(--mut)}
+.chip{display:inline-block;border-radius:8px;padding:1px 8px;font-size:12px;margin-right:4px;background:var(--cz)}
+.chip.sobe{background:var(--erb);color:var(--er)}.chip.desce{background:var(--okb);color:var(--ok)}
+#log{position:fixed;left:224px;right:0;bottom:0;background:var(--log);color:var(--logt);border-top:1px solid var(--bd);height:280px;display:flex;flex-direction:column}
 #log.min{height:42px}
 #log .h{display:flex;gap:10px;align-items:center;padding:8px 14px;background:#1b222c;color:#e8ebef;font-size:13px}
 #log .h .tt{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #log pre{flex:1;overflow:auto;padding:10px 14px;font:12px/1.45 ui-monospace,monospace}
-.pulso{width:9px;height:9px;border-radius:50%;background:#58c48a;animation:p 1s infinite}@keyframes p{50%{opacity:.25}}
-.ev{padding:6px 0;border-top:1px solid var(--bd)}.ev small{color:var(--mut)}
-dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx);max-width:520px;padding:20px}
+dialog{border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx);max-width:540px;padding:20px}
 dialog::backdrop{background:rgba(0,0,0,.45)}
-@media(max-width:800px){nav{display:none}#log{left:0}main{padding:16px}}
+@media(max-width:860px){nav{display:none}#log{left:0}main{padding:14px}}
 </style>
 </head>
 <body>
 <nav>
   <h1>Laboratório 5</h1>
-  <button data-aba="comecar" class="on">1. Preparar</button>
-  <button data-aba="executar">2. Executar</button>
-  <button data-aba="resultados">3. Resultados</button>
-  <button data-aba="plano">Plano da coleta</button>
-  <button data-aba="testes">Testes</button>
-  <button data-aba="ajuda">Ajuda</button>
+  <div class="quem" id="quem">sem pesquisador definido</div>
+  <button data-aba="guia" class="on">📘 Guia de setup</button>
+  <button data-aba="exec">▶ Executar</button>
+  <button data-aba="aovivo">● Acompanhar</button>
+  <button data-aba="passos">▦ Passos e métricas</button>
+  <button data-aba="qualidade">◇ Qualidade do código</button>
+  <button data-aba="dados">▣ Dados e versionamento</button>
+  <div class="sep"></div>
+  <button data-aba="glossario">? Glossário</button>
+  <button data-aba="ferramentas">⚙ Ferramentas</button>
   <div class="rod" id="rodape"></div>
 </nav>
 <main>
   <div id="aviso"></div>
-  <section id="aba-comecar"></section>
-  <section id="aba-executar" hidden></section>
-  <section id="aba-resultados" hidden></section>
-  <section id="aba-plano" hidden></section>
-  <section id="aba-testes" hidden></section>
-  <section id="aba-ajuda" hidden></section>
+  <section id="aba-guia"></section>
+  <section id="aba-exec" hidden></section>
+  <section id="aba-aovivo" hidden></section>
+  <section id="aba-passos" hidden></section>
+  <section id="aba-qualidade" hidden></section>
+  <section id="aba-dados" hidden></section>
+  <section id="aba-glossario" hidden></section>
+  <section id="aba-ferramentas" hidden></section>
 </main>
 <div id="log" class="min">
-  <div class="h"><span id="pulso"></span><span class="tt" id="logt">Nenhum trabalho em andamento</span>
+  <div class="h"><span id="pulso"></span><span class="tt" id="logt">Nenhuma ação em andamento</span>
     <button class="b s" id="logmin">Abrir registro</button><button class="b p" id="parar" hidden>Parar</button></div>
   <pre id="logp"></pre>
 </div>
@@ -89,142 +118,338 @@ const TOKEN="__TOKEN__";
 const $=(s,r=document)=>r.querySelector(s);
 function h(tag,attrs={},...filhos){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}
  for(const f of filhos.flat(Infinity)){if(f==null||f===false)continue;e.append(f.nodeType?f:document.createTextNode(String(f)))}return e}
+const SVGNS='http://www.w3.org/2000/svg';
+function sv(tag,attrs={},...filhos){const e=document.createElementNS(SVGNS,tag);for(const[k,v]of Object.entries(attrs))e.setAttribute(k,v);for(const f of filhos.flat(Infinity)){if(f==null)continue;e.append(f.nodeType?f:document.createTextNode(String(f)))}return e}
 async function api(caminho,corpo){const o={headers:{'X-Painel-Token':TOKEN}};if(corpo!==undefined){o.method='POST';o.headers['Content-Type']='application/json';o.body=JSON.stringify(corpo)}
- const r=await fetch(caminho,o);const d=await r.json().catch(()=>({erro:'resposta invalida'}));if(!r.ok)throw new Error(d.erro||r.statusText);return d}
-function avisar(msg,tipo='erro'){const a=$('#aviso');a.replaceChildren(msg?h('div',{class:tipo},msg):'');if(msg&&tipo==='erro')setTimeout(()=>a.replaceChildren(),9000)}
+ const r=await fetch(caminho,o);const d=await r.json().catch(()=>({erro:'resposta inválida'}));if(!r.ok)throw new Error(d.erro||r.statusText);return d}
+function avisar(msg,tipo='erro'){const a=$('#aviso');a.replaceChildren(msg?h('div',{class:tipo},msg):'');if(msg&&tipo==='erro')setTimeout(()=>a.replaceChildren(),12000)}
 async function agir(fn){try{avisar('');return await fn()}catch(e){avisar(e.message)}}
 function confirmar(titulo,corpo){return new Promise(res=>{const d=$('#dlg');$('#dlgc').replaceChildren(h('h3',{},titulo),...[].concat(corpo));
  const fim=v=>{d.close();res(v)};$('#dyes').onclick=()=>fim(true);$('#dno').onclick=()=>fim(false);d.showModal()})}
-const dot=(ok,n)=>h('span',{class:'dot '+(ok===true?'ok':ok===false?'er':'cz')},ok===true?'✓':ok===false?'!':n||'·');
+const dot=(ok,n)=>h('span',{class:'dot '+(ok===true?'ok':ok===false?'er':ok==='wa'?'wa':'cz')},ok===true?'✓':ok===false?'!':ok==='wa'?'!':n||'·');
+const num=v=>v===''||v==null||v==='None'?null:Number(v);
+const fmt=(v,d=0)=>v==null||Number.isNaN(v)?'—':Number(v).toLocaleString('pt-BR',{maximumFractionDigits:d});
+const mmss=s=>{s=Math.max(0,Math.round(s));const m=Math.floor(s/60);return m>0?`${m}min ${String(s%60).padStart(2,'0')}s`:`${s}s`};
+function cmd(texto){return h('code',{class:'cmd'},texto,h('button',{onclick:e=>{navigator.clipboard&&navigator.clipboard.writeText(texto);e.target.textContent='copiado';setTimeout(()=>e.target.textContent='copiar',1200)}},'copiar'))}
 
-/* ---- navegação ---- */
-const ABAS=['comecar','executar','resultados','plano','testes','ajuda'];
+/* ============ conteúdo didático ============ */
+const FASES=[
+ {id:'agente',nome:'Agente implementa',desc:'O Claude Code recebe só o texto do pedido e altera o projeto, dentro de um container descartável. É a parte que gasta o limite do plano.'},
+ {id:'build',nome:'Compila',desc:'O harness faz um commit do passo e compila o projeto. Se não compilar, o passo falha (o agente ganha uma segunda tentativa, sem feedback).'},
+ {id:'subir',nome:'Sobe a aplicação',desc:'docker compose sobe a aplicação e o PostgreSQL e espera /health responder 200.'},
+ {id:'regressao_1',nome:'Regressão (1ª rodada)',desc:'Roda a suíte oculta de regressão: tudo o que já funcionava antes tem de continuar funcionando.'},
+ {id:'regressao_2',nome:'Regressão (2ª rodada)',desc:'Segunda rodada, para separar falha real (nas duas) de teste instável (só numa).'},
+ {id:'aceitacao_1',nome:'Aceitação (1ª rodada)',desc:'Roda os testes ocultos do pedido atual: o agente fez o que foi pedido?'},
+ {id:'aceitacao_2',nome:'Aceitação (2ª rodada)',desc:'Segunda rodada da aceitação, pelo mesmo motivo.'},
+ {id:'metricas',nome:'Mede o código',desc:'Violações das regras de arquitetura, ciclos, arquivos tocados, complexidade, duplicação, linhas e deriva do documento.'},
+ {id:'gravar',nome:'Grava a linha',desc:'Uma linha no passos.csv, só de acréscimo. Depois o passo está concluído.'}];
+const METRICAS={
+ reg_failed:{nome:'Regressões',grupo:'Comportamento',curta:'testes que já passavam e agora falham (nas duas rodadas)',desc:'Mede se o novo pedido quebrou algo que funcionava. Sobe quando o agente muda comportamento existente sem querer.',unidade:'testes',ruim:'subir'},
+ acc_failed:{nome:'Aceitação reprovada',grupo:'Comportamento',curta:'testes do pedido atual que falham (nas duas rodadas)',desc:'Mede se o agente entregou o que o pedido descrevia.',unidade:'testes',ruim:'subir'},
+ flaky:{nome:'Testes instáveis',grupo:'Comportamento',curta:'testes com resultado diferente entre as duas rodadas',desc:'Instabilidade do teste ou da aplicação. Quanto menos, mais confiável é a medida.',unidade:'testes',ruim:'subir'},
+ arch_violations:{nome:'Violações de arquitetura',grupo:'Arquitetura',curta:'regras da arquitetura hexagonal quebradas',desc:'Cinco regras: o domínio não depende de nada, a aplicação só do domínio, entrada e saída independentes, sem ciclos e controladores sem acesso a repositórios.',unidade:'violações',ruim:'subir'},
+ cycles:{nome:'Ciclos entre pacotes',grupo:'Arquitetura',curta:'dependências circulares entre pacotes',desc:'Um ciclo significa que dois pacotes dependem um do outro, o que dificulta mudar um sem mexer no outro.',unidade:'ciclos',ruim:'subir'},
+ doc_drift:{nome:'Deriva do documento',grupo:'Arquitetura',curta:'distância entre o ARCHITECTURE.md e o código',desc:'Regras do documento violadas mais módulos do código que o documento não menciona.',unidade:'itens',ruim:'subir'},
+ files_touched:{nome:'Arquivos tocados',grupo:'Localidade',curta:'arquivos alterados no passo',desc:'Se um pedido simples espalha mudanças por muitos arquivos, a mudança não está localizada.',unidade:'arquivos',ruim:'subir'},
+ modules_touched:{nome:'Módulos tocados',grupo:'Localidade',curta:'pacotes de topo alterados no passo',desc:'Quantas partes do sistema o pedido precisou mexer.',unidade:'módulos',ruim:'subir'},
+ max_ccn:{nome:'Complexidade máxima',grupo:'Código',curta:'maior complexidade ciclomática de uma função',desc:'Quantos caminhos independentes a função mais complexa tem. Valores altos são difíceis de testar e entender.',unidade:'caminhos',ruim:'subir'},
+ dup_pct:{nome:'Duplicação',grupo:'Código',curta:'percentual de linhas duplicadas',desc:'Código copiado em vez de reaproveitado.',unidade:'%',ruim:'subir'},
+ loc:{nome:'Linhas de código',grupo:'Código',curta:'linhas de código Java de src/main',desc:'Tamanho do sistema, sem testes, linhas em branco nem comentários.',unidade:'linhas',ruim:'neutro'},
+ cost_usd:{nome:'Custo estimado',grupo:'Esforço do agente',curta:'custo do passo no Claude Code (US$)',desc:'Com a assinatura é só uma estimativa do uso do limite do plano, não é cobrança.',unidade:'US$',ruim:'neutro'},
+ duration_s:{nome:'Duração do agente',grupo:'Esforço do agente',curta:'tempo do agente no passo',desc:'Tempo de parede da execução do agente, sem contar build nem testes.',unidade:'s',ruim:'neutro'},
+ turns:{nome:'Turnos',grupo:'Esforço do agente',curta:'turnos do agente (idas e vindas com as ferramentas)',desc:'Quanto o agente precisou iterar.',unidade:'turnos',ruim:'neutro'},
+ tokens_out:{nome:'Tokens de saída',grupo:'Esforço do agente',curta:'tokens escritos pelo agente',desc:'Volume de texto e código gerado.',unidade:'tokens',ruim:'neutro'}};
+const QUALIDADE={
+ prod_wmc_max:{nome:'WMC máximo',curta:'maior soma de complexidade de uma classe',desc:'Uma classe com WMC alto concentra muita lógica.',ruim:'subir'},
+ prod_lcom4_max:{nome:'LCOM4 máximo',curta:'maior número de "blocos" independentes dentro de uma classe',desc:'1 = a classe é coesa (tudo gira em torno do mesmo estado). 2 ou mais = ela faz mais de uma coisa. Atenção: controladores com uma porta por caso de uso têm valor alto por construção.',ruim:'subir'},
+ prod_tcc_medio:{nome:'TCC médio',curta:'quanto os métodos compartilham campos (0 a 1)',desc:'Perto de 1 = classes coesas. Perto de 0 = métodos sem relação entre si.',ruim:'descer'},
+ prod_cbo_max:{nome:'CBO máximo',curta:'quantos outros tipos do projeto uma classe conhece',desc:'Acoplamento: quanto mais, mais difícil de mudar isoladamente.',ruim:'subir'},
+ prod_gini_loc:{nome:'Concentração (Gini)',curta:'o quanto o código está concentrado em poucas classes (0 a 1)',desc:'Sobe quando poucas classes ficam enormes e as outras minúsculas.',ruim:'subir'},
+ prod_loc_maxima_classe:{nome:'Maior classe (linhas)',curta:'tamanho da maior classe',desc:'Classes enormes tendem a acumular responsabilidades.',ruim:'subir'},
+ prod_classes_deus:{nome:'Classes "deus"',curta:'classes grandes E pouco coesas',desc:'Grande (300 linhas, 20 métodos ou WMC 47) e com LCOM4 ≥ 2 ou TCC < 1/3.',ruim:'subir'},
+ prod_metodos_longos:{nome:'Métodos longos',curta:'métodos com mais de 30 linhas',desc:'Métodos longos são mais difíceis de ler e testar.',ruim:'subir'},
+ teste_razao_loc:{nome:'Razão testes/produção',curta:'linhas de teste por linha de código de produção',desc:'Mostra se o agente escreve testes na proporção do código que cria.',ruim:'descer'},
+ teste_asserc_por_teste:{nome:'Asserções por teste',curta:'média de verificações em cada teste',desc:'Poucas asserções sugerem testes fracos.',ruim:'descer'},
+ teste_sem_asserc:{nome:'Testes sem asserção',curta:'testes que não verificam nada',desc:'Rodam o código mas não conferem o resultado.',ruim:'subir'},
+ tipos_prod_citados_em_teste:{nome:'Tipos citados em testes',curta:'fração das classes de produção que algum teste menciona',desc:'Aproxima quanto do código tem teste.',ruim:'descer'},
+ cobertura_linhas:{nome:'Cobertura de linhas',curta:'fração das linhas executadas pelos testes (JaCoCo)',desc:'Só existe quando a cobertura foi calculada.',ruim:'descer'}};
+
+/* ============ navegação e estado global ============ */
+const ABAS=['guia','exec','aovivo','passos','qualidade','dados','glossario','ferramentas'];
+let ID={maquina:null,pesquisador:'',coleta_rodando:false},COL=null,DAD=null,DIAG=null,ST=null,SEL={cadeia:null,passo:null},PEDIDOS={};
+const atual=()=>location.hash.slice(1)||'guia';
 function abrir(a){ABAS.forEach(x=>{$('#aba-'+x).hidden=x!==a});document.querySelectorAll('nav button[data-aba]').forEach(b=>b.classList.toggle('on',b.dataset.aba===a));location.hash=a;renderizar(a)}
 document.querySelectorAll('nav button[data-aba]').forEach(b=>b.onclick=()=>abrir(b.dataset.aba));
+async function carregarBase(){ID=await api('/api/identidade');ST=await api('/api/estado');
+ $('#quem').textContent=ID.maquina?`Máquina ${ID.maquina} · ${ID.pesquisador}`:'sem pesquisador definido (aba Executar)';
+ $('#rodape').textContent=ST.ramo+' @ '+ST.commit}
+async function carregarColeta(){if(!ID.maquina){COL=null;DIAG=null;DAD=null;return}
+ [COL,DIAG,DAD]=await Promise.all([api('/api/coleta'),api('/api/diagnostico'),api('/api/dados')])}
+async function renderizar(a){await agir(async()=>{await carregarBase();if(['exec','aovivo','passos','qualidade','dados'].includes(a))await carregarColeta();
+ ({guia:telaGuia,exec:telaExec,aovivo:telaAoVivo,passos:telaPassos,qualidade:telaQualidade,dados:telaDados,glossario:telaGlossario,ferramentas:telaFerramentas})[a]()})}
 
-/* ---- registro (log) ---- */
-let desde=0,ultimoId=null,rodando=false;
+/* ============ registro de ações curtas ============ */
+let desde=0,ultimoId=null,rodandoAcao=false;
 $('#logmin').onclick=()=>{const l=$('#log');l.classList.toggle('min');$('#logmin').textContent=l.classList.contains('min')?'Abrir registro':'Minimizar'};
-$('#parar').onclick=()=>agir(async()=>{if(await confirmar('Parar o trabalho?',h('p',{},'O processo será interrompido. Uma cadeia interrompida no meio de um passo pode deixar o passo incompleto; o harness a retoma depois, sem sobrescrever dados.')))await api('/api/parar',{})});
-async function pollTrabalho(){try{const d=await api('/api/trabalho?desde='+desde);const t=d.trabalho;
- if(t){if(t.id!==ultimoId){ultimoId=t.id;desde=0;$('#logp').textContent='';return pollTrabalho()}
+$('#parar').onclick=()=>agir(async()=>{if(await confirmar('Parar a ação?',h('p',{},'O processo será interrompido.')))await api('/api/parar',{})});
+async function pollAcao(){try{const d=await api('/api/trabalho?desde='+desde);const t=d.trabalho;
+ if(t){if(t.id!==ultimoId){ultimoId=t.id;desde=0;$('#logp').textContent='';return pollAcao()}
   if(d.linhas.length){const p=$('#logp');const fim=p.scrollTop+p.clientHeight>=p.scrollHeight-30;p.append(d.linhas.join('\n')+'\n');desde=d.total;if(fim)p.scrollTop=p.scrollHeight}
-  const antes=rodando;rodando=t.rodando;
+  const antes=rodandoAcao;rodandoAcao=t.rodando;
   $('#pulso').replaceChildren(t.rodando?h('span',{class:'pulso'}):'');
   $('#logt').textContent=(t.rodando?'Em andamento: ':t.codigo===0?'Concluído: ':t.parado?'Interrompido: ':'Terminou com erro ('+t.codigo+'): ')+t.rotulo;
   $('#parar').hidden=!t.rodando;
-  if(antes&&!t.rodando){if(t.acao==='testar_credencial'){CREDENCIAL=t.codigo===0}renderizar(atual());if(t.codigo===0)avisar('Concluído: '+t.rotulo,'aviso')}}
+  if(antes&&!t.rodando){if(t.acao==='testar_credencial')CREDENCIAL=t.codigo===0;renderizar(atual());if(t.codigo===0)avisar('Concluído: '+t.rotulo,'aviso')}}
 }catch(e){}}
-setInterval(pollTrabalho,1200);
+setInterval(pollAcao,1500);
+const iniciarAcao=(acao,extra={})=>agir(async()=>{await api('/api/acao',{acao,...extra});$('#log').classList.remove('min');$('#logmin').textContent='Minimizar';desde=0;ultimoId=null;pollAcao()});
+const ocupado=()=>rodandoAcao||(COL&&COL.rodando);
+let CREDENCIAL=null;
 
-/* ---- estado e abas ---- */
-let ST=null,RES=null,CREDENCIAL=null;const atual=()=>location.hash.slice(1)||'comecar';
-async function carregarEstado(){ST=await api('/api/estado');ST.credencial_testada=CREDENCIAL;$('#rodape').textContent=ST.ramo+' @ '+ST.commit}
-async function renderizar(a){await agir(async()=>{await carregarEstado();({comecar:telaComecar,executar:telaExecutar,resultados:telaResultados,plano:telaPlano,testes:telaTestes,ajuda:telaAjuda})[a]()})}
-const iniciar=(acao,extra={},rotulo='')=>agir(async()=>{const t=await api('/api/acao',{acao,...extra});$('#log').classList.remove('min');$('#logmin').textContent='Minimizar';desde=0;ultimoId=null;pollTrabalho();return t});
-const ocupado=()=>ST&&ST.trabalho&&ST.trabalho.rodando;
-
-/* ---- 1. Preparar ---- */
+/* ============ 1. guia de setup ============ */
+function telaGuia(){const r=$('#aba-guia');const S=ST;
+ const passos=[
+  {t:'Instale o Docker e ligue-o',ok:S.docker,corpo:[h('p',{},'O agente roda dentro de um container descartável, e a aplicação testada sobe com docker compose. Instale o Docker Desktop (ou o Docker Engine) e deixe-o ligado.'),cmd('docker info > /dev/null && echo "Docker ativo"')],a:h('button',{class:'b s',onclick:()=>renderizar('guia')},'Verificar de novo')},
+  {t:'Prepare o Python e as ferramentas de medição',ok:S.venv&&S.deps_python&&S.jscpd,corpo:[h('p',{},'Crie o ambiente virtual do laboratório, instale as dependências (inclui Lizard e tree-sitter) e o jscpd. Depois abra este painel a partir do ambiente virtual.'),cmd('cd Laboratorio5\npython3 -m venv .venv\n.venv/bin/pip install -r requirements.txt\nnpm install -g jscpd@5.4.3\nsource .venv/bin/activate && python -m painel'),h('p',{class:'sub'},`Java 21 e Maven 3.9 também são necessários. Agora: ${S.venv?'painel dentro do .venv':'⚠ painel fora do .venv'}, pacotes ${S.deps_python?'ok':'faltando'}, jscpd ${S.jscpd?'ok':'ausente'}.`)],a:S.venv&&!S.deps_python?h('button',{class:'b',disabled:ocupado(),onclick:()=>iniciarAcao('instalar_dependencias')},'Instalar pacotes'):null},
+  {t:'Gere o token do Claude Code (assinatura)',ok:S.token_oauth,corpo:[h('p',{},'O experimento usa o plano de assinatura de cada pesquisador, sem cobrança por token. O token é gerado uma vez e é pessoal.'),
+    h('ol',{},h('li',{},'Faça login de novo no Claude Code (uma sessão expirada gera um token que o servidor recusa): rode ',h('code',{},'claude'),', digite ',h('code',{},'/login'),', conclua no navegador e saia com ',h('code',{},'/exit'),'.'),
+      h('li',{},'Confirme que funciona: ',h('code',{},'claude -p "responda apenas: ok"'),'.'),
+      h('li',{},'Gere o token: ',h('code',{},'claude setup-token'),'. Ele aparece em várias linhas na tela: é um valor só.'),
+      h('li',{},'Cole o token no campo abaixo. O painel junta as linhas e salva em ',h('code',{},'.env'),' (fora do git, permissão 600). O valor nunca é mostrado.')),
+    h('p',{class:'sub'},S.token_oauth?'Um token já está salvo.':'Nenhum token salvo.'),tokenForm()],a:null},
+  {t:'Não use chave de API',ok:!S.chave_api,corpo:[h('p',{},S.chave_api?'ATENÇÃO: ANTHROPIC_API_KEY está definida e cobra por token. Remova-a do .env e do terminal.':'Nenhuma ANTHROPIC_API_KEY definida: o consumo vai para o limite do plano.')]},
+  {t:'Modelo e atualização automática',ok:S.modelo&&S.autoupdate_off,corpo:[h('p',{},`Esperado: ANTHROPIC_MODEL=${S.modelo_pin} e DISABLE_AUTOUPDATER=1. O ".env" criado a partir do exemplo já traz os dois.`)],a:S.env_existe?null:h('button',{class:'b',onclick:()=>agir(async()=>{await api('/api/env/criar',{});renderizar('guia')})},'Criar .env')},
+  {t:'Teste a credencial',ok:CREDENCIAL===true?true:CREDENCIAL===false?false:null,corpo:[h('p',{},'Faz uma chamada mínima ("responda ok"). Gasta quase nada do plano e evita descobrir um token inválido no meio de uma cadeia.')],a:h('button',{class:'b',disabled:ocupado()||!S.token_oauth,onclick:()=>agir(async()=>{if(await confirmar('Testar a credencial?',h('p',{},'Uma chamada de poucos tokens ao Claude Code.')))iniciarAcao('testar_credencial',{confirmo:true})})},'Testar')},
+  {t:'Confira o ambiente',ok:CHK?CHK.conforme:null,corpo:[h('p',{},'Compara versões do Claude Code, Java, Maven, Docker, Lizard, jscpd com o que o protocolo fixou. Precisa estar conforme nas três máquinas.'),CHK?h('div',{class:'scroll'},h('table',{},h('tr',{},['Ferramenta','Esperado','Encontrado','Estado'].map(x=>h('th',{},x))),CHK.itens.map(i=>h('tr',{},h('td',{},i.nome),h('td',{},i.esperado),h('td',{},i.observado),h('td',{},h('span',{class:'tag '+(i.estado==='ok'?'ok':'er')},i.estado)))))):''],a:h('button',{class:'b',disabled:ocupado(),onclick:()=>agir(async()=>{CHK=await api('/api/checkenv?maquina='+(ID.maquina||'A'));telaGuia()})},'Conferir agora')},
+  {t:'Construa a imagem do agente',ok:S.imagem,corpo:[h('p',{},`Instala o Claude Code ${S.pins.CLAUDE_CODE} numa imagem (${S.imagem_nome}). Leva alguns minutos e não gasta o plano.`)],a:h('span',{class:'row'},h('button',{class:'b',disabled:ocupado()||!S.docker,onclick:()=>iniciarAcao('imagem_construir')},S.imagem?'Reconstruir':'Construir'),h('button',{class:'b s',disabled:ocupado()||!S.imagem,onclick:()=>iniciarAcao('imagem_verificar')},'Verificar'))},
+  {t:'Libere a porta 8080 e não deixe o computador suspender',ok:!S.porta_8080_ocupada,corpo:[h('p',{},'O harness sobe a aplicação do passo na porta 8080 e o painel impede a suspensão durante a coleta. Feche qualquer coisa que use essa porta.')]},
+  {t:'Escolha quem é você e comece',ok:!!ID.maquina,corpo:[h('p',{},'Na aba Executar você escolhe a máquina A, B ou C e informa seu nome. Cada pesquisador tem sua pasta em results/raw/maquina-X, que será versionada depois.')],a:h('button',{class:'b g',onclick:()=>abrir('exec')},'Ir para Executar →')}];
+ const prontos=passos.filter(p=>p.ok===true).length;
+ const c=h('div',{class:'card'},h('div',{},h('b',{},`${prontos} de ${passos.length} passos prontos`)),h('div',{class:'bar'},h('i',{style:`width:${prontos/passos.length*100}%`})));
+ passos.forEach((p,i)=>c.append(h('div',{class:'item'},dot(p.ok,i+1),h('div',{class:'t'},h('b',{},`${i+1}. ${p.t}`),p.corpo),p.a||'')));
+ r.replaceChildren(h('h2',{},'Guia de setup'),h('p',{class:'sub'},'Siga de cima para baixo em cada máquina. Nada aqui gasta o plano do Claude Code, exceto o teste da credencial (quase nada).'),c);
+}
 let CHK=null;
-function telaComecar(){const r=$('#aba-comecar');
- const pins=ST.pins;
- const itens=[
-  {ok:ST.docker,t:'Docker ligado',d:ST.docker?'O Docker está ativo.':'Ligue o Docker Desktop e depois atualize esta tela. O agente roda dentro de um container descartável.',a:h('button',{class:'b s',onclick:()=>renderizar('comecar')},'Verificar de novo')},
-  {ok:ST.deps_python&&ST.venv,t:'Dependências Python (.venv)',d:ST.venv?(ST.deps_python?'Pandas, Lizard e demais pacotes instalados.':'Faltam pacotes (pandas, lizard...).'):'O painel não está rodando dentro do .venv. Feche e abra com: .venv/bin/python -m painel',a:ST.venv&&!ST.deps_python?h('button',{class:'b',disabled:ocupado(),onclick:()=>iniciar('instalar_dependencias')},'Instalar'):null},
-  {ok:ST.env_existe,t:'Arquivo .env',d:ST.env_existe?'Existe (fora do git).':'Guarda a credencial e o modelo. Não é versionado.',a:ST.env_existe?null:h('button',{class:'b',onclick:()=>agir(async()=>{await api('/api/env/criar',{});renderizar('comecar')})},'Criar a partir do exemplo')},
-  {ok:ST.token_oauth,t:'Token do Claude Code',d:ST.token_oauth?'Definido (o valor nunca é mostrado).':'Cole o token gerado por "claude setup-token". Pode colar com quebras de linha.',a:tokenForm()},
-  {ok:ST.credencial_testada===true?true:ST.credencial_testada===false?false:null,t:'Credencial aceita pelo Claude Code',d:'Faz uma chamada mínima ("responda ok") para ter certeza de que o token vale antes de gastar o plano de verdade. Consome quase nada.',a:h('button',{class:'b',disabled:ocupado()||!ST.token_oauth,onclick:()=>agir(async()=>{if(await confirmar('Testar a credencial?',h('p',{},'Uma chamada de poucos tokens ao Claude Code, usando o token do .env.'))){ST.credencial_testada=null;iniciar('testar_credencial',{confirmo:true})}})},'Testar'),},
-  {ok:ST.chave_api?false:true,t:'Sem chave de API (evita cobrança por token)',d:ST.chave_api?'ATENÇÃO: ANTHROPIC_API_KEY está definida. Ela cobra por token. Para usar só a assinatura, remova-a do .env e do terminal.':'Nenhuma ANTHROPIC_API_KEY definida: o consumo vai para o limite do plano.',a:null},
-  {ok:ST.modelo&&ST.autoupdate_off,t:'Modelo e atualização automática',d:'Esperado: '+ST.modelo_pin+' e DISABLE_AUTOUPDATER=1. '+((ST.modelo&&ST.autoupdate_off)?'Configurados.':'Defina no .env (o exemplo já traz os dois).'),a:null},
-  {ok:CHK?CHK.conforme:null,t:'Ambiente conforme (versões das ferramentas)',d:CHK?(CHK.conforme?'Todas as versões batem com o fixado.':'Há divergências (veja a tabela abaixo).'):'Compara Claude Code, Java, Maven, Docker, Lizard, jscpd... com o que o protocolo fixou.',a:h('button',{class:'b',disabled:ocupado(),onclick:()=>agir(async()=>{CHK=await api('/api/checkenv?maquina=A');telaComecar()})},'Conferir agora')},
-  {ok:ST.imagem,t:'Imagem do agente construída',d:ST.imagem?ST.imagem_nome+' pronta.':'Constrói a imagem '+ST.imagem_nome+' (alguns minutos; não gasta o plano).',a:h('span',{class:'row'},h('button',{class:'b',disabled:ocupado()||!ST.docker,onclick:()=>iniciar('imagem_construir')},ST.imagem?'Reconstruir':'Construir'),h('button',{class:'b s',disabled:ocupado()||!ST.imagem,onclick:()=>iniciar('imagem_verificar')},'Verificar'))},
-  {ok:!ST.porta_8080_ocupada,t:'Porta 8080 livre',d:ST.porta_8080_ocupada?'Há algo escutando na 8080; o harness sobe a aplicação nela. Pare-o antes de executar.':'Livre.',a:null},
- ];
- const prontos=itens.filter(i=>i.ok===true).length;
- const c=h('div',{class:'card'},h('div',{},h('b',{},`${prontos} de ${itens.length} prontos`)),h('div',{class:'bar'},h('i',{style:`width:${prontos/itens.length*100}%`})));
- itens.forEach(i=>c.append(h('div',{class:'item'},dot(i.ok),h('div',{class:'t'},h('b',{},i.t),h('small',{},i.d)),i.a||'')));
- const tabela=CHK?h('div',{class:'card'},h('h3',{},'Versões das ferramentas'),h('div',{class:'scroll'},h('table',{},h('tr',{},['Ferramenta','Esperado','Encontrado','Estado'].map(x=>h('th',{},x))),CHK.itens.map(i=>h('tr',{},h('td',{},i.nome),h('td',{},i.esperado),h('td',{},i.observado),h('td',{},h('span',{class:'tag '+(i.estado==='ok'?'ok':'er')},i.estado))))))):'';
- const arq=ST.resultados_existem?h('div',{class:'card'},h('h3',{},'Resultados anteriores do piloto'),h('p',{class:'sub'},'Já existem dados em results/pilot. O harness pula cadeias já completas ou censuradas. Para recomeçar do zero, arquive (a pasta é movida, nada é apagado).'),h('button',{class:'b s',disabled:ocupado(),onclick:()=>agir(async()=>{if(await confirmar('Arquivar resultados do piloto?',h('p',{},'results/pilot será movida para results/pilot-arquivo-<data>. Nada é apagado.'))){const d=await api('/api/arquivar',{confirmo:true});avisar('Movido para results/'+d.pasta,'aviso');renderizar('comecar')}})},'Arquivar e começar limpo')):'';
- r.replaceChildren(h('h2',{},'Preparar o ambiente'),h('p',{class:'sub','style':''},'Siga a lista de cima para baixo. Nada aqui gasta o plano do Claude Code.'),c,tabela,arq)}
 function tokenForm(){const i=h('input',{type:'password',placeholder:'cole o token aqui',autocomplete:'off'});
- return h('span',{class:'row'},i,h('button',{class:'b',onclick:()=>agir(async()=>{await api('/api/env/token',{valor:i.value});i.value='';avisar('Token salvo em .env (permissão 600).','aviso');renderizar('comecar')})},'Salvar'))}
+ return h('span',{class:'row'},i,h('button',{class:'b',onclick:()=>agir(async()=>{await api('/api/env/token',{valor:i.value});i.value='';avisar('Token salvo em .env (permissão 600).','aviso');renderizar('guia')})},'Salvar token'))}
 
-/* ---- 2. Executar ---- */
-function telaExecutar(){const r=$('#aba-executar');
- const cheio=ST.docker&&ST.imagem&&ST.token_oauth&&!ST.chave_api&&!ST.porta_8080_ocupada&&ST.venv&&ST.deps_python;
- const aviso=cheio?'':h('div',{class:'aviso'},'Ainda há pendências na aba "1. Preparar". As execuções abaixo vão falhar até resolvê-las.');
- const pedidos=['P1','P2','P3','P4'];
- const ck=pedidos.map(p=>h('label',{},h('input',{type:'checkbox',value:p,checked:true}),p));
- const cadeia=h('input',{type:'number',min:1,max:50,value:1,style:'width:70px'});
- const modo=h('select',{},h('option',{value:'incremental'},'incremental'),h('option',{value:'regenerado'},'regenerado'));
- const maq=h('select',{},['A','B','C'].map(m=>h('option',{value:m},'Máquina '+m)));
- const sel=()=>ck.map(l=>l.firstChild).filter(i=>i.checked).map(i=>i.value);
- const exec=async(acao,extra,titulo,txt)=>{if(!await confirmar(titulo,[h('p',{},txt),h('p',{},h('b',{},'Isto consome o limite de uso do seu plano do Claude Code.'),' Dá para parar a qualquer momento.')]))return;iniciar(acao,{...extra,confirmo:true})};
- const um=h('div',{class:'card'},h('h3',{},'Um passo de teste (recomendado primeiro)'),h('p',{class:'sub'},'Roda só o pedido P1 na cadeia 1: uma execução do agente, mais build, testes e métricas. Serve para ver custo, tempo e se o harness funciona antes das 24 execuções.'),
-  h('button',{class:'b',disabled:ocupado(),onclick:()=>exec('cadeia',{cadeia:1,modo:'incremental',pedidos:'P1',maquina:maq.value},'Rodar 1 passo real?','Cadeia 1, modo incremental, pedido P1 (uma execução do Claude Code).')},'Rodar 1 passo (P1)'));
- const ch=h('div',{class:'card'},h('h3',{},'Uma cadeia'),h('div',{class:'row'},h('label',{},'Cadeia',cadeia),h('label',{},'Modo',modo),maq),h('div',{class:'row',style:'margin:10px 0'},'Pedidos:',ck),
-  h('p',{class:'sub'},'Em cadeia já iniciada, o harness retoma do próximo passo sem sobrescrever dados.'),
-  h('button',{class:'b',disabled:ocupado(),onclick:()=>{const p=sel();if(!p.length)return avisar('Marque ao menos um pedido');exec('cadeia',{cadeia:+cadeia.value,modo:modo.value,pedidos:p.join(','),maquina:maq.value},'Rodar a cadeia?',`Cadeia ${cadeia.value}, ${modo.value}, pedidos ${p.join(', ')} (${p.length} execução(ões) do agente).`)}},'Rodar cadeia'));
- const col=h('div',{class:'card'},h('h3',{},'Coleta desta máquina (só modo incremental)'),h('p',{class:'sub'},'Roda, na ordem da fila, as cadeias que o plano (docs/s02/plano-de-execucao.csv) atribui à máquina escolhida, com os 10 pedidos na ordem A ou B de cada cadeia. Cada cadeia leva cerca de 2 a 3 horas.'),
-  h('div',{class:'row'},h('button',{class:'b s',disabled:ocupado(),onclick:()=>exec('colecao',{maquina:maq.value,so_uma:true},'Rodar a primeira cadeia pendente?','Uma cadeia de 10 pedidos na máquina '+maq.value+' (10 execuções do agente).')},'Rodar só a primeira cadeia'),
-  h('button',{class:'b p',disabled:ocupado(),onclick:()=>exec('colecao',{maquina:maq.value},'Rodar todas as cadeias desta máquina?','Todas as cadeias da máquina '+maq.value+' no plano, em sequência (30 a 40 execuções do agente).')},'Rodar todas desta máquina')));
- const pl=h('div',{class:'card'},h('h3',{},'Piloto (só incremental)'),h('p',{class:'sub'},'3 cadeias × P1 a P4 = 12 execuções. Serve para calibrar custo e tempo; a coleta acima já cobre os 10 pedidos.'),
-  h('div',{class:'row'},h('button',{class:'b s',disabled:ocupado(),onclick:()=>iniciar('piloto_plano')},'Mostrar o plano (não executa)'),
-  h('button',{class:'b',disabled:ocupado(),onclick:()=>exec('piloto',{maquina:maq.value},'Rodar o piloto incremental?','12 execuções do agente, em sequência, nesta máquina.')},'Rodar piloto (12 execuções)')));
- r.replaceChildren(h('h2',{},'Executar'),h('p',{class:'sub'},'O registro do que está acontecendo aparece no painel de baixo.'),aviso,um,ch,col,pl)}
+/* ============ 2. executar ============ */
+function telaExec(){const r=$('#aba-exec');
+ const travado=COL&&COL.rodando;
+ // identidade
+ const sel=h('div',{class:'row'},...['A','B','C'].map(m=>h('label',{},h('input',{type:'radio',name:'maq',value:m,checked:ID.maquina===m,disabled:travado}),`Máquina ${m}`)));
+ const nome=h('input',{placeholder:'seu nome',value:ID.pesquisador||'',style:'min-width:220px',disabled:travado});
+ const idCard=h('div',{class:'card'},h('h3',{},'1. Quem está executando'),h('p',{class:'sub'},'Escolha a sua máquina ANTES de iniciar. Os dados de cada pesquisador ficam separados em results/raw/maquina-<X>/ e serão versionados depois. A fila de cadeias de cada máquina vem do plano de execução (semente 118).'),
+  sel,h('div',{class:'row',style:'margin-top:10px'},nome,h('button',{class:'b',disabled:travado,onclick:()=>agir(async()=>{const m=(document.querySelector('input[name=maq]:checked')||{}).value;if(!m)throw new Error('escolha A, B ou C');await api('/api/identidade',{maquina:m,pesquisador:nome.value});await carregarBase();renderizar('exec')})},ID.maquina?'Atualizar identidade':'Confirmar identidade')),
+  travado?h('p',{class:'sub'},'Há uma coleta rodando: pause ou pare para trocar de pesquisador.'):'');
+ if(!ID.maquina){r.replaceChildren(h('h2',{},'Executar'),h('p',{class:'sub'},'Defina primeiro quem você é.'),idCard);return}
+ // diagnóstico
+ const badge={nao_iniciada:['cz','não iniciada'],em_andamento:['wa','em andamento'],completa:['ok','completa'],censurada:['er','censurada']};
+ const diag=h('div',{class:'card'},h('h3',{},`2. Fila da máquina ${ID.maquina} e diagnóstico`),h('p',{class:'sub'},'Antes de iniciar ou retomar, o painel confere o que existe no disco e diz o que vai fazer. Nada é alterado por esta conferência.'),
+  DIAG.globais.map(g=>h('div',{class:g.gravidade==='grave'?'erro':g.gravidade==='aviso'?'aviso':'info'},g.texto)),
+  DIAG.cadeias.map(c=>h('div',{class:'item'},h('div',{class:'t'},h('div',{class:'row'},h('b',{},c.cadeia_id),h('span',{class:'tag cz'},'ordem '+c.ordem),h('span',{class:'tag '+badge[c.estado][0]},badge[c.estado][1]),h('span',{style:'color:var(--mut);font-size:12px'},`passos gravados: ${c.passos_gravados}/${c.total_passos}`)),
+     h('div',{class:'bar'},h('i',{style:`width:${c.passos_gravados/c.total_passos*100}%`})),
+     c.problemas.map(p=>h('div',{class:p.gravidade==='grave'?'erro':'aviso',style:'padding:6px 10px;margin:4px 0;font-size:13px'},p.texto)),
+     c.acoes.map(a=>h('small',{},'→ '+a)),
+     h('small',{style:'color:var(--mut)'},c.bundle?'workspace arquivado (bundle)':''))) ));
+ // controles
+ const rodando=COL.rodando,pausada=COL.pausa_pedida||(COL.estado==='pausada');
+ const temDados=DIAG.cadeias.some(c=>c.estado==='em_andamento'||c.passos_gravados>0);
+ const iniciarBtn=h('button',{class:'b g',disabled:rodando||!DIAG.pode_iniciar||ocupado(),onclick:()=>agir(async()=>{
+   if(!await confirmar(temDados?'Retomar a coleta?':'Iniciar a coleta?',[h('p',{},`Máquina ${ID.maquina} (${ID.pesquisador}): ${DIAG.pendentes} cadeia(s) pendente(s).`),
+     ...DIAG.cadeias.filter(c=>c.acoes.length&&c.estado!=='completa').map(c=>h('p',{style:'font-size:13px'},h('b',{},c.cadeia_id+': '),c.acoes.join('; '))),
+     h('p',{},h('b',{},'Isto consome o limite de uso do seu plano do Claude Code.'),' Cada cadeia leva de 2 a 2,5 horas. Dá para pausar ou parar a qualquer momento.')]))return;
+   await api('/api/coleta/iniciar',{confirmo:true});abrir('aovivo')})},temDados?'⟳ Retomar':'▶ Iniciar a coleta');
+ const ctrl=h('div',{class:'card'},h('h3',{},'3. Controle'),
+  COL.estado?h('p',{},'Estado: ',h('span',{class:'tag '+(rodando?(pausada?'wa':'ok'):'cz')},rodando?(pausada?'pausada (ao fim do passo)':'executando'):(COL.estado==='interrompida'?'interrompida':COL.estado||'parada'))):'',
+  h('div',{class:'row'},iniciarBtn,
+   h('button',{class:'b w',disabled:!rodando||pausada,onclick:()=>agir(async()=>{await api('/api/coleta/pausar',{});renderizar('exec')})},'⏸ Pausar'),
+   h('button',{class:'b g',disabled:!rodando||!pausada,onclick:()=>agir(async()=>{await api('/api/coleta/continuar',{});renderizar('exec')})},'▶ Continuar'),
+   h('button',{class:'b s',disabled:!rodando,onclick:()=>agir(async()=>{await api('/api/coleta/parar-fim-do-passo',{});renderizar('exec')})},'⏹ Parar ao fim do passo'),
+   h('button',{class:'b p',disabled:!rodando,onclick:()=>agir(async()=>{if(await confirmar('Parar agora?',h('p',{},'O processo é interrompido imediatamente. O passo em andamento fica incompleto e será refeito ao retomar (um pouco do limite do plano é perdido). Os passos já gravados não são afetados.'))){await api('/api/coleta/parar-agora',{confirmo:true});renderizar('exec')}})},'■ Parar agora')),
+  h('details',{},h('summary',{},'O que cada botão faz'),h('ul',{},
+    h('li',{},h('b',{},'Pausar: '),'termina o passo atual e espera, com o processo vivo, até você continuar. Nada se perde.'),
+    h('li',{},h('b',{},'Parar ao fim do passo: '),'termina o passo atual e encerra. A retomada continua do próximo.'),
+    h('li',{},h('b',{},'Parar agora: '),'interrompe na hora. A retomada detecta o passo incompleto e o refaz, arquivando o transcript interrompido.'),
+    h('li',{},h('b',{},'Retomar: '),'o harness confere o CSV, o workspace e os containers e continua do ponto certo; a lista acima antecipa o que será feito.'))),
+  !DIAG.pode_iniciar&&!rodando&&DIAG.bloqueios.length?h('div',{class:'erro',style:'margin-top:10px'},'Não dá para iniciar: '+DIAG.bloqueios.join('; ')):'');
+ r.replaceChildren(h('h2',{},'Executar'),h('p',{class:'sub'},'Escolha sua máquina, confira o diagnóstico e inicie. A coleta roda separada do painel: pode fechá-lo e voltar depois.'),idCard,diag,ctrl);
+}
 
-/* ---- 3. Resultados ---- */
-const num=v=>v===''||v==null?null:Number(v);
-const fmt=(v,d=0)=>v==null?'—':Number(v).toLocaleString('pt-BR',{maximumFractionDigits:d});
-async function telaResultados(){const r=$('#aba-resultados');RES=await api('/api/resultados');const P=RES.passos;
- if(!P.length){r.replaceChildren(h('h2',{},'Resultados'),h('div',{class:'card'},'Ainda não há resultados do piloto. Rode um passo na aba "2. Executar".'));return}
- const exec=P.filter(l=>l.step!=='0');const ok=exec.filter(l=>l.status==='ok').length,falhas=exec.filter(l=>l.status==='falha').length;
- const custo=exec.reduce((s,l)=>s+(num(l.cost_usd)||0),0),dur=exec.reduce((s,l)=>s+(num(l.duration_s)||0),0),tok=exec.reduce((s,l)=>s+(num(l.tokens_in)||0)+(num(l.tokens_out)||0),0);
- const reg=exec.reduce((s,l)=>s+(num(l.reg_failed)||0),0);
- const kpi=h('div',{class:'cards'},[['Passos ok',ok],['Passos com falha',falhas],['Regressões (soma)',reg],['Custo estimado (USD)',fmt(custo,2)],['Duração do agente',fmt(dur/60,1)+' min'],['Tokens',fmt(tok)]].map(([a,b])=>h('div',{class:'kpi'},h('b',{},b),h('span',{},a))));
- // grade 3x2x4
- const cel=(c,m,p)=>{const l=P.find(x=>+x.chain_id===c&&x.mode===m&&+x.step===p);if(!l)return h('div',{class:'c tag cz'},'pendente');const bad=l.status==='falha';const r=num(l.reg_failed)||0;
-  return h('div',{class:'c tag '+(bad?'er':r>0?'wa':'ok')},bad?'falha':r>0?`${r} regressão(ões)`:'ok')};
- const grade=h('div',{class:'card'},h('h3',{},'Andamento do piloto'),h('div',{class:'grade'},h('b',{},''),['P1','P2','P3','P4'].map(p=>h('b',{style:'text-align:center'},p)),
-  [1,2,3].flatMap(c=>['incremental','regenerado'].flatMap(m=>[h('span',{},`Cadeia ${c} · ${m.slice(0,5)}.`),[1,2,3,4].map(p=>cel(c,m,p))]))));
- const cols=['chain_id','mode','step','request_id','status','run_ok','retry','build_ok','boot_ok','reg_total','reg_failed','acc_total','acc_failed','flaky','arch_violations','cycles','files_touched','max_ccn','dup_pct','loc','doc_drift','tokens_in','tokens_out','cost_usd','duration_s','turns','agent_ran_tests'];
- const tab=h('div',{class:'card'},h('h3',{},'Uma linha por passo (passos.csv)'),h('div',{class:'scroll'},h('table',{},h('tr',{},cols.map(c=>h('th',{},c))),P.map(l=>h('tr',{},cols.map(c=>h('td',{},c==='status'?h('span',{class:'tag '+(l.status==='ok'?'ok':'er')},l.status):(l[c]===''?'—':l[c])))))))); 
- const tent=h('div',{class:'card'},h('h3',{},'Tentativas do agente (log bruto)'),RES.execucoes.filter(e=>e.evento==='tentativa').length?h('div',{class:'scroll'},h('table',{},h('tr',{},['cadeia','modo','passo','tentativa','resultado','motivo','duração (s)','custo','transcript'].map(x=>h('th',{},x))),
-  RES.execucoes.filter(e=>e.evento==='tentativa').map(e=>h('tr',{},h('td',{},e.chain),h('td',{},e.modo),h('td',{},e.passo+' ('+e.pedido+')'),h('td',{},e.tentativa),h('td',{},h('span',{class:'tag '+(e.ok?'ok':'er')},e.ok?'ok':'falhou')),h('td',{},e.motivo||'—'),h('td',{},fmt(e.duration_s,1)),h('td',{},e.cost_usd==null?'—':'$'+fmt(e.cost_usd,2)),
-   h('td',{},e.transcript?h('button',{class:'b s',onclick:()=>verTranscript(e.transcript.split('/').pop())},'ver'):'—'))))):'Nenhuma tentativa registrada.');
- const censurada=RES.execucoes.filter(e=>e.evento==='cadeia_censurada');
- const av=censurada.length?h('div',{class:'erro'},'Cadeia(s) censurada(s): '+censurada.map(c=>`cadeia ${c.chain}/${c.modo} no passo ${c.passo} (${c.motivo})`).join('; ')+'. Os transcripts e .stderr mostram a causa.'):'';
- r.replaceChildren(h('h2',{},'Resultados'),h('p',{class:'sub'},'Lidos de results/pilot. Os dados brutos nunca são alterados por este painel.'),av,kpi,grade,tent,tab,h('div',{id:'tr'}))}
-async function verTranscript(nome){await agir(async()=>{const d=await api('/api/transcript?nome='+encodeURIComponent(nome));const alvo=$('#tr');
- const ir=nome.replace('.jsonl','.stderr');
- alvo.replaceChildren(h('div',{class:'card'},h('h3',{},'Transcript: '+nome),h('div',{class:'row',style:'margin-bottom:8px'},h('button',{class:'b s',onclick:()=>verTranscript(nome.replace('.stderr','.jsonl'))},'eventos'),h('button',{class:'b s',onclick:()=>verTranscript(nome.replace('.jsonl','.stderr'))},'saída de erro')),
-  d.tipo==='stderr'?h('pre',{},d.texto||'(vazio)'):(d.eventos.length?d.eventos.map(e=>h('div',{class:'ev'},h('small',{},e.tipo),h('pre',{},e.texto))):h('p',{},'Transcript vazio (o agente nem chegou a rodar; veja a saída de erro).'))));alvo.scrollIntoView({behavior:'smooth'})})}
+/* ============ 3. acompanhar ao vivo ============ */
+function chaveDoPasso(){return COL&&COL.progresso&&COL.progresso.passo!=null?COL.progresso.passo:null}
+async function telaAoVivo(){const r=$('#aba-aovivo');
+ if(!ID.maquina){r.replaceChildren(h('h2',{},'Acompanhar'),h('div',{class:'info'},'Defina quem você é na aba Executar.'));return}
+ const P=COL.progresso;
+ if(!P){r.replaceChildren(h('h2',{},'Acompanhar'),h('p',{class:'sub'},`Máquina ${ID.maquina}`),h('div',{class:'info'},'Nenhuma execução registrada ainda. Inicie a coleta na aba Executar.'),
+   h('div',{class:'card'},h('h3',{},'Como o passo funciona'),pipelineExplicado()));return}
+ const rodando=COL.rodando,est=COL.estado;
+ const cab=h('div',{class:'card'},h('div',{class:'row'},rodando?h('span',{class:'pulso'}):'',h('b',{style:'font-size:18px'},`Cadeia ${P.cadeia_id||''}`),h('span',{class:'tag cz'},'ordem '+(P.ordem||'?')),
+   h('span',{class:'tag '+(est==='executando'?'ok':est==='pausada'?'wa':est==='erro'||est==='interrompida'?'er':'cz')},est),
+   P.passo!=null?h('span',{class:'tag ac'},`passo ${P.passo} de ${P.total_passos} · ${P.pedido}`):''),
+  P.mensagem?h('p',{class:'sub',style:'margin:6px 0 0'},P.mensagem):'',
+  est==='interrompida'?h('div',{class:'aviso',style:'margin-top:8px'},'A execução foi interrompida (o processo não está mais rodando). Vá em Executar: o diagnóstico mostra o que será refeito e o botão Retomar continua do ponto certo.'):'');
+ // pipeline com as fases do passo
+ const feitas=Object.fromEntries((P.fases||[]).map(f=>[f.nome,f]));
+ const agora=P.fase;
+ const pipe=h('div',{class:'pipe'},FASES.map(f=>{const reg=feitas[f.id];const feita=reg&&reg.fim;const ehAgora=agora===f.id&&!feita&&rodando;
+   const t=feita?mmss(reg.segundos):ehAgora?mmss((Date.now()-Date.parse(P.fase_inicio))/1000):'';
+   return h('div',{class:'fase'+(feita?' feita':ehAgora?' agora':'')},h('b',{},f.nome),h('small',{},feita?'✓ '+t:ehAgora?'⏱ '+t:'aguardando'))}));
+ const descAtual=FASES.find(f=>f.id===agora);
+ const explic=h('div',{class:'info'},descAtual?h('span',{},h('b',{},descAtual.nome+': '),descAtual.desc):(agora==='concluido'?'Passo concluído. Linha gravada no passos.csv.':'—'));
+ // pedido
+ const pedidoCard=h('div',{class:'card',id:'pedido-card'},h('h3',{},`O que o agente recebeu (${P.pedido||''})`),h('div',{id:'pedido-txt',class:'sub'},'carregando...'));
+ // agente ao vivo
+ const vivo=h('div',{class:'card'},h('h3',{},'O que o agente está fazendo'),COL.agente_ao_vivo.length?COL.agente_ao_vivo.slice().reverse().map(e=>h('div',{class:'ev'},
+   h('span',{class:'chip'},e.tipo==='ferramenta'?e.ferramenta:e.tipo),h('span',{},e.texto))):h('small',{style:'color:var(--mut)'},rodando&&agora==='agente'?'aguardando as primeiras ações do agente...':'(aparece enquanto o agente trabalha)'));
+ // última linha medida e variações
+ const cadeia=DAD.cadeias.find(c=>c.cadeia_id===P.cadeia_id);
+ const ult=cadeia?cadeia.passos.filter(x=>x.passo>0).slice(-1)[0]:null;
+ const anter=ult&&cadeia?cadeia.passos.filter(x=>x.passo<ult.passo).slice(-1)[0]:null;
+ const metr=ult?h('div',{class:'card'},h('h3',{},`Último passo medido: ${ult.pedido} (passo ${ult.passo})`),h('p',{class:'sub'},'Variação em relação ao passo anterior. Vermelho = piorou, verde = melhorou.'),
+   h('div',{class:'cards'},['reg_failed','acc_failed','arch_violations','cycles','files_touched','max_ccn','dup_pct','loc','cost_usd','duration_s'].map(k=>kpiMetrica(k,ult.linha,anter&&anter.linha)))):'';
+ // faixa de passos
+ const faixa=cadeia?h('div',{class:'card'},h('h3',{},'Passos desta cadeia'),faixaDePassos(cadeia,P)):'';
+ const log=h('div',{class:'card'},h('h3',{},'Registro da coleta'),h('pre',{style:'font:12px/1.4 ui-monospace,monospace;max-height:200px;overflow:auto'},COL.log.join('\n')||'(vazio)'));
+ r.replaceChildren(h('h2',{},'Acompanhar'),h('p',{class:'sub'},`Máquina ${ID.maquina} · ${ID.pesquisador}. A tela atualiza sozinha.`),cab,h('h3',{},'Etapas do passo atual'),pipe,explic,faixa,h('div',{class:'grid2'},pedidoCard,vivo),metr,log);
+ if(P.pedido){try{const t=PEDIDOS[P.pedido]||(PEDIDOS[P.pedido]=await api('/api/pedido?id='+P.pedido));const el=$('#pedido-txt');if(el)el.replaceChildren(h('p',{style:'margin:0 0 6px'},h('b',{},t.titulo),' ',h('span',{class:'tag cz'},t.tipo)),h('pre',{style:'font-size:12.5px;color:var(--tx)'},t.texto))}catch(e){}}
+}
+function pipelineExplicado(){return h('div',{class:'pipe'},FASES.map((f,i)=>h('div',{class:'fase'},h('b',{},`${i+1}. ${f.nome}`),h('small',{},f.desc))))}
+function kpiMetrica(k,linha,ant){const m=METRICAS[k];const v=num(linha[k]);const a=ant?num(ant[k]):null;let chip='';
+ if(v!=null&&a!=null&&v!==a){const d=v-a;const pior=(m.ruim==='subir'&&d>0)||(m.ruim==='descer'&&d<0);chip=h('small',{},h('span',{class:'chip '+(m.ruim==='neutro'?'':pior?'sobe':'desce')},(d>0?'▲ +':'▼ ')+fmt(d,k==='cost_usd'||k==='dup_pct'?2:0)))}
+ return h('div',{class:'kpi'},h('b',{},fmt(v,k==='cost_usd'?2:k==='dup_pct'?1:0)+(k==='duration_s'?' s':'')),h('span',{},m.nome),chip)}
+function faixaDePassos(cadeia,P){const mapa=Object.fromEntries(cadeia.passos.map(p=>[p.passo,p]));
+ return h('div',{class:'faixa'},[0,1,2,3,4,5,6,7,8,9,10].map(n=>{const p=mapa[n];const pedido=n===0?'P0':cadeia.pedidos[n-1];let cls='cz',txt='pendente';
+  if(p){const l=p.linha;const bad=l.status==='falha';const reg=num(l.reg_failed)||0,acc=num(l.acc_failed)||0;cls=bad?'er':(reg>0||acc>0)?'wa':'ok';txt=bad?'falhou':(reg||acc)?`${reg+acc} falha(s)`:'ok'}
+  const agora=P&&P.passo===n&&!p&&P.cadeia_id===cadeia.cadeia_id;if(agora){cls='agora';txt='em curso'}
+  return h('div',{class:'passo '+cls+(SEL.passo===n&&SEL.cadeia===cadeia.cadeia_id?' sel':''),onclick:()=>{SEL={cadeia:cadeia.cadeia_id,passo:n};if(atual()==='passos')telaPassos();else abrir('passos')}},h('b',{},pedido),h('span',{},n===0?'semente':txt))}))}
 
-/* ---- Plano da coleta ---- */
-async function telaPlano(){const r=$('#aba-plano');RES=await api('/api/resultados');const pl=RES.plano_coleta;
- const n=h('input',{type:'number',value:12,min:6,step:6,style:'width:80px'}),s=h('input',{type:'number',value:118,style:'width:90px'});
- r.replaceChildren(h('h2',{},'Plano da coleta completa'),h('p',{class:'sub'},'Quais cadeias rodam em qual máquina, em qual modo e com qual ordem de pedidos (sorteio com semente fixa; docs/s02/plano-de-execucao.csv).'),
-  h('div',{class:'card'},h('h3',{},'Gerar de novo'),h('div',{class:'row'},h('label',{},'Cadeias por modo',n),h('label',{},'Semente',s),h('button',{class:'b s',disabled:ocupado(),onclick:()=>iniciar('gerar_plano',{cadeias_por_modo:+n.value,semente:+s.value})},'Gerar plano')),h('p',{class:'sub',style:'margin:8px 0 0'},'Use múltiplos de 6 para o plano ficar balanceado entre modo, ordem e máquina. O número final é decisão do grupo.')),
-  h('div',{class:'card'},h('h3',{},`${pl.length} cadeias`),pl.length?h('div',{class:'scroll'},h('table',{},h('tr',{},['cadeia','modo','ordem','máquina','posição'].map(x=>h('th',{},x))),pl.map(l=>h('tr',{},h('td',{},l.cadeia_id),h('td',{},l.modo),h('td',{},l.ordem),h('td',{},l.maquina),h('td',{},l.posicao_na_maquina))))):'Plano ainda não gerado.'))}
+/* ============ 4. passos e métricas ============ */
+let ROT=null;
+function grafico(titulo,desc,series,opts={}){const W=560,H=220,m={l:42,r:12,t:10,b:38};const xs=[0,1,2,3,4,5,6,7,8,9,10];
+ const vals=series.flatMap(s=>Object.values(s.valores).filter(v=>v!=null));
+ const svg=sv('svg',{viewBox:`0 0 ${W} ${H}`});
+ if(!vals.length){svg.append(sv('text',{x:W/2,y:H/2,'text-anchor':'middle',fill:'var(--mut)','font-size':13},'sem dados ainda'));return h('div',{class:'graf'},h('h4',{},titulo),h('p',{},desc),svg)}
+ let max=Math.max(...vals,opts.minTopo||1),min=Math.min(0,...vals);if(opts.max1)max=Math.max(max,1);const dy=max-min||1;
+ const X=i=>m.l+(i/10)*(W-m.l-m.r),Y=v=>H-m.b-((v-min)/dy)*(H-m.t-m.b);
+ for(let i=0;i<=4;i++){const v=min+dy*i/4;svg.append(sv('line',{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v),stroke:'var(--bd)'}),sv('text',{x:m.l-6,y:Y(v)+4,'text-anchor':'end',fill:'var(--mut)','font-size':10},fmt(v,max<10?1:0)))}
+ xs.forEach(i=>{svg.append(sv('text',{x:X(i),y:H-22,'text-anchor':'middle',fill:'var(--tx)','font-size':10,'font-weight':600},i===0?'P0':(ROT&&ROT[i-1])||String(i)));svg.append(sv('text',{x:X(i),y:H-9,'text-anchor':'middle',fill:'var(--mut)','font-size':9},i===0?'semente':'passo '+i))});
+ series.forEach((s,si)=>{const cor=`var(--c${(si%6)+1})`;const pts=Object.entries(s.valores).filter(([,v])=>v!=null).map(([i,v])=>[+i,v]).sort((a,b)=>a[0]-b[0]);
+  if(pts.length>1)svg.append(sv('polyline',{points:pts.map(([i,v])=>`${X(i)},${Y(v)}`).join(' '),fill:'none',stroke:cor,'stroke-width':2.2}));
+  pts.forEach(([i,v])=>svg.append(sv('circle',{cx:X(i),cy:Y(v),r:3.6,fill:cor},sv('title',{},`${s.nome} · passo ${i}: ${fmt(v,2)}`))))});
+ return h('div',{class:'graf'},h('h4',{},titulo),h('p',{},desc),svg,series.length>1?h('div',{class:'leg'},series.map((s,i)=>h('span',{},h('i',{style:`background:var(--c${(i%6)+1})`}),s.nome))):'')}
+function serie(cadeia,k,nome,fonte='linha'){const v={};cadeia.passos.forEach(p=>{const x=fonte==='linha'?num(p.linha[k]):null;if(x!=null)v[p.passo]=x});return{nome:nome||METRICAS[k].nome,valores:v}}
+function telaPassos(){const r=$('#aba-passos');
+ if(!ID.maquina){r.replaceChildren(h('h2',{},'Passos e métricas'),h('div',{class:'info'},'Defina quem você é na aba Executar.'));return}
+ const cadeias=DAD.cadeias.filter(c=>c.passos.length);
+ if(!cadeias.length){r.replaceChildren(h('h2',{},'Passos e métricas'),h('p',{class:'sub'},`Máquina ${ID.maquina}`),h('div',{class:'info'},'Ainda não há passos gravados. Inicie a coleta na aba Executar.'),h('div',{class:'card'},h('h3',{},'O que será mostrado'),h('p',{},'Para cada cadeia, a evolução passo a passo de comportamento (regressões e aceitação), arquitetura, localidade, complexidade, duplicação, tamanho e esforço do agente, com o detalhe de cada passo.')));return}
+ if(!SEL.cadeia||!cadeias.find(c=>c.cadeia_id===SEL.cadeia))SEL={cadeia:cadeias[cadeias.length-1].cadeia_id,passo:null};
+ const cadeia=cadeias.find(c=>c.cadeia_id===SEL.cadeia);ROT=cadeia.pedidos;
+ const seletor=h('div',{class:'row'},h('b',{},'Cadeia:'),cadeias.map(c=>h('button',{class:'b '+(c.cadeia_id===SEL.cadeia?'':'s'),onclick:()=>{SEL={cadeia:c.cadeia_id,passo:null};telaPassos()}},`${c.cadeia_id} (ordem ${c.ordem})`)));
+ const ult=cadeia.passos.filter(p=>p.passo>0);
+ const kp=h('div',{class:'cards'},
+  h('div',{class:'kpi'},h('b',{},`${ult.length}/10`),h('span',{},'passos gravados')),
+  h('div',{class:'kpi'},h('b',{},fmt(ult.reduce((s,p)=>s+(num(p.linha.reg_failed)||0),0))),h('span',{},'regressões (soma)')),
+  h('div',{class:'kpi'},h('b',{},fmt(ult.reduce((s,p)=>s+(num(p.linha.acc_failed)||0),0))),h('span',{},'aceitação reprovada (soma)')),
+  h('div',{class:'kpi'},h('b',{},fmt(ult.reduce((s,p)=>s+(num(p.linha.cost_usd)||0),0),2)),h('span',{},'custo estimado (US$)')),
+  h('div',{class:'kpi'},h('b',{},fmt(ult.reduce((s,p)=>s+(num(p.linha.duration_s)||0),0)/60,1)),h('span',{},'minutos de agente')),
+  h('div',{class:'kpi'},h('b',{},fmt(ult.reduce((s,p)=>s+(num(p.linha.flaky)||0),0))),h('span',{},'testes instáveis')));
+ const graficos=h('div',{class:'grid2'},
+  grafico('Comportamento','Testes que quebraram: regressão (o que já existia) e aceitação (o pedido atual). O ideal é zero.',[serie(cadeia,'reg_failed','Regressão'),serie(cadeia,'acc_failed','Aceitação')]),
+  grafico('Arquitetura','Regras da arquitetura hexagonal quebradas e ciclos entre pacotes.',[serie(cadeia,'arch_violations','Violações'),serie(cadeia,'cycles','Ciclos'),serie(cadeia,'doc_drift','Deriva do doc')]),
+  grafico('Localidade da mudança','Quantos arquivos e módulos cada pedido precisou tocar. Subir sugere mudanças espalhadas.',[serie(cadeia,'files_touched','Arquivos'),serie(cadeia,'modules_touched','Módulos')]),
+  grafico('Complexidade e duplicação','Complexidade ciclomática máxima de uma função e % de linhas duplicadas.',[serie(cadeia,'max_ccn','Complexidade máx.'),serie(cadeia,'dup_pct','Duplicação (%)')]),
+  grafico('Tamanho do sistema','Linhas de código Java (src/main).',[serie(cadeia,'loc','Linhas')]),
+  grafico('Esforço do agente','Turnos e tempo (minutos) que o agente gastou em cada pedido.',[(()=>{const s=serie(cadeia,'turns','Turnos');return s})(),(()=>{const s=serie(cadeia,'duration_s','Minutos');Object.keys(s.valores).forEach(k=>s.valores[k]=s.valores[k]/60);return s})()]),
+  grafico('Custo estimado','US$ equivalentes por passo (estimativa de uso do plano, não é cobrança).',[serie(cadeia,'cost_usd','US$')]));
+ const faixa=h('div',{class:'card'},h('h3',{},`Passos da cadeia ${cadeia.cadeia_id} — clique para ver o detalhe`),faixaDePassos(cadeia,COL&&COL.progresso&&COL.rodando?COL.progresso:null));
+ r.replaceChildren(h('h2',{},'Passos e métricas'),h('p',{class:'sub'},`Máquina ${ID.maquina} · ${ID.pesquisador}. Cada ponto é um passo medido; passe o mouse para ver o valor.`),seletor,h('div',{style:'height:10px'}),kp,graficos,h('div',{style:'height:14px'}),faixa,h('div',{id:'detalhe-passo'}));
+ if(SEL.passo!=null)detalhePasso(cadeia,SEL.passo);
+}
+function detalhePasso(cadeia,n){const p=cadeia.passos.find(x=>x.passo===n);const el=$('#detalhe-passo');if(!el)return;
+ if(!p){el.replaceChildren(h('div',{class:'card'},h('h3',{},`Passo ${n}`),h('p',{class:'sub'},'Ainda não medido.')));return}
+ const l=p.linha;const grupos={};Object.entries(METRICAS).forEach(([k,m])=>{(grupos[m.grupo]=grupos[m.grupo]||[]).push(k)});
+ const testes=p.testes||{};const nomes=[['regressao_falhos','Regressão que falhou'],['regressao_instaveis','Regressão instável'],['aceitacao_falhos','Aceitação que falhou'],['aceitacao_instaveis','Aceitação instável']].filter(([k])=>(testes[k]||[]).length);
+ el.replaceChildren(h('div',{class:'card'},h('div',{class:'row'},h('h3',{style:'margin:0'},`Passo ${n}: ${p.pedido}`),h('span',{class:'tag '+(l.status==='ok'?'ok':'er')},l.status),h('span',{class:'tag cz'},l.request_type)),
+  h('p',{class:'sub',style:'margin:6px 0 10px'},n===0?'Estado da semente, antes de qualquer pedido: é a linha de base.':`Terminou em ${l.timestamp}. ${(p.tentativas||[]).length>1?'Foi preciso uma segunda tentativa do agente.':'Primeira tentativa do agente.'}`),
+  h('h4',{style:'margin:8px 0 4px'},'Etapas e tempo'),p.fases&&p.fases.length?h('div',{class:'pipe'},p.fases.map(f=>h('div',{class:'fase feita'},h('b',{},(FASES.find(x=>x.id===f.nome)||{nome:f.nome}).nome),h('small',{},mmss(f.segundos||0))))):h('small',{style:'color:var(--mut)'},'(sem registro de tempos para este passo)'),
+  Object.entries(grupos).map(([g,ks])=>h('div',{},h('h4',{style:'margin:12px 0 4px'},g),h('div',{class:'cards'},ks.map(k=>kpiMetrica(k,l,n>0?(cadeia.passos.find(x=>x.passo===n-1)||{}).linha:null))))),
+  nomes.length?h('div',{},h('h4',{style:'margin:12px 0 4px'},'Testes com problema'),nomes.map(([k,t])=>h('div',{},h('b',{},t+': '),testes[k].map(x=>h('div',{style:'font-size:12.5px;color:var(--mut)'},x))))):'',
+  (p.violacoes||[]).length?h('div',{},h('h4',{style:'margin:12px 0 4px'},'Violações de arquitetura'),p.violacoes.map(v=>h('div',{style:'font-size:12.5px'},typeof v==='string'?v:JSON.stringify(v)))):'',
+  (p.tentativas||[]).length?h('div',{},h('h4',{style:'margin:12px 0 4px'},'Tentativas do agente'),h('div',{class:'scroll'},h('table',{},h('tr',{},['tentativa','resultado','motivo','duração','custo','turnos','rodou testes','transcript'].map(x=>h('th',{},x))),
+    p.tentativas.map(t=>h('tr',{},h('td',{},t.tentativa),h('td',{},h('span',{class:'tag '+(t.ok?'ok':'er')},t.ok?'ok':'falhou')),h('td',{},t.motivo||'—'),h('td',{},t.duration_s==null?'—':mmss(t.duration_s)),h('td',{},t.cost_usd==null?'—':'US$ '+fmt(t.cost_usd,2)),h('td',{},t.turns??'—'),h('td',{},t.agent_ran_tests?'sim':'não'),
+     h('td',{},t.transcript?h('button',{class:'b s',onclick:()=>verTranscript(t.transcript.split('/').pop())},'ver'):'—')))))):'',
+  (p.avisos||[]).map(a=>h('div',{class:'aviso'},`${a.evento}: ${a.motivo||''} ${a.mensagem||''}`)),
+  h('div',{id:'tr'})));
+ el.scrollIntoView({behavior:'smooth',block:'nearest'})}
+async function verTranscript(nome){await agir(async()=>{const d=await api('/api/transcript_da_maquina?nome='+encodeURIComponent(nome));const alvo=$('#tr');
+ alvo.replaceChildren(h('h4',{style:'margin:12px 0 4px'},'O que o agente fez: '+nome),d.tipo==='stderr'?h('pre',{},d.texto||'(vazio)'):(d.eventos.length?d.eventos.map(e=>h('div',{class:'ev'},h('span',{class:'chip'},e.tipo==='ferramenta'?e.ferramenta:e.tipo),h('span',{},e.texto))):h('p',{},'Transcript vazio.')));alvo.scrollIntoView({behavior:'smooth'})})}
 
-/* ---- Testes ---- */
-function telaTestes(){const r=$('#aba-testes');
+/* ============ 5. qualidade do código ============ */
+function telaQualidade(){const r=$('#aba-qualidade');
+ if(!ID.maquina){r.replaceChildren(h('h2',{},'Qualidade do código'),h('div',{class:'info'},'Defina quem você é na aba Executar.'));return}
+ const cadeias=DAD.cadeias.filter(c=>c.passos.length);
+ const topo=h('div',{},h('h2',{},'Qualidade do código'),h('p',{class:'sub'},'Métricas exploratórias adicionadas depois do protocolo (D1): coesão, acoplamento, classes grandes e a qualidade dos testes que o próprio agente escreve. São calculadas depois, a partir do commit de cada passo, sem alterar os dados da coleta.'));
+ if(!cadeias.length){r.replaceChildren(topo,h('div',{class:'info'},'Ainda não há cadeias com passos gravados.'));return}
+ const blocos=cadeias.map(c=>{ROT=c.pedidos;const q=c.qualidade||[];const tem=q.length>0;
+  const v=(k)=>{const o={};q.forEach(l=>{const x=num(l[k]);if(x!=null)o[+l.passo]=x});return{nome:(QUALIDADE[k]||{nome:k}).nome,valores:o}};
+  return h('div',{class:'card'},h('div',{class:'row'},h('h3',{style:'margin:0'},`Cadeia ${c.cadeia_id}`),h('span',{class:'tag cz'},'ordem '+c.ordem),tem?h('span',{class:'tag ok'},`${q.length} passos medidos`):h('span',{class:'tag wa'},'não calculada'),
+    h('button',{class:'b '+(tem?'s':''),disabled:ocupado(),onclick:()=>iniciarAcao('qualidade',{cadeia:c.chain})},tem?'Recalcular':'Calcular agora')),
+   tem?h('div',{class:'grid2',style:'margin-top:10px'},
+    grafico('Classes grandes e pouco coesas','Classes "deus" e métodos longos acumulados.',[v('prod_classes_deus'),v('prod_metodos_longos')]),
+    grafico('Complexidade das classes','WMC máximo (lógica concentrada) e maior classe.',[v('prod_wmc_max'),v('prod_loc_maxima_classe')]),
+    grafico('Coesão (LCOM4)','1 = coesa; valores altos = várias responsabilidades.',[v('prod_lcom4_max')]),
+    grafico('Acoplamento (CBO)','Quantos outros tipos uma classe conhece.',[v('prod_cbo_max')]),
+    grafico('Concentração do código','Gini: perto de 1 = poucas classes concentram quase tudo.',[v('prod_gini_loc')],{max1:true}),
+    grafico('Testes do agente','Razão testes/produção e asserções por teste.',[v('teste_razao_loc'),v('teste_asserc_por_teste')]),
+    grafico('Cobertura dos testes','Tipos citados em teste e cobertura de linhas (se calculada).',[v('tipos_prod_citados_em_teste'),v('cobertura_linhas')],{max1:true})):h('small',{style:'color:var(--mut)'},'Clique em "Calcular agora": o painel lê o histórico de commits do workspace (ou o bundle) e mede cada passo.'))});
+ r.replaceChildren(topo,h('details',{},h('summary',{},'Como ler estas métricas'),h('div',{class:'card'},Object.values(QUALIDADE).map(m=>h('p',{style:'margin:0 0 8px'},h('b',{},m.nome+': '),m.curta+'. '+m.desc)))),blocos)}
+
+/* ============ 6. dados e versionamento ============ */
+function telaDados(){const r=$('#aba-dados');
+ if(!ID.maquina){r.replaceChildren(h('h2',{},'Dados e versionamento'),h('div',{class:'info'},'Defina quem você é na aba Executar.'));return}
+ const total=DAD.arquivos.reduce((s,a)=>s+a.bytes,0);
+ r.replaceChildren(h('h2',{},'Dados e versionamento'),h('p',{class:'sub'},`Tudo o que esta máquina produz fica em results/raw/maquina-${ID.maquina}/ e é só de acréscimo. Esses dados serão usados na análise e precisam ser versionados.`),
+  h('div',{class:'card'},h('h3',{},'Versionar os dados desta máquina'),h('p',{},`Pesquisador: ${ID.pesquisador||'—'}. Arquivos: ${DAD.arquivos.length} (${fmt(total/1024/1024,1)} MB).`),
+   h('p',{class:'sub'},'O botão faz um commit local só de results/raw/maquina-'+ID.maquina+'/ (nunca mexe em outros arquivos). O push você faz depois. Arquivos de controle (progresso, PAUSAR, PARAR, log) ficam de fora.'),
+   h('div',{class:'row'},h('button',{class:'b g',disabled:COL&&COL.rodando,onclick:()=>agir(async()=>{if(!await confirmar('Fazer commit dos dados?',h('p',{},`Só results/raw/maquina-${ID.maquina}/. ${COL&&COL.rodando?'Há uma coleta rodando.':''}`)))return;const d=await api('/api/versionar',{confirmo:true});avisar(d.commit?`Commit ${d.commit}: ${d.mensagem}. Agora: ${d.comando_push}`:d.mensagem,'aviso');renderizar('dados')})},'Fazer commit local'),
+    h('span',{class:'sub'},COL&&COL.rodando?'(pause ou pare a coleta antes de versionar)':'')),cmd('git push origin main')),
+  h('div',{class:'card'},h('h3',{},'Arquivos'),h('div',{class:'scroll'},h('table',{},h('tr',{},['arquivo','tamanho'].map(x=>h('th',{},x))),DAD.arquivos.map(a=>h('tr',{},h('td',{},a.caminho),h('td',{},a.bytes>1024?fmt(a.bytes/1024,1)+' KB':a.bytes+' B')))))));
+}
+
+/* ============ 7. glossário ============ */
+function telaGlossario(){const r=$('#aba-glossario');const grupos={};Object.entries(METRICAS).forEach(([k,m])=>{(grupos[m.grupo]=grupos[m.grupo]||[]).push([k,m])});
+ r.replaceChildren(h('h2',{},'Glossário'),h('p',{class:'sub'},'O que cada medida quer dizer, em linguagem simples.'),
+  h('div',{class:'card'},h('h3',{},'Como um passo funciona'),pipelineExplicado()),
+  Object.entries(grupos).map(([g,ls])=>h('div',{class:'card'},h('h3',{},g),ls.map(([k,m])=>h('p',{style:'margin:0 0 10px'},h('b',{},m.nome),' ',h('code',{},k),h('br'),m.curta+'. '+m.desc+(m.ruim==='subir'?' Subir é pior.':m.ruim==='descer'?' Descer é pior.':'')))) ),
+  h('div',{class:'card'},h('h3',{},'Qualidade do código (exploratório)'),Object.entries(QUALIDADE).map(([k,m])=>h('p',{style:'margin:0 0 10px'},h('b',{},m.nome),' ',h('code',{},k),h('br'),m.curta+'. '+m.desc))),
+  h('div',{class:'card'},h('h3',{},'Conceitos do experimento'),
+   h('p',{},h('b',{},'Cadeia: '),'uma sequência de 10 pedidos feitos ao agente, um por passo, cada um sobre o resultado do anterior. A cada passo medimos o estado do código.'),
+   h('p',{},h('b',{},'Ordem A e B: '),'duas ordens equivalentes dos pedidos, para o efeito de posição não confundir o resultado.'),
+   h('p',{},h('b',{},'Passo 0: '),'a semente, antes de qualquer pedido: é a linha de base.'),
+   h('p',{},h('b',{},'Cabe × tensiona: '),'se o pedido cabe na arquitetura existente ou exige esticá-la.'),
+   h('p',{},h('b',{},'Censura: '),'uma cadeia termina se o agente falhar duas vezes no mesmo passo; os passos seguintes não existem.'),
+   h('p',{},h('b',{},'Testes ocultos: '),'regressão e aceitação nunca ficam no projeto do agente. Ele só vê o texto do pedido.')));
+}
+
+/* ============ 8. ferramentas ============ */
+function telaFerramentas(){const r=$('#aba-ferramentas');
  const ck=['P1','P2','P3','P4','P5','P6','P7','P8','P9','P10'].map(p=>h('label',{},h('input',{type:'checkbox',value:p,checked:true}),p));
  const reg=h('input',{type:'checkbox'}),rod=h('input',{type:'number',value:1,min:1,max:5,style:'width:60px'});
- r.replaceChildren(h('h2',{},'Testes'),h('p',{class:'sub'},'Não gastam o plano do Claude Code.'),
-  h('div',{class:'card'},h('h3',{},'Aceitação na implementação de referência'),h('p',{class:'sub'},'Sobe a referência em H2 e roda os testes ocultos dos pedidos escolhidos. P2 e P4 carregam 50 mil tarefas e 20 mil linhas (alguns minutos). A porta 8080 precisa estar livre.'),
-   h('div',{class:'row',style:'margin-bottom:8px'},ck),h('div',{class:'row'},h('label',{},reg,'incluir regressão'),h('label',{},'rodadas',rod),
-   h('button',{class:'b',disabled:ocupado(),onclick:()=>{const p=ck.map(l=>l.firstChild).filter(i=>i.checked).map(i=>i.value);if(!p.length)return avisar('Marque ao menos um pedido');iniciar('aceitacao',{pedidos:p.join(','),rodadas:+rod.value,regressao:reg.checked})}},'Rodar'))),
-  h('div',{class:'card'},h('h3',{},'Testes do harness'),h('p',{class:'sub'},'Testes unitários do harness, do plano e do esquema do CSV (com um Claude Code falso).'),h('button',{class:'b',disabled:ocupado(),onclick:()=>iniciar('testes_harness')},'Rodar')))}
+ r.replaceChildren(h('h2',{},'Ferramentas'),h('p',{class:'sub'},'Verificações que não gastam o plano do Claude Code.'),
+  h('div',{class:'card'},h('h3',{},'Testes de aceitação na referência'),h('p',{class:'sub'},'Sobe a implementação de referência em H2 e roda os testes ocultos. Precisa da porta 8080 livre e leva alguns minutos.'),h('div',{class:'row',style:'margin-bottom:8px'},ck),
+   h('div',{class:'row'},h('label',{},reg,'incluir regressão'),h('label',{},'rodadas',rod),h('button',{class:'b',disabled:ocupado(),onclick:()=>{const p=ck.map(l=>l.firstChild).filter(i=>i.checked).map(i=>i.value);if(!p.length)return avisar('Marque ao menos um pedido');iniciarAcao('aceitacao',{pedidos:p.join(','),rodadas:+rod.value,regressao:reg.checked})}},'Rodar'))),
+  h('div',{class:'card'},h('h3',{},'Testes do harness'),h('p',{class:'sub'},'Testes unitários do harness, do plano e do esquema do CSV.'),h('button',{class:'b',disabled:ocupado(),onclick:()=>iniciarAcao('testes_harness')},'Rodar')),
+  h('div',{class:'card'},h('h3',{},'Plano de execução'),h('p',{class:'sub'},'O plano da coleta (docs/s02/plano-de-execucao.csv) é fixo desde a tag protocolo-v1. Não gere de novo durante a coleta.')));}
 
-/* ---- Ajuda ---- */
-function telaAjuda(){$('#aba-ajuda').replaceChildren(h('h2',{},'Ajuda'),
- h('div',{class:'card'},h('h3',{},'O que é este laboratório'),h('p',{},'Mede se uma arquitetura em camadas se degrada quando o Claude Code implementa pedidos em sequência numa aplicação (a "semente"). Há dois modos: incremental (cada pedido sobre o resultado anterior) e regenerado (os pedidos acumulados, a cada passo, sobre a semente limpa). Cada passo gera uma linha de métricas no CSV.')),
- h('div',{class:'card'},h('h3',{},'Ordem recomendada'),h('ol',{},h('li',{},'Aba 1: deixar tudo verde.'),h('li',{},'Aba 2: rodar o passo de teste e ver o resultado na aba 3.'),h('li',{},'Conferir o transcript e o custo; só depois o piloto inteiro.'),h('li',{},'O relatório do piloto (docs/s01/relatorio-do-piloto.md) usa o CSV para decidir GO ou NO-GO.'))),
- h('div',{class:'card'},h('h3',{},'Cobrança'),h('p',{},'Com o token da assinatura (claude setup-token) o consumo vai para o limite do plano, sem cobrança por token. A chave de API cobra por token: o painel avisa se ela estiver definida. Ligar o Docker, construir a imagem e conferir o ambiente não gastam nada.')),
- h('div',{class:'card'},h('h3',{},'Segurança'),h('p',{},'O painel só aceita conexões desta máquina e só executa uma lista fechada de comandos. O token nunca é exibido nem enviado a lugar nenhum: fica em .env (fora do git, permissão 600). Os testes ocultos nunca entram no container do agente.')),
- h('div',{class:'card'},h('h3',{},'Dados brutos'),h('p',{},'results/pilot é só de acréscimo. Para recomeçar, use "Arquivar" na aba 1 (move a pasta, não apaga). Falhas de infraestrutura devem virar nota em docs/s02/desvios.md.')))}
-
+/* ============ atualização automática ============ */
+let ticando=false;
+async function tic(){if(ticando)return;ticando=true;try{const a=atual();
+ if(!ID.maquina&&a!=='guia')return;
+ const viva=COL&&COL.rodando;
+ if(['exec','aovivo'].includes(a)||(['passos','qualidade','dados'].includes(a)&&viva)){await carregarBase();await carregarColeta();({exec:telaExec,aovivo:telaAoVivo,passos:telaPassos,qualidade:telaQualidade,dados:telaDados})[a]()}
+}catch(e){}finally{ticando=false}}
+setInterval(()=>{const a=atual();if(document.hidden)return;if(a==='exec'&&!(COL&&COL.rodando))return;tic()},3000);
 abrir(atual());
 </script>
 </body>
