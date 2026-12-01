@@ -160,15 +160,18 @@ function telaExecutar(){const r=$('#aba-executar');
  const maq=h('select',{},['A','B','C'].map(m=>h('option',{value:m},'Máquina '+m)));
  const sel=()=>ck.map(l=>l.firstChild).filter(i=>i.checked).map(i=>i.value);
  const exec=async(acao,extra,titulo,txt)=>{if(!await confirmar(titulo,[h('p',{},txt),h('p',{},h('b',{},'Isto consome o limite de uso do seu plano do Claude Code.'),' Dá para parar a qualquer momento.')]))return;iniciar(acao,{...extra,confirmo:true})};
- const um=h('div',{class:'card'},h('h3',{},'Um passo de teste (recomendado primeiro)'),h('p',{class:'sub'},'Roda só o pedido P1 na cadeia 1, modo incremental: uma execução do agente, mais build, testes e métricas. Serve para ver custo, tempo e se o harness funciona antes das 24 execuções.'),
+ const um=h('div',{class:'card'},h('h3',{},'Um passo de teste (recomendado primeiro)'),h('p',{class:'sub'},'Roda só o pedido P1 na cadeia 1: uma execução do agente, mais build, testes e métricas. Serve para ver custo, tempo e se o harness funciona antes das 24 execuções.'),
   h('button',{class:'b',disabled:ocupado(),onclick:()=>exec('cadeia',{cadeia:1,modo:'incremental',pedidos:'P1',maquina:maq.value},'Rodar 1 passo real?','Cadeia 1, modo incremental, pedido P1 (uma execução do Claude Code).')},'Rodar 1 passo (P1)'));
  const ch=h('div',{class:'card'},h('h3',{},'Uma cadeia'),h('div',{class:'row'},h('label',{},'Cadeia',cadeia),h('label',{},'Modo',modo),maq),h('div',{class:'row',style:'margin:10px 0'},'Pedidos:',ck),
   h('p',{class:'sub'},'Em cadeia já iniciada, o harness retoma do próximo passo sem sobrescrever dados.'),
   h('button',{class:'b',disabled:ocupado(),onclick:()=>{const p=sel();if(!p.length)return avisar('Marque ao menos um pedido');exec('cadeia',{cadeia:+cadeia.value,modo:modo.value,pedidos:p.join(','),maquina:maq.value},'Rodar a cadeia?',`Cadeia ${cadeia.value}, ${modo.value}, pedidos ${p.join(', ')} (${p.length} execução(ões) do agente).`)}},'Rodar cadeia'));
- const pl=h('div',{class:'card'},h('h3',{},'Piloto completo'),h('p',{class:'sub'},'3 cadeias × 2 modos × P1 a P4 = 24 execuções. Leva horas e só vale depois de um passo de teste bem-sucedido.'),
+ const col=h('div',{class:'card'},h('h3',{},'Coleta desta máquina (só modo incremental)'),h('p',{class:'sub'},'Roda, na ordem da fila, as cadeias que o plano (docs/s02/plano-de-execucao.csv) atribui à máquina escolhida, com os 10 pedidos na ordem A ou B de cada cadeia. Cada cadeia leva cerca de 2 a 3 horas.'),
+  h('div',{class:'row'},h('button',{class:'b s',disabled:ocupado(),onclick:()=>exec('colecao',{maquina:maq.value,so_uma:true},'Rodar a primeira cadeia pendente?','Uma cadeia de 10 pedidos na máquina '+maq.value+' (10 execuções do agente).')},'Rodar só a primeira cadeia'),
+  h('button',{class:'b p',disabled:ocupado(),onclick:()=>exec('colecao',{maquina:maq.value},'Rodar todas as cadeias desta máquina?','Todas as cadeias da máquina '+maq.value+' no plano, em sequência (30 a 40 execuções do agente).')},'Rodar todas desta máquina')));
+ const pl=h('div',{class:'card'},h('h3',{},'Piloto (só incremental)'),h('p',{class:'sub'},'3 cadeias × P1 a P4 = 12 execuções. Serve para calibrar custo e tempo; a coleta acima já cobre os 10 pedidos.'),
   h('div',{class:'row'},h('button',{class:'b s',disabled:ocupado(),onclick:()=>iniciar('piloto_plano')},'Mostrar o plano (não executa)'),
-  h('button',{class:'b p',disabled:ocupado(),onclick:()=>exec('piloto',{maquina:maq.value},'Rodar o piloto inteiro?','24 execuções do agente, em sequência, nesta máquina.')},'Rodar piloto (24 execuções)')));
- r.replaceChildren(h('h2',{},'Executar o piloto'),h('p',{class:'sub'},'O registro do que está acontecendo aparece no painel de baixo.'),aviso,um,ch,pl)}
+  h('button',{class:'b',disabled:ocupado(),onclick:()=>exec('piloto',{maquina:maq.value},'Rodar o piloto incremental?','12 execuções do agente, em sequência, nesta máquina.')},'Rodar piloto (12 execuções)')));
+ r.replaceChildren(h('h2',{},'Executar'),h('p',{class:'sub'},'O registro do que está acontecendo aparece no painel de baixo.'),aviso,um,ch,col,pl)}
 
 /* ---- 3. Resultados ---- */
 const num=v=>v===''||v==null?null:Number(v);

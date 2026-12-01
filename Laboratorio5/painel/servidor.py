@@ -101,7 +101,7 @@ def montar(acao: str, p: dict) -> tuple[list[str], bool, str]:
     if acao == "testar_credencial":
         return [PY, "-m", "harness.credencial"], True, "Testar a credencial (uma chamada minima)"
     if acao == "piloto_plano":
-        return [PY, "-m", "harness.executar", "piloto"], False, "Mostrar o plano do piloto (nao executa nada)"
+        return [PY, "-m", "harness.executar", "piloto", "--modos", "incremental"], False, "Mostrar o plano do piloto (nao executa nada)"
     if acao == "cadeia":
         n = _inteiro(p.get("cadeia", 1), 1, 50, "cadeia")
         modo = str(p.get("modo", ""))
@@ -112,8 +112,13 @@ def montar(acao: str, p: dict) -> tuple[list[str], bool, str]:
                "--maquina", _maquina(p), "--pedidos", ped, "--executar"]
         return cmd, True, f"Cadeia {n} / {modo} ({ped})"
     if acao == "piloto":
-        return ([PY, "-m", "harness.executar", "piloto", "--maquina", _maquina(p), "--executar"], True,
-                "Piloto completo (24 execucoes)")
+        return ([PY, "-m", "harness.executar", "piloto", "--modos", "incremental", "--maquina", _maquina(p),
+                 "--executar"], True, "Piloto so no modo incremental (12 execucoes)")
+    if acao == "colecao":
+        cmd = [PY, "-m", "harness.executar", "colecao", "--maquina", _maquina(p), "--executar"]
+        if p.get("so_uma"):
+            cmd.append("--so-uma")
+        return cmd, True, "Coleta: cadeias desta maquina" + (" (so a primeira pendente)" if p.get("so_uma") else "")
     if acao == "aceitacao":
         ped = _pedidos(p, "P1,P2,P3,P4,P5,P6,P7,P8,P9,P10").replace(",", " ")
         cmd = [str(LAB / "tests/acceptance/rodar.sh"), "--pedidos", ped,

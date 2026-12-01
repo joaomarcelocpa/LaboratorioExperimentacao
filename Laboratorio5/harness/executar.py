@@ -19,10 +19,13 @@ from typing import Callable
 
 from analysis.schema import MODOS
 from harness import agente, csvpassos, pedidos as ped, workspace
-from harness.config import Config
+from harness.config import Config, LAB
 from harness.medicao import ErroDeInfra, Medidor, medir_testes
 
 PEDIDOS_PILOTO = ["P1", "P2", "P3", "P4"]
+# As duas ordens do protocolo (docs/s02/protocolo-congelado.md, secao 3): a B inverte os pares do mesmo tipo.
+ORDEM_A = ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10"]
+ORDEM_B = ["P2", "P1", "P4", "P3", "P6", "P5", "P8", "P7", "P10", "P9"]
 CADEIAS_PILOTO = 3
 
 
@@ -206,6 +209,15 @@ def verificar_ambiente(cfg: Config, maquina: str) -> None:
 def _argumentos(argv: list[str] | None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="comando", required=True)
+    c = sub.add_parser("colecao", help="roda as cadeias de UMA maquina conforme o plano de execucao")
+    c.add_argument("--maquina", required=True, choices=["A", "B", "C"])
+    c.add_argument("--plano", type=Path, default=LAB / "docs" / "s02" / "plano-de-execucao.csv")
+    c.add_argument("--resultados", type=Path, default=None, help="pasta de saida (padrao: results/pilot)")
+    c.add_argument("--executar", action="store_true", help="roda de verdade (sem isso, so mostra o plano)")
+    c.add_argument("--sem-container", action="store_true", help="SO para testar o harness")
+    c.add_argument("--sem-check-env", action="store_true", help="SO para testar o harness")
+    c.add_argument("--leve", action="store_true", help="SO para testar o harness")
+    c.add_argument("--so-uma", action="store_true", help="roda so a primeira cadeia pendente da fila (teste)")
     for nome in ("cadeia", "piloto"):
         s = sub.add_parser(nome)
         s.add_argument("--executar", action="store_true", help="roda de verdade (sem isso, so mostra o plano)")
@@ -220,11 +232,50 @@ def _argumentos(argv: list[str] | None) -> argparse.Namespace:
             s.add_argument("--modo", choices=MODOS, required=True)
         else:
             s.add_argument("--cadeias", type=int, default=CADEIAS_PILOTO)
+            s.add_argument("--modos", default=",".join(MODOS), help="modos do piloto separados por virgula")
     return p.parse_args(argv)
+
+
+def _colecao(a) -> int:
+    """Roda, nesta maquina, as cadeias que o plano de execucao lhe atribui, na ordem da fila."""
+    import csv
+    with a.plano.open(newline="", encoding="utf-8") as f:
+        fila = sorted((r for r in csv.DictReader(f) if r["maquina"] == a.maquina),
+                      key=lambda r: int(r["posicao_na_maquina"]))
+    print(f"maquina {a.maquina}: {len(fila)} cadeia(s) no plano {a.plano.name}")
+    for r in fila:
+        print(f"  {r['posicao_na_maquina']}. {r['cadeia_id']} ({r['modo']}, ordem {r['ordem']})")
+    if not a.executar:
+        print("nada foi executado (use --executar; cada execucao consome o plano do Claude Code)")
+        return 0
+    cfg = Config.do_ambiente(container=not a.sem_container)
+    if a.resultados:
+        cfg.resultados = a.resultados
+    saida = cfg.resultados / "passos.csv"
+    try:
+        if not a.sem_check_env:
+            verificar_ambiente(cfg, a.maquina)
+        for r in fila:
+            pedidos = ORDEM_A if r["ordem"] == "A" else ORDEM_B
+            cfg.compose_override = "P9" in pedidos
+            ctx = Contexto(cfg, Medidor(cfg, leve=a.leve), saida, list(pedidos))
+            resultado = rodar_cadeia(ctx, int(r["cadeia_id"].split("-")[1]), r["modo"])
+            print(f"== {r['cadeia_id']} / {r['modo']} / ordem {r['ordem']}: {resultado}")
+            if a.so_uma and resultado != "ja_completa":
+                break
+    except (ErroDeInfra, workspace.IsolamentoViolado, ped.PedidoInexistente) as e:
+        print(f"ERRO: {e}", file=sys.stderr)
+        return 1
+    problemas = csvpassos.validar_arquivo(saida)
+    for pr in problemas:
+        print(f"CSV invalido: {pr}", file=sys.stderr)
+    return 1 if problemas else 0
 
 
 def principal(argv: list[str] | None = None) -> int:
     a = _argumentos(argv)
+    if a.comando == "colecao":
+        return _colecao(a)
     cfg = Config.do_ambiente(container=not a.sem_container)
     cfg.compose_override = "P9" in a.pedidos.replace(" ", "").split(",")
     saida = a.saida or cfg.resultados / "passos.csv"
@@ -232,7 +283,7 @@ def principal(argv: list[str] | None = None) -> int:
     if a.comando == "cadeia":
         plano = [(a.cadeia, a.modo)]
     else:
-        plano = [(c, m) for c in range(1, a.cadeias + 1) for m in MODOS]
+        plano = [(c, m) for c in range(1, a.cadeias + 1) for m in a.modos.split(",") if m in MODOS]
     print(f"{len(plano)} cadeia(s) x {len(lista)} pedido(s) = {len(plano) * len(lista)} execucao(oes) do agente")
     for c, m in plano:
         print(f"  cadeia {c} modo {m}: {', '.join(lista)}")
