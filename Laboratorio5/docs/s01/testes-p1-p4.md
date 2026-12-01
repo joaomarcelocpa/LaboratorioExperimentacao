@@ -58,6 +58,8 @@ O primeiro passo real do piloto mostrou que um teste pode reprovar uma solução
 | P2 | numa resposta paginada, a checagem do último item da ordenação exigia a lista inteira | só confere o último item quando a resposta vem completa; paginada, confere o início e a ordem |
 | P2 a P10 | listas dentro de um objeto ou paginadas quebravam a carga e a limpeza | `Base` lê as listas com a leitura tolerante |
 
+**Descoberto no piloto (cadeia 1, segunda passada).** O agente paginou `GET /tarefas` e devolveu o total em `X-Total-Count`. Isso é legítimo, e os testes de P2 e P4 contavam pela lista completa (P4 contava 0 tarefas depois de importar 19.950) e limpavam só a primeira página (P4 ficava instável). Correção: o total declarado em cabeçalho (ou campo de total) é lido, a contagem por responsável usa a lista filtrada e a limpeza roda em laço, página por página. Validado nas soluções reais do agente: P2 3/3 no estado do passo 2 e P4 3/3 no estado do passo 4.
+
 Continuam em aberto, por serem lacunas do texto e não do teste: os nomes dos parâmetros de P2, a rota de avisos de P1, a rota e o botão de P4.
 
 ## Referência

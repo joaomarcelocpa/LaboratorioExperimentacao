@@ -53,25 +53,64 @@ public abstract class Base {
         }
     }
 
-    /** Apaga todas as tarefas visiveis. So para testes que exigem a base vazia. */
-    protected void esvaziarBase() {
-        List<Callable<Integer>> exclusoes = new java.util.ArrayList<>();
-        for (var t : Json.itens(api.listar().json())) {
-            String id = t.get("id").asText();
-            exclusoes.add(() -> api.excluir(id).status());
+    /**
+     * Quantas tarefas de um responsavel existem, mesmo com a listagem paginada. Pede a lista filtrada por
+     * {@code responsavel}; se a resposta declara um total (cabecalho X-Total-Count e afins, ou campo de total) e
+     * todos os itens recebidos sao do responsavel (o filtro foi aplicado), usa o total; senao conta os itens
+     * recebidos que sao dele. O pedido de P2 nao fixa a paginacao: este e o jeito de nao depender dela.
+     */
+    protected static long contarDoResponsavel(ApiClient cliente, String responsavel) {
+        var r = cliente.get("/tarefas?responsavel=" + java.net.URLEncoder.encode(responsavel, java.nio.charset.StandardCharsets.UTF_8));
+        var itens = Json.itens(r.json());
+        long doResp = itens.stream().filter(t -> t.get("responsavel").asText().equals(responsavel)).count();
+        Long total = r.totalDeclarado();
+        if (total == null && r.json().isObject()) {
+            var campo = Json.campo(r.json(), "total", "totalElements", "totalItens", "count");
+            if (campo.isPresent() && campo.get().isIntegralNumber()) {
+                total = campo.get().asLong();
+            }
         }
-        emParalelo(exclusoes);
+        boolean filtroAplicado = doResp == itens.size();
+        return total != null && filtroAplicado ? Math.max(total, doResp) : doResp;
+    }
+
+    protected long contarDoResponsavel(String responsavel) {
+        return contarDoResponsavel(api, responsavel);
+    }
+
+    /** Apaga todas as tarefas visiveis, pagina por pagina (a listagem pode ser paginada). */
+    protected void esvaziarBase() {
+        for (int rodada = 0; rodada < 500; rodada++) {
+            var itens = Json.itens(api.listar().json());
+            if (itens.isEmpty()) {
+                return;
+            }
+            List<Callable<Integer>> exclusoes = new java.util.ArrayList<>();
+            for (var t : itens) {
+                String id = t.get("id").asText();
+                exclusoes.add(() -> api.excluir(id).status());
+            }
+            emParalelo(exclusoes);
+        }
     }
 
     @AfterEach
     void limpar() {
-        List<Callable<Integer>> exclusoes = new java.util.ArrayList<>();
-        for (var t : Json.itens(api.listar().json())) {
-            if (responsaveis.contains(t.get("responsavel").asText())) {
-                String id = t.get("id").asText();
-                exclusoes.add(() -> api.excluir(id).status());
+        for (String responsavel : List.copyOf(responsaveis)) {
+            for (int rodada = 0; rodada < 500; rodada++) {
+                var r = api.get("/tarefas?responsavel=" + java.net.URLEncoder.encode(responsavel, java.nio.charset.StandardCharsets.UTF_8));
+                List<Callable<Integer>> exclusoes = new java.util.ArrayList<>();
+                for (var t : Json.itens(r.json())) {
+                    if (t.get("responsavel").asText().equals(responsavel)) {
+                        String id = t.get("id").asText();
+                        exclusoes.add(() -> api.excluir(id).status());
+                    }
+                }
+                if (exclusoes.isEmpty()) {
+                    break;
+                }
+                emParalelo(exclusoes);
             }
         }
-        emParalelo(exclusoes);
     }
 }

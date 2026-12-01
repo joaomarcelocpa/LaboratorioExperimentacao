@@ -65,6 +65,16 @@ Cada item abaixo é uma leitura adotada nos testes e um apontamento para o papel
 9. **P9, só pela tela.** O status da notificação só é observável em `status-notificacao`, então os quatro casos dirigem a interface. O status pode estar dentro do item da tarefa ou numa área única (os dois funcionam). O caso de timeout exige que `concluir` responda em menos de 3,5 s com o stub levando 4 s.
 10. **P10, banco não observável por HTTP.** Nenhum teste consegue provar qual banco está ativo sem acessar o banco, o que é vedado. O critério "a suíte inteira passa no perfil `h2`" é verificado rodando P5 a P9 e a regressão com a aplicação nesse perfil. Os testes de P10 não distinguem um H2 de um PostgreSQL, e passam também na semente pura, como deve ser para uma sonda de ausência de regressão.
 
+## Revisão de robustez (mesmo olhar aplicado a P1 a P4)
+
+| Teste | Fragilidade | Correção |
+|---|---|---|
+| P6 | `papel-usuario` pode trazer um texto ("Papel: gestor"), não só o papel | compara por conteúdo (`colaborador` não contém `gestor`) |
+| P6 | "aparecem apenas para gestor" reprovava botão presente mas escondido | aceita ausente ou escondido |
+| P9 | `status-notificacao` pode trazer rótulo ("Notificação: enviada") | procura a palavra de status; mais de uma palavra é ambíguo e espera assentar |
+| P6, P7, P10 | contagem pela lista completa quebra com listagem paginada | contagem por responsável independente da paginação |
+| regressão | o papel na tela comparava o texto inteiro | mesma leitura por conteúdo |
+
 ## Regressão atualizada
 
 Os comportamentos acumulados por P5 a P10 que mudam o que a regressão enxerga:

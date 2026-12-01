@@ -88,13 +88,28 @@ class P9NotificacaoTest extends Base {
             Locator area = area(item(titulo), "status-notificacao");
             if (area.count() > 0) {
                 ultimo = area.innerText().strip().toLowerCase();
-                if (esperados.contains(ultimo)) {
-                    return ultimo;
+                String status = statusNoTexto(ultimo);
+                if (status != null && esperados.contains(status)) {
+                    return status;
                 }
             }
             page.waitForTimeout(100);
         }
         throw new AssertionError("status-notificacao esperado em " + esperados + " mas ficou em '" + ultimo + "'");
+    }
+
+    /** O status e uma das palavras enviada, falhou ou pendente, sozinha ou dentro de um texto com rotulo. */
+    private static String statusNoTexto(String texto) {
+        String achado = null;
+        for (String palavra : new String[] {"enviada", "falhou", "pendente"}) {
+            if (java.util.regex.Pattern.compile("(?<![\\p{L}])" + palavra + "(?![\\p{L}])").matcher(texto).find()) {
+                if (achado != null) {
+                    return null; // mais de uma palavra de status: ambiguo, espera o texto assentar
+                }
+                achado = palavra;
+            }
+        }
+        return achado;
     }
 
     private String statusDaTarefa(String titulo) {

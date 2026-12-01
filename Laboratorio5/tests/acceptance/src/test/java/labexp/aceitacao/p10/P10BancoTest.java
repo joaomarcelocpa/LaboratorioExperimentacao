@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.stream.Collectors;
-import java.util.stream.StreamSupport;
 import labexp.aceitacao.ApiClient.Resposta;
 import labexp.aceitacao.Base;
 import org.junit.jupiter.api.Test;
@@ -36,8 +35,8 @@ class P10BancoTest extends Base {
         assertEquals("PENDENTE", criada.json().get("status").asText());
         String id = criada.id();
 
-        assertTrue(StreamSupport.stream(api.listar().json().spliterator(), false)
-                .anyMatch(t -> t.get("id").asText().equals(id)));
+        assertEquals(200, api.listar().status());
+        assertEquals(1, contarDoResponsavel(resp), "a tarefa criada aparece na listagem");
         Resposta lida = api.consultar(id);
         assertEquals(200, lida.status());
         assertEquals(FUTURO, lida.json().get("vencimento").asText(), "vencimento preserva o instante");
@@ -69,10 +68,10 @@ class P10BancoTest extends Base {
         Set<String> criados = Set.copyOf(emParalelo(cargas));
         assertEquals(40, criados.size());
 
-        Set<String> listados = StreamSupport.stream(api.listar().json().spliterator(), false)
-                .filter(t -> t.get("responsavel").asText().equals(resp))
-                .map(t -> t.get("id").asText())
-                .collect(Collectors.toSet());
+        // cada tarefa criada em paralelo existe (por id) e a contagem do responsavel bate; nao depende de a
+        // listagem ser paginada
+        Set<String> listados = criados.stream().filter(id -> api.consultar(id).status() == 200).collect(Collectors.toSet());
+        assertEquals(40, contarDoResponsavel(resp));
         assertEquals(criados, listados);
     }
 }

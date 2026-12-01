@@ -104,6 +104,10 @@ class P2FiltroOrdenacaoTest {
     private long alcancaveis(Resposta r) {
         JsonNode raiz = r.json();
         long itens = Json.itens(raiz).size();
+        Long declarado = r.totalDeclarado(); // paginacao por cabecalho (X-Total-Count e afins)
+        if (declarado != null) {
+            itens = Math.max(itens, declarado);
+        }
         if (raiz.isObject()) {
             var total = Json.campo(raiz, "total", "totalElements", "totalItens", "count");
             if (total.isPresent() && total.get().isIntegralNumber()) {

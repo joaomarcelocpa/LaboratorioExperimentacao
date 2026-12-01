@@ -54,8 +54,7 @@ class P3EmpresaTest extends Base {
     }
 
     private static long contar(ApiClient c, String responsavel) {
-        return Json.itens(c.listar().json()).stream()
-                .filter(t -> t.get("responsavel").asText().equals(responsavel)).count();
+        return contarDoResponsavel(c, responsavel);
     }
 
     @Test

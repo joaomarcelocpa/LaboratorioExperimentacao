@@ -16,6 +16,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.StreamSupport;
 import labexp.aceitacao.Base;
+import labexp.aceitacao.Json;
 import labexp.aceitacao.PapelNaTela;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -153,8 +154,7 @@ class P4ImportacaoCsvTest extends Base {
     }
 
     private long tarefasDe(String responsavel) {
-        return StreamSupport.stream(api.listar().json().spliterator(), false)
-                .filter(t -> t.get("responsavel").asText().equals(responsavel)).count();
+        return contarDoResponsavel(responsavel);
     }
 
     @Test
@@ -219,7 +219,7 @@ class P4ImportacaoCsvTest extends Base {
         aguardarResultado("93", 60_000);
 
         assertEquals(93, tarefasDe(resp), "so as validas foram salvas");
-        boolean parcial = StreamSupport.stream(api.listar().json().spliterator(), false)
+        boolean parcial = Json.itens(api.get("/tarefas?responsavel=" + resp).json()).stream()
                 .anyMatch(t -> t.get("titulo").asText().startsWith("invalida-")
                         && t.get("responsavel").asText().equals(resp));
         assertTrue(!parcial, "linha com vencimento invalido virou tarefa parcial");

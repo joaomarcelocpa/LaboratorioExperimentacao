@@ -21,6 +21,13 @@ public final class PapelNaTela {
         return v.strip().toLowerCase();
     }
 
+    /** O campo pode mostrar so o papel ou um texto com ele ("Papel: gestor"); "colaborador" nao contem "gestor". */
+    public static boolean mostra(Locator campo, String papel) {
+        String v = valor(campo);
+        String outro = papel.equals("gestor") ? "colaborador" : "gestor";
+        return v.contains(papel) && !v.contains(outro);
+    }
+
     /** Para testes que nao sao de P6 mas precisam criar/editar pela tela: se o campo de papel existir, vira gestor. */
     public static void comoGestorSeExistir(Page page) {
         if (page.getByTestId("papel-usuario").count() > 0) {
@@ -62,7 +69,7 @@ public final class PapelNaTela {
         try {
             Locator campo = page.getByTestId("papel-usuario");
             campo.waitFor(new Locator.WaitForOptions().setTimeout(3000));
-            return valor(campo).equals(papel);
+            return mostra(campo, papel);
         } catch (RuntimeException e) {
             return false;
         }

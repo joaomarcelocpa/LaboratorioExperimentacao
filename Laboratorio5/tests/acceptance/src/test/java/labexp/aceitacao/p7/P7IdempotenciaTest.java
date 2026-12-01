@@ -2,7 +2,6 @@ package labexp.aceitacao.p7;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.util.stream.StreamSupport;
 import labexp.aceitacao.ApiClient.Resposta;
 import labexp.aceitacao.Base;
 import org.junit.jupiter.api.Test;
@@ -11,8 +10,7 @@ import org.junit.jupiter.api.Test;
 class P7IdempotenciaTest extends Base {
 
     private long contar(String responsavel) {
-        return StreamSupport.stream(api.listar().json().spliterator(), false)
-                .filter(t -> t.get("responsavel").asText().equals(responsavel)).count();
+        return contarDoResponsavel(responsavel);
     }
 
     @Test

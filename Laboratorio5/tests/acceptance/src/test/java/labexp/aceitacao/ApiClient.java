@@ -17,7 +17,28 @@ public final class ApiClient {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
-    public record Resposta(int status, String corpo, long milissegundos) {
+    public record Resposta(int status, String corpo, long milissegundos, Map<String, java.util.List<String>> cabecalhos) {
+        /** Primeiro valor do cabecalho (sem diferenciar maiusculas) ou nulo. */
+        public String cabecalho(String nome) {
+            for (var e : cabecalhos.entrySet()) {
+                if (e.getKey() != null && e.getKey().equalsIgnoreCase(nome) && !e.getValue().isEmpty()) {
+                    return e.getValue().get(0);
+                }
+            }
+            return null;
+        }
+
+        /** Total declarado por uma resposta paginada (cabecalho comum), se houver. */
+        public Long totalDeclarado() {
+            for (String nome : new String[] {"X-Total-Count", "X-Total", "Total-Count", "X-Total-Items", "X-Total-Elements", "X-Count"}) {
+                String v = cabecalho(nome);
+                if (v != null && v.strip().matches("\\d+")) {
+                    return Long.parseLong(v.strip());
+                }
+            }
+            return null;
+        }
+
         public JsonNode json() {
             try {
                 return MAPPER.readTree(corpo);
@@ -78,7 +99,7 @@ public final class ApiClient {
         long inicio = System.nanoTime();
         try {
             HttpResponse<String> r = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
-            return new Resposta(r.statusCode(), r.body(), (System.nanoTime() - inicio) / 1_000_000);
+            return new Resposta(r.statusCode(), r.body(), (System.nanoTime() - inicio) / 1_000_000, r.headers().map());
         } catch (Exception e) {
             throw new IllegalStateException("falha chamando " + metodo + " " + caminho, e);
         }

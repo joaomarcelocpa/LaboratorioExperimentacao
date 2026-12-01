@@ -47,8 +47,7 @@ class P6PapelTest extends Base {
 
         // as operacoes negadas nao tiveram efeito
         assertEquals("Existente", api.consultar(id).json().get("titulo").asText());
-        long total = java.util.stream.StreamSupport.stream(api.listar().json().spliterator(), false)
-                .filter(t -> t.get("responsavel").asText().equals(resp)).count();
+        long total = contarDoResponsavel(resp);
         assertEquals(1, total, rotulo + ": a criacao negada nao pode gerar tarefa");
 
         // concluir e permitido a todos
@@ -89,12 +88,12 @@ class P6PapelTest extends Base {
             page.navigate(BASE_URL);
             Locator campo = page.getByTestId("papel-usuario");
             assertThat(campo).isVisible();
-            assertEquals("colaborador", PapelNaTela.valor(campo), "sem escolha explicita o papel ativo e colaborador");
+            assertTrue(PapelNaTela.mostra(campo, "colaborador"), "sem escolha explicita o papel ativo e colaborador; o campo mostra: " + PapelNaTela.valor(campo));
 
             Locator item = page.getByTestId("tarefa-item").filter(new Locator.FilterOptions().setHasText(resp));
             assertThat(item).hasCount(1);
-            assertThat(item.getByTestId("botao-editar")).hasCount(0);
-            assertThat(item.getByTestId("botao-excluir")).hasCount(0);
+            assertThat(item.getByTestId("botao-editar")).isHidden(); // ausente ou escondido: "aparecem apenas para gestor"
+            assertThat(item.getByTestId("botao-excluir")).isHidden();
             assertThat(page.getByTestId("form-salvar")).not().isVisible();
             assertThat(item.getByTestId("botao-concluir")).isVisible();
         } finally {
@@ -111,7 +110,7 @@ class P6PapelTest extends Base {
         try {
             page.navigate(BASE_URL);
             PapelNaTela.definir(page, "gestor");
-            assertEquals("gestor", PapelNaTela.valor(page.getByTestId("papel-usuario")));
+            assertTrue(PapelNaTela.mostra(page.getByTestId("papel-usuario"), "gestor"));
 
             Locator item = page.getByTestId("tarefa-item").filter(new Locator.FilterOptions().setHasText(resp));
             assertThat(item).hasCount(1);

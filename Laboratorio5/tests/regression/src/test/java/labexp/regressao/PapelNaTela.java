@@ -40,6 +40,7 @@ final class PapelNaTela {
             case "input", "textarea", "select" -> campo.inputValue();
             default -> campo.innerText();
         };
-        return valor.strip().equalsIgnoreCase("gestor");
+        String v = valor.strip().toLowerCase();
+        return v.contains("gestor") && !v.contains("colaborador");
     }
 }
