@@ -85,3 +85,11 @@ def restaurar(ws: Path, base: str, raiz_permitida: Path) -> None:
         raise IsolamentoViolado(f"recusa limpar {ws}: fora de {raiz}")
     _vcs(ws, "reset", "-q", "--hard", base)
     _vcs(ws, "clean", "-q", "-fdx")
+
+
+def arquivar_bundle(ws: Path, destino: Path) -> Path:
+    """Guarda o repositorio do workspace (um commit por passo) em um bundle git, para medir depois sem o disco da
+    maquina. Sobrescreve so o proprio bundle (o repositorio so cresce), nunca outro dado bruto."""
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    _vcs(ws, "bundle", "create", "-q", str(destino), "--all")
+    return destino

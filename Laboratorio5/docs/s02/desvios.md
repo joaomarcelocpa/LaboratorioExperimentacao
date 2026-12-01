@@ -9,7 +9,15 @@ são descartados, conforme decisão do grupo.
 
 ## Desvios registrados
 
-_Nenhum desvio até o momento._
+### D1 — Métricas de qualidade adicionais (adição pós-protocolo)
+
+**Data:** 2026-12-02
+**Descoberto por:** @DevMiguelDiniz
+**Passo afetado:** nenhum (calculadas depois, a partir do commit de cada passo)
+**Descrição:** adição de métricas exploratórias de coesão, classes grandes e qualidade dos testes escritos pelo agente (`metrics/qualidade.py`, `docs/s02/metricas-de-qualidade-adicionais.md`). O harness passa a guardar o repositório de cada cadeia em `results/raw/maquina-*/workspaces/*.bundle`, para medir depois.
+**Impacto estimado:** nenhum dado coletado é alterado; o esquema do CSV, os pedidos, os testes e o plano de execução continuam como na tag. As métricas são exploratórias e fora da família de Holm.
+**Decisão:** sem impacto nos dados; registrado por transparência, por ser anterior à análise e posterior à tag.
+**Aprovado por:** @DevMiguelDiniz (proposta); `_pendente_` @bernardordm e @joaomarcelocpa
 
 ---
 

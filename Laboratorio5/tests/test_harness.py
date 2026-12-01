@@ -464,3 +464,13 @@ def test_retomada_refaz_passo_commitado_mas_sem_linha_no_csv(tmp_path, env_fake)
     ws = ctx.cfg.work_root / "incremental-c01" / "ws"
     assert workspace.contar_commits(ws) == 3
     assert list((ctx.cfg.resultados / "transcripts" / "interrompidos").glob("incremental-c01-p02-t1*"))
+
+
+def test_cadeia_completa_guarda_o_workspace_em_bundle(tmp_path, env_fake):
+    import subprocess
+    ctx = contexto(tmp_path, ["P1"])
+    assert rodar_cadeia(ctx, 1, "incremental") == "completa"
+    bundle = ctx.cfg.resultados / "workspaces" / "incremental-c01.bundle"
+    assert bundle.exists()
+    log = subprocess.run(["git", "bundle", "list-heads", str(bundle)], capture_output=True, text=True)
+    assert log.returncode == 0 and "refs/heads" in log.stdout

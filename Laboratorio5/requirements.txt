@@ -5,3 +5,5 @@ statsmodels
 matplotlib
 pytest
 lizard==1.26.1
+tree-sitter==0.27.0
+tree-sitter-java==0.23.5

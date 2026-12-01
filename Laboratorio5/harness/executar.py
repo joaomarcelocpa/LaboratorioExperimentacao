@@ -123,7 +123,20 @@ def parada_pedida(ctx: Contexto) -> bool:
 
 
 def rodar_cadeia(ctx: Contexto, chain: int, modo: str) -> str:
-    """Executa (ou retoma) uma cadeia. Devolve 'completa', 'censurada' ou 'ja_completa'."""
+    """Executa (ou retoma) uma cadeia. Devolve 'completa', 'censurada' ou 'ja_completa'.
+
+    Ao terminar (completa ou censurada) guarda o repositorio do workspace em `<resultados>/workspaces/` (bundle git)."""
+    resultado = _rodar_cadeia(ctx, chain, modo)
+    ws = ctx.cfg.work_root / f"{modo}-c{chain:02d}" / "ws"
+    if modo == "incremental" and ws.exists() and (ws / ".git").exists():
+        try:
+            workspace.arquivar_bundle(ws, ctx.cfg.resultados / "workspaces" / f"{modo}-c{chain:02d}.bundle")
+        except Exception as e:  # nao pode derrubar a coleta: o workspace continua no disco
+            print(f"aviso: nao foi possivel arquivar o workspace da cadeia {chain}: {e}")
+    return resultado
+
+
+def _rodar_cadeia(ctx: Contexto, chain: int, modo: str) -> str:
     cfg = ctx.cfg
     base = cfg.work_root / f"{modo}-c{chain:02d}"
     versao = versao_do_claude(cfg)
