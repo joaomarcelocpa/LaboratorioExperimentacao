@@ -100,6 +100,28 @@ def _ws_do_passo(ctx: Contexto, base: Path, modo: str, passo: int) -> Path:
     return base / ("ws" if modo == "incremental" else f"ws-p{passo}")
 
 
+def limpar_restos_de_execucao_interrompida(cfg: Config) -> None:
+    """Remove containers, volumes e redes do harness que sobraram de uma execucao interrompida (so nomes lab05-*).
+    Sem isso a aplicacao do passo interrompido segue ocupando a porta 8080."""
+    import subprocess
+    def _ids(*args):
+        r = subprocess.run(["docker", *args], capture_output=True, text=True)
+        return r.stdout.split() if r.returncode == 0 else []
+    for cid in _ids("ps", "-aq", "--filter", "name=lab05-"):
+        subprocess.run(["docker", "rm", "-f", cid], capture_output=True)
+    for cid in _ids("ps", "-aq", "--filter", f"label=com.docker.compose.project={cfg.projeto_compose}"):
+        subprocess.run(["docker", "rm", "-f", cid], capture_output=True)
+    for vid in _ids("volume", "ls", "-q", "--filter", f"label=com.docker.compose.project={cfg.projeto_compose}"):
+        subprocess.run(["docker", "volume", "rm", "-f", vid], capture_output=True)
+    for nid in _ids("network", "ls", "-q", "--filter", f"label=com.docker.compose.project={cfg.projeto_compose}"):
+        subprocess.run(["docker", "network", "rm", nid], capture_output=True)
+
+
+def parada_pedida(ctx: Contexto) -> bool:
+    """`touch <pasta de resultados>/PARAR` pede para parar depois do passo atual (sem perder trabalho)."""
+    return (ctx.saida.parent / "PARAR").exists()
+
+
 def rodar_cadeia(ctx: Contexto, chain: int, modo: str) -> str:
     """Executa (ou retoma) uma cadeia. Devolve 'completa', 'censurada' ou 'ja_completa'."""
     cfg = ctx.cfg
@@ -118,6 +140,9 @@ def rodar_cadeia(ctx: Contexto, chain: int, modo: str) -> str:
                     f"cadeia {chain}/{modo} tem {len(existentes)} linhas mas o workspace nao confere; dados "
                     "brutos nao se sobrescrevem: registre como desvio e use outro chain_id")
         primeiro = len(existentes)
+        if modo == "incremental":
+            # uma execucao interrompida no meio de um passo deixa alteracoes soltas no workspace: volta ao ultimo commit
+            workspace.restaurar(ws, workspace.head(ws), cfg.work_root)
     else:
         # sem linhas no CSV: qualquer pasta de trabalho existente e resto de uma execucao interrompida ou arquivada
         afastada = workspace.afastar(base)
@@ -135,6 +160,8 @@ def rodar_cadeia(ctx: Contexto, chain: int, modo: str) -> str:
         primeiro = 1
 
     for passo in range(primeiro, len(ctx.pedidos) + 1):
+        if parada_pedida(ctx):
+            raise ErroDeInfra("parada pedida (arquivo PARAR): nada foi perdido; remova o arquivo e rode de novo para continuar")
         pedido = ctx.pedidos[passo - 1]
         ws = _ws_do_passo(ctx, base, modo, passo)
         if modo == "regenerado":
@@ -255,7 +282,10 @@ def _colecao(a) -> int:
     try:
         if not a.sem_check_env:
             verificar_ambiente(cfg, a.maquina)
+        limpar_restos_de_execucao_interrompida(cfg)
         for r in fila:
+            if (cfg.resultados / "PARAR").exists():
+                raise ErroDeInfra("parada pedida (arquivo PARAR)")
             pedidos = ORDEM_A if r["ordem"] == "A" else ORDEM_B
             cfg.compose_override = "P9" in pedidos
             ctx = Contexto(cfg, Medidor(cfg, leve=a.leve), saida, list(pedidos))

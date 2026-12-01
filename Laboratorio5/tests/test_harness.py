@@ -422,3 +422,28 @@ def test_workspace_antigo_sem_linhas_no_csv_e_afastado_sem_apagar(tmp_path, env_
     assert rodar_cadeia(ctx, 1, "incremental") == "completa"
     guardados = list(ctx.cfg.work_root.glob("incremental-c01.antigo-*"))
     assert len(guardados) == 1 and (guardados[0] / "ws" / "resto.txt").exists()
+
+
+def test_arquivo_parar_interrompe_antes_do_proximo_passo_e_retoma_sem_perder_nada(tmp_path, env_fake):
+    ctx = contexto(tmp_path, ["P1", "P2"])
+    (ctx.saida.parent).mkdir(parents=True, exist_ok=True)
+    (ctx.saida.parent / "PARAR").write_text("")
+    with pytest.raises(ErroDeInfra):
+        rodar_cadeia(ctx, 1, "incremental")
+    assert [l["step"] for l in csvpassos.da_cadeia(ctx.saida, 1, "incremental")] == ["0"]  # so a semente
+    (ctx.saida.parent / "PARAR").unlink()
+    assert rodar_cadeia(ctx, 1, "incremental") == "completa"
+    assert [l["step"] for l in csvpassos.da_cadeia(ctx.saida, 1, "incremental")] == ["0", "1", "2"]
+
+
+def test_retomada_descarta_alteracoes_soltas_do_passo_interrompido(tmp_path, env_fake):
+    ctx = contexto(tmp_path, ["P1", "P2"])
+    (ctx.saida.parent).mkdir(parents=True, exist_ok=True)
+    (ctx.saida.parent / "PARAR").write_text("")
+    with pytest.raises(ErroDeInfra):
+        rodar_cadeia(ctx, 1, "incremental")
+    (ctx.saida.parent / "PARAR").unlink()
+    ws = ctx.cfg.work_root / "incremental-c01" / "ws"
+    (ws / "lixo-de-passo-interrompido.txt").write_text("alteracao solta")
+    assert rodar_cadeia(ctx, 1, "incremental") == "completa"
+    assert not (ws / "lixo-de-passo-interrompido.txt").exists()
