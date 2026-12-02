@@ -1,7 +1,7 @@
 hipotese,teste,p,p_holm,rejeita_h0
-H1,GLMM: inclinação do passo na regressão,2.3240357442960884e-129,1.1620178721480443e-128,True
-H2,crescimento files_touched: inclinação do passo,3.538986260824029e-06,1.4155945043296115e-05,True
+H1,permutação: inclinação da taxa de regressão com o passo,0.0001,0.0004,True
+H2,crescimento files_touched: inclinação do passo,3.538986260824029e-06,1.7694931304120143e-05,True
 H2,crescimento dup_pct: inclinação do passo,0.0,0.0,True
-H3,variância de arch_violations entre cadeias × passo (Spearman),0.00039621717902223256,0.0007924343580444651,True
-H5,GLMM: pedido que tensiona (regressão),2.612442887048772e-05,7.837328661146316e-05,True
-H5,misto: pedido que tensiona (violações novas),0.009498750612976363,0.009498750612976363,True
+H3,variância de arch_violations entre cadeias × passo (Spearman),0.00039621717902223256,0.0011886515370666977,True
+H5,permutação: pedido que tensiona (testes que passam a falhar),0.1061,0.1061,False
+H5,permutação: pedido que tensiona (violações novas),0.001,0.002,True

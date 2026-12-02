@@ -143,3 +143,24 @@ def test_diagnostico_tem_uma_linha_por_verificacao(df):
     assert {"modelo", "verificacao", "valor", "ok", "se_falhar"} <= set(d.columns)
     assert d["modelo"].str.startswith("crescimento").sum() == 15
     assert d.loc[d["verificacao"] == "otimizador convergiu", "ok"].all()
+
+
+def test_permutacao_h1_acha_acumulo_e_respeita_h0():
+    from analysis import power
+    rng = np.random.default_rng(5)
+    passos = np.arange(1, 11)
+    com = power.simular(power.Processo(risco=0.15), 10, 1, rng)[0][:, 1:]
+    _, p_acumula = models.p_permutacao_inclinacao(list(com), [passos] * 10, 999, rng)
+    assert p_acumula < 0.01
+    plano = np.tile(np.r_[0, 0, 3, 0, 0, 3, 0, 0, 3, 0], (10, 1))  # sobe e desce sem tendência
+    est, p_plano = models.p_permutacao_inclinacao(list(plano), [passos] * 10, 999, rng)
+    assert p_plano > 0.2
+
+
+def test_h1_e_h5_permutacao_no_formato_do_pipeline(df):
+    h1 = models.h1_permutacao(df, n_perm=499)
+    assert h1["termo"].iloc[0] == "step" and h1["inclinacao_pp_por_passo"].iloc[0] > 0 and h1["p"].iloc[0] < 0.05
+    h5 = models.h5_permutacao(df, n_perm=499)
+    assert len(h5) == 2 and h5["p"].between(0, 1).all()
+    sem = models.h5_permutacao(df.assign(arch_violations=0), n_perm=99)
+    assert np.isnan(sem["p"].iloc[1]) and "não muda" in sem["nota"].iloc[1]

@@ -1,9 +1,10 @@
 """Modelos do plano de análise (PLANEJAMENTO.pdf, seção 3.9), desenho com um modo só (incremental).
 
-H1     GLMM binomial: regressão ~ passo, cadeia como efeito aleatório.
+H1     GLMM binomial: regressão ~ passo, cadeia como efeito aleatório (tamanho de efeito);
+       p do teste de permutação dentro da cadeia (h1_permutacao), que é o que entra no Holm.
 H2     Modelo misto de curva de crescimento (inclinação aleatória por cadeia).
 H3     Variância entre cadeias por passo.
-H5     Pedido que tensiona × pedido que cabe.
+H5     Pedido que tensiona × pedido que cabe (modelos para o efeito; permutação, h5_permutacao, para o p).
 Extra  Mudança em relação à semente (passo 0) da própria cadeia e correção de Holm.
 
 Desde a mudança de escopo (docs/s02/escopo-da-coleta.md) não há braço regenerado: o termo
@@ -278,6 +279,111 @@ def alem_da_semente(df: pd.DataFrame, metricas=METRICAS_ALEM_DA_SEMENTE) -> pd.D
                            "delta_media": media, "delta_mediana": float(g["delta"].median()),
                            "ic95_inf": media - meia, "ic95_sup": media + meia,
                            "acima_da_semente": float((g["delta"] > 0).mean())})
+    return pd.DataFrame(linhas)
+
+
+N_PERMUTACOES = 9999
+
+
+def _inclinacao(y: np.ndarray, x: np.ndarray) -> np.ndarray:
+    """Inclinação de MQO de y (..., n) em x (n,), na última dimensão."""
+    xc = x - x.mean()
+    return (y * xc).sum(axis=-1) / (xc**2).sum()
+
+
+def p_permutacao_inclinacao(series: list[np.ndarray], passos: list[np.ndarray], n_perm: int = N_PERMUTACOES,
+                            rng=None) -> tuple[float, float]:
+    """Teste de permutação da inclinação média por cadeia; a ordem dos passos é embaralhada dentro de cada cadeia.
+
+    Estatística: média das inclinações de MQO (y ~ passo) das cadeias, cada cadeia com o mesmo peso.
+    H0: dentro de uma cadeia os passos são trocáveis (o valor não depende da posição do passo), que é o
+    caso de testes que quebram e voltam a passar sem acúmulo. Não supõe testes independentes dentro
+    do passo, ao contrário do GLMM. Bicaudal, p = (1 + nº de |T*| >= |T|) / (1 + n_perm).
+    Devolve (estatística, p).
+    """
+    rng = rng if rng is not None else np.random.default_rng(42)
+    validas = [(np.asarray(y, float), np.asarray(x, float)) for y, x in zip(series, passos) if len(y) >= 2]
+    if not validas:
+        return float("nan"), float("nan")
+    obs = float(np.mean([_inclinacao(y, x) for y, x in validas]))
+    soma = np.zeros(n_perm)
+    for y, x in validas:
+        idx = np.argsort(rng.random((n_perm, len(y))), axis=1)
+        soma += _inclinacao(y[idx], x)
+    perm = soma / len(validas)
+    return obs, float((1 + np.sum(np.abs(perm) >= abs(obs) - 1e-12)) / (n_perm + 1))
+
+
+def h1_permutacao(df: pd.DataFrame, n_perm: int = N_PERMUTACOES, seed: int = 42) -> pd.DataFrame:
+    """H1 com teste de permutação (o p que entra no Holm): a taxa de regressão cresce com o passo?
+
+    A simulação de poder (docs/s02/simulacao-de-poder.md) mostrou que o p do GLMM não é confiável aqui:
+    os testes quebram em bloco (vários no mesmo passo, pela mesma causa) e o GLMM os trata como
+    independentes, rejeitando H0 verdadeira em cerca de 70% das vezes. O GLMM continua dando o odds ratio.
+    """
+    d = _passos_validos(df)
+    if d.empty:
+        return pd.DataFrame([{"termo": "step", "inclinacao_pp_por_passo": np.nan, "p": np.nan, "cadeias": 0,
+                              "permutacoes": n_perm, "nota": "não estimável: nenhum passo concluído"}])
+    d["taxa"] = 100 * d["reg_failed"] / d["reg_total"]
+    grupos = [g.sort_values("step") for _, g in d.groupby("chain_id")]
+    est, p = p_permutacao_inclinacao([g["taxa"].to_numpy() for g in grupos], [g["step"].to_numpy() for g in grupos],
+                                     n_perm, np.random.default_rng(seed))
+    nota = "" if np.isfinite(p) else "não estimável: nenhuma cadeia com 2 passos ou mais"
+    if np.isfinite(p) and d["reg_failed"].sum() == 0:
+        nota = "nenhum teste falhou: a estatística é 0 e o p é 1 por construção"
+    return pd.DataFrame([{"termo": "step", "inclinacao_pp_por_passo": est, "p": p, "cadeias": len(grupos),
+                          "permutacoes": n_perm, "nota": nota}])
+
+
+def p_permutacao_tipo(novas: list[np.ndarray], tensiona: list[np.ndarray], n_perm: int = N_PERMUTACOES,
+                      rng=None) -> tuple[float, float]:
+    """Diferença média (passos que tensionam − passos que cabem) do desfecho, com os rótulos embaralhados dentro da cadeia.
+
+    H0: dentro de uma cadeia, o tipo do pedido não muda o quanto o passo piora (os valores são trocáveis
+    entre os passos da cadeia). Supõe risco sem tendência ao longo da cadeia (ver a limitação no plano).
+    """
+    rng = rng if rng is not None else np.random.default_rng(42)
+    y = np.concatenate([np.asarray(v, float) for v in novas])
+    t = np.concatenate([np.asarray(v, int) for v in tensiona])
+    if t.min() == t.max():
+        return float("nan"), float("nan")
+    obs = float(y[t == 1].mean() - y[t == 0].mean())
+    perm_t = np.empty((n_perm, len(t)), dtype=int)
+    ini = 0
+    for v in tensiona:
+        n = len(v)
+        idx = np.argsort(rng.random((n_perm, n)), axis=1)
+        perm_t[:, ini:ini + n] = np.asarray(v, int)[idx]
+        ini += n
+    n1 = perm_t.sum(axis=1)
+    est = (perm_t * y).sum(axis=1) / n1 - ((1 - perm_t) * y).sum(axis=1) / (len(t) - n1)
+    return obs, float((1 + np.sum(np.abs(est) >= abs(obs) - 1e-12)) / (n_perm + 1))
+
+
+def h5_permutacao(df: pd.DataFrame, n_perm: int = N_PERMUTACOES, seed: int = 42) -> pd.DataFrame:
+    """H5 com teste de permutação (os p que entram no Holm), um por desfecho, sempre nesta ordem:
+
+    regressão: testes que passam a falhar no passo (reg_failed − passo anterior);
+    violações: violações ArchUnit novas no passo (arch_violations − passo anterior).
+    Estatística: média nos passos que tensionam − média nos que cabem.
+    """
+    d = df[df["status"] == "ok"].sort_values(["chain_id", "mode", "step"]).copy()
+    linhas = []
+    for desfecho, coluna in (("regressao: testes que passam a falhar no passo", "reg_failed"),
+                             ("violacoes novas por passo", "arch_violations")):
+        d["novas"] = d.groupby(["chain_id", "mode"])[coluna].diff()
+        x = d[(d["step"] >= 1) & d["novas"].notna()]
+        grupos = [g for _, g in x.groupby("chain_id")]
+        novas = [g["novas"].astype(float).to_numpy() for g in grupos]
+        tens = [(g["request_type"] == "tensiona").astype(int).to_numpy() for g in grupos]
+        if not grupos or x["novas"].nunique() < 2:
+            est, p, nota = np.nan, np.nan, f"não estimável: {coluna} não muda entre passos nos dados"
+        else:
+            est, p = p_permutacao_tipo(novas, tens, n_perm, np.random.default_rng(seed))
+            nota = "" if np.isfinite(p) else "não estimável: só um tipo de pedido nos dados"
+        linhas.append({"desfecho": desfecho, "termo": "tensiona", "diferenca_media": est, "p": p,
+                       "cadeias": len(grupos), "permutacoes": n_perm, "nota": nota})
     return pd.DataFrame(linhas)
 
 

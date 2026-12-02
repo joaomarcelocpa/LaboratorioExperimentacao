@@ -39,7 +39,9 @@ def _sobredispersao(df: pd.DataFrame) -> float:
 
 def diagnosticar_glmm(df: pd.DataFrame, glmm: pd.DataFrame, gee: pd.DataFrame, fonte: str) -> list[dict]:
     linhas = [_linha("GLMM regressão", "modelo usado como principal", fonte, fonte == "GLMM",
-                     "GLMM não estimável: GEE vira o principal (plano B) e o fato vai para as ameaças")]
+                     "GLMM não estimável: GEE vira o principal (plano B) e o fato vai para as ameaças"),
+              _linha("GLMM regressão", "p do GLMM entra no Holm", "não: H1 e H5 usam permutação", True,
+                     "o GLMM trata testes que quebram em bloco como independentes; a simulação de poder mostrou erro tipo I muito acima de 5%")]
     d = models._passos_validos(df)
     n = int(d["reg_failed"].sum())
     linhas.append(_linha("GLMM regressão", "testes que falharam", n, n > 0,
