@@ -67,13 +67,14 @@ def main() -> int:
     uso = {"input_tokens": 100, "output_tokens": 50}
     if modo == "cache":
         uso.update({"cache_creation_input_tokens": 1000, "cache_read_input_tokens": 10000})
-    erro = modo in ("erro", "auth", "limite")
+    erro = modo in ("erro", "auth", "limite", "limite_sessao")
     mensagem = {"auth": "Failed to authenticate. API Error: 401 OAuth access token is invalid.",
-                "limite": "Claude AI usage limit reached"}.get(modo, "")
+                "limite": "Claude AI usage limit reached",
+                "limite_sessao": "You've hit your session limit · resets 8:40pm (UTC)"}.get(modo, "")
     print(json.dumps({"type": "result", "subtype": "error_during_execution" if erro else "success",
                       "is_error": erro, "result": mensagem, "num_turns": 7, "total_cost_usd": 0.25, "session_id": "fake",
                       "usage": uso}))
-    return 0
+    return 1 if modo == "limite_sessao" else 0  # o Claude Code real sai com 1 ao relatar erro de API
 
 
 if __name__ == "__main__":

@@ -184,7 +184,7 @@ def executar(cfg: Config, workspace: Path, prompt: str, transcript: Path) -> Res
     r.session_id = final.get("session_id")
     if motivo == "ok" and not final.get("is_error") and final.get("subtype") == "success":
         r.ok = True
-    elif motivo == "ok":
+    elif motivo in ("ok", "erro_do_agente"):  # o Claude Code sai com codigo != 0 ao relatar erro de API (ex.: limite 429)
         r.mensagem = str(final.get("result") or "")[:500]
         r.motivo = classificar_mensagem(r.mensagem) or "erro_do_agente"
         if r.motivo == "erro_do_agente" and final.get("api_error_status") == 429:

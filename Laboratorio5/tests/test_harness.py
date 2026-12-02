@@ -394,7 +394,7 @@ def test_carregar_env_sem_arquivo(tmp_path):
     assert carregar_env(tmp_path / "nao-existe", {}) == []
 
 
-@pytest.mark.parametrize("modo,motivo", [("auth", "autenticacao"), ("limite", "limite_de_uso")])
+@pytest.mark.parametrize("modo,motivo", [("auth", "autenticacao"), ("limite", "limite_de_uso"), ("limite_sessao", "limite_de_uso")])
 def test_falha_de_credencial_ou_limite_nao_censura_nem_grava_linha(tmp_path, env_fake, monkeypatch, modo, motivo):
     monkeypatch.setenv("FAKE_CLAUDE_MODO", modo)
     ws = tmp_path / "ws"
