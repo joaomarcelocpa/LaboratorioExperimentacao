@@ -478,6 +478,10 @@ class Handler(BaseHTTPRequestHandler):
                     if dados.get("confirmo") is not True:
                         raise PermissionError("iniciar a coleta consome o plano do Claude Code: confirme explicitamente")
                     return self._json(coleta.iniciar(m))
+                if caminho == "/api/coleta/descartar":
+                    if dados.get("confirmo") is not True:
+                        raise PermissionError("confirme o descarte: a cadeia será refeita do zero e isso é um desvio do protocolo")
+                    return self._json(coleta.descartar(m, int(dados.get("cadeia", 0)), str(dados.get("modo", "incremental")), str(dados.get("motivo", ""))))
                 if caminho == "/api/coleta/pausar":
                     coleta.pausar(m); return self._json({"ok": True})
                 if caminho == "/api/coleta/continuar":

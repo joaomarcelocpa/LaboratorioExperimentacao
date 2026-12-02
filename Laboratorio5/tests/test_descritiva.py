@@ -46,16 +46,15 @@ def test_tabela_longa_e_tipo_de_pedido(df):
     assert set(tipo["request_type"]) == {"cabe", "tensiona"}
 
 
-def test_diferenca_pareada_tem_ic(df):
-    p = models.diferenca_pareada(df)
-    ok = p.dropna(subset=["cliffs_ic95_inf"])
-    assert (ok["cliffs_ic95_inf"] <= ok["cliffs_delta"] + 1e-9).all()
-    assert (ok["cliffs_delta"] <= ok["cliffs_ic95_sup"] + 1e-9).all()
+def test_alem_da_semente_tem_ic(df):
+    t = models.alem_da_semente(df).dropna(subset=["ic95_inf"])
+    assert len(t) and (t["ic95_inf"] <= t["delta_media"] + 1e-9).all() and (t["delta_media"] <= t["ic95_sup"] + 1e-9).all()
+    assert t["passo"].min() == 1
 
 
 def test_figuras_sao_geradas(df, tmp_path):
     from analysis import survival
     t = survival.tempos_ate_regressao(df)
-    km = pd.concat([survival.kaplan_meier(g["tempo"], g["evento"]).assign(mode=m) for m, g in t.groupby("mode")])
-    figuras.todas(df, km, models.diferenca_pareada(df), tmp_path)
+    km = survival.kaplan_meier(t["tempo"], t["evento"])
+    figuras.todas(df, km, models.alem_da_semente(df), tmp_path)
     assert len(list(tmp_path.glob("*.png"))) == 6
