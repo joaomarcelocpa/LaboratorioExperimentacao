@@ -59,6 +59,24 @@ são descartados, conforme decisão do grupo.
 **Decisão:** descartar as tentativas iniciais (falha de infraestrutura, não do agente); manter o registro em `descarte/` por transparência. As máquinas B e C com Docker via snap podem ter o mesmo problema: conferir `docker run --rm <imagem> echo ok > arquivo` e `no-new-privileges` antes de iniciar.
 **Aprovado por:** @joaomarcelocpa; `_pendente_` @bernardordm e @DevMiguelDiniz
 
+### D6 — Regressões da inc-05 eram do auxiliar de papel antigo (testes medidos de novo)
+
+**Data:** 2026-12-02
+**Descoberto por:** @joaomarcelocpa
+**Passo afetado:** passos 6 a 10 da cadeia inc-05 (máquina C)
+**Descrição:** a inc-05 rodou com o `PapelNaTela.java` antigo (commit 62a62ef), antes da correção do D3. A partir do P6, a solução do agente troca de papel por um controle que o auxiliar antigo não sabia usar. Com isso, 8 testes de `TarefasUiTest` (regressão) e 1 de aceitação do P6 reprovaram por tempo esgotado, e o CSV registrou `reg_failed = 8` do passo 6 ao 10. Os testes foram medidos de novo a partir de `workspaces/incremental-c05.bundle`, no commit de cada passo, **sem chamar o agente** (mesmo build, mesmo `docker compose`, com o override do P9 a partir do passo 9, e mesmo `medir_testes` do harness):
+
+| Passo (pedido) | auxiliar antigo (coleta) | auxiliar antigo (nova medição) | auxiliar corrigido |
+|---|---|---|---|
+| 6 (P6) | reg 8, acc 1 | reg 8, acc 1 | **reg 0, acc 0** |
+| 7 a 10 (P7 a P10) | reg 8, acc 0 | não medido | **reg 0, acc 0** |
+
+A nova medição com o auxiliar antigo reproduz a coleta, o que confirma que a diferença vem só do auxiliar. Em `results/raw/maquina-C/passos.csv`, só `reg_failed`, `acc_failed` e `flaky` das 5 linhas foram trocados; as linhas originais estão em `results/raw/maquina-C/remedicao-d6/passos-originais-c05.csv`, junto dos JSONs de cada medição e do script (`remedir.py`). O evento `remedicao` foi acrescentado a `execucoes.jsonl`; nada foi apagado.
+**Impacto estimado:** a inc-05 passa a não ter nenhuma regressão. Na máquina C sobra 1 evento de regressão (inc-10, P2, 2 testes) em 30 passos, e 1 em 60 com a máquina A. O risco por passo cai de 0,067 para cerca de 0,017, e a simulação de poder (`docs/s02/simulacao-de-poder.md`) foi refeita: o poder de H1 com 10 cadeias cai de 1,00 para 0,71 (0,51 no pior caso do Holm). As demais métricas (arquitetura, diff, duplicação, custo) não dependem do auxiliar e não mudam.
+**Nota sobre o D3:** o impacto do D3 dizia que só a inc-03 dependia do novo caminho. A inc-05 (máquina C) também dependia; este desvio corrige os dados dela.
+**Decisão:** corrigir os valores pela nova medição, porque a falha era do instrumento de medida e não do código do agente. Não é preciso refazer a cadeia, porque o código de cada passo está no bundle.
+**Aprovado por:** @joaomarcelocpa; `_pendente_` @DevMiguelDiniz e @bernardordm
+
 ---
 
 ## Formato de cada desvio

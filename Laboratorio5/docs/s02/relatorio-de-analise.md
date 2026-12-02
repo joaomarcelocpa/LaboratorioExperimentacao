@@ -60,9 +60,9 @@ Seis testes, α = 0,05, Holm sobre todos (`plano-de-analise.md`, seção 4):
 
 ### 2.2 Por que H1 e H5 usam permutação, e não o GLMM
 
-A simulação de poder (`simulacao-de-poder.md`) gerou dados com o comportamento visto na coleta. A suíte tem 30 testes fixos. Os testes quebram em bloco (2 e 8 de uma vez) e continuam quebrados.
+A simulação de poder (`simulacao-de-poder.md`) gerou dados com o comportamento visto na coleta. A suíte tem 30 testes fixos. Os testes quebram em bloco (2 de uma vez, na inc-10) e continuam quebrados.
 
-Com H0 verdadeira, o GLMM rejeitou cerca de 69% das vezes e o GEE de 10% a 16%, quando o certo seria 5%. Os dois tratam como independentes testes que quebram juntos, pela mesma causa. A permutação dentro da cadeia ficou entre 4,4% e 5,0%.
+Com H0 verdadeira, o GLMM rejeitou de 52% a 57% das vezes e o GEE de 10% a 16%, quando o certo seria 5%. Os dois tratam como independentes testes que quebram juntos, pela mesma causa. A permutação dentro da cadeia ficou entre 4,4% e 5,1%.
 
 Por isso o p de H1 e de H5 vem da permutação, e o GLMM dá só o odds ratio. Os intervalos do GLMM ficam **estreitos demais** e não servem como medida de incerteza. A troca foi decidida pelo comportamento sob H0 simulada, e não por algum resultado nos dados.
 
@@ -249,7 +249,7 @@ Para cada ameaça de `docs/s02/ameacas-a-validade.md` que os dados confirmaram o
 
 | Ameaça | O que conferir | Onde |
 |---|---|---|
-| 1.1 Número de cadeias e poder | poder de H1 recalculado com as 10 cadeias: ▢ (com 3 cadeias: 1,00 no risco observado) | `results/power/poder.csv`, `simulacao-de-poder.md` |
+| 1.1 Número de cadeias e poder | poder de H1 recalculado com as 10 cadeias: ▢ (com as máquinas A e C, após o D6: 0,71; 0,51 no pior caso do Holm) | `results/power/poder.csv`, `simulacao-de-poder.md` |
 | 1.2 Testes instáveis | `flaky` total: ▢ | `descritiva/resumo_da_coleta.csv`, `execucoes.jsonl` |
 | 1.3 Poucos dados nos passos avançados | `cadeias_ok` no passo 10: ▢ | `descritiva/por_passo.csv` |
 | 2.1 Efeito de ordem | termo `ordem_b`: ▢ | `modelos/glmm_covariaveis.csv` |

@@ -1,0 +1,29 @@
+{
+ "passo": 6,
+ "commit": "d2e9848",
+ "auxiliar": "antigo",
+ "build_ok": true,
+ "boot_ok": true,
+ "reg_total": 30,
+ "reg_failed": 8,
+ "acc_total": 5,
+ "acc_failed": 1,
+ "flaky": 0,
+ "detalhe": {
+  "regressao_falhos": [
+   "labexp.regressao.TarefasUiTest.cancelarEdicaoLimpaOFormulario",
+   "labexp.regressao.TarefasUiTest.concluiTarefaEMostraStatus",
+   "labexp.regressao.TarefasUiTest.criaTarefaPelaTelaEElaApareceNaLista",
+   "labexp.regressao.TarefasUiTest.editaTarefa",
+   "labexp.regressao.TarefasUiTest.excluiTarefaESomeDaLista",
+   "labexp.regressao.TarefasUiTest.tituloComHtmlApareceComoTexto",
+   "labexp.regressao.TarefasUiTest.tituloVazioMostraFormErro",
+   "labexp.regressao.TarefasUiTest.vencimentoEDescricaoIdaEVoltaForaDeUtc"
+  ],
+  "regressao_instaveis": [],
+  "aceitacao_falhos": [
+   "labexp.aceitacao.p6.P6PapelTest.interface_exibe_botoes_para_gestor"
+  ],
+  "aceitacao_instaveis": []
+ }
+}

@@ -1,1 +1,1 @@
-Processo(risco=0.06666666666666667, inclinacao_risco=0.0, sd_cadeia=0.5, tamanho=5.0, p_reparo=0.0, reg_total=30)
+Processo(risco=0.016666666666666666, inclinacao_risco=0.0, sd_cadeia=0.5, tamanho=2.0, p_reparo=0.0, reg_total=30)

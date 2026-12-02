@@ -55,13 +55,13 @@ SAIDA = RAIZ / "results" / "power"
 
 @dataclass(frozen=True)
 class Processo:
-    """Parâmetros do processo de regressão acumulada (padrão: estimativas da máquina C, ver estimar_parametros)."""
+    """Parâmetros do processo de regressão acumulada (padrão: estimativas das máquinas A e C após o D6, ver estimar_parametros)."""
 
-    risco: float = 0.067           # P(o passo quebra testes) no passo 1: 2 eventos em 30 passos na máquina C
+    risco: float = 0.017           # P(o passo quebra testes) no passo 1: 1 evento em 60 passos (máquinas A e C, após o D6)
     inclinacao_risco: float = 0.0  # logit por passo: o risco muda ao longo da cadeia? (0 = constante)
     sd_cadeia: float = 0.5         # desvio-padrão do efeito da cadeia no logit do risco (suposição: 3 cadeias não estimam)
-    tamanho: float = 5.0           # testes quebrados por evento, em média (2 e 8 na máquina C)
-    p_reparo: float = 0.0          # P(um teste quebrado volta a passar no passo seguinte): 0 de 50 na máquina C
+    tamanho: float = 2.0           # testes quebrados por evento, em média (o único evento, inc-10 P2, quebrou 2)
+    p_reparo: float = 0.0          # P(um teste quebrado volta a passar no passo seguinte): 0 de 16 testes-passo expostos
     reg_total: int = 30            # suíte de regressão fixa (os 30 testes da semente)
 
     def com(self, **kw) -> "Processo":
@@ -167,14 +167,15 @@ def margem_de_erro(p: float, reps: int) -> float:
     return float(1.96 * np.sqrt(p * (1 - p) / reps))
 
 
-# Cenários do risco por passo (o "tamanho do efeito" de H1 neste processo); o observado é o central.
-CENARIOS = {"baixo": 0.03, "observado": 0.067, "alto": 0.15}
+# Cenários do risco por passo (o "tamanho do efeito" de H1 neste processo): metade, o observado e o dobro.
+def cenarios(risco: float) -> dict[str, float]:
+    return {"baixo": risco / 2, "observado": risco, "alto": risco * 2}
 
 
 def tabela_de_poder(proc: Processo, grade=GRADE_CADEIAS, reps: int = REPETICOES, reps_glmm: int = REPETICOES_GLMM,
                     seed: int = SEMENTE, testes=("permutacao", "inclinacao_t", "gee")) -> pd.DataFrame:
     partes = []
-    for nome, risco in CENARIOS.items():
+    for nome, risco in cenarios(proc.risco).items():
         for k in grade:
             partes.append(poder(proc.com(risco=risco), k, reps, seed, testes, reps_glmm).assign(cenario=nome, risco=risco))
     return pd.concat(partes, ignore_index=True)
@@ -245,8 +246,8 @@ def estimar_parametros(df: pd.DataFrame, base: Processo | None = None) -> tuple[
 
 def principal(argv=None) -> None:
     ap = argparse.ArgumentParser(description="Simulação de poder de H1 (um modo, 10 cadeias).")
-    ap.add_argument("--dados", type=Path, nargs="*", default=[RAIZ / "results" / "raw" / "maquina-C" / "passos.csv"],
-                    help="CSV(s) por passo para estimar os parâmetros (padrão: máquina C)")
+    ap.add_argument("--dados", type=Path, nargs="*", default=sorted((RAIZ / "results" / "raw").glob("maquina-*/passos.csv")),
+                    help="CSV(s) por passo para estimar os parâmetros (padrão: todas as máquinas em results/raw)")
     ap.add_argument("--repeticoes", type=int, default=REPETICOES)
     ap.add_argument("--repeticoes-glmm", type=int, default=REPETICOES_GLMM)
     ap.add_argument("--saida", type=Path, default=SAIDA)
@@ -270,7 +271,7 @@ def principal(argv=None) -> None:
     sens.to_csv(args.saida / "sensibilidade.csv", index=False)
 
     print(repr(proc))
-    for cen in CENARIOS:
+    for cen in cenarios(proc.risco):
         print(f"{cen:9s}: cadeias para poder >= {ALVO_PODER:.0%} (permutação, alfa 0,05/6) = {cadeias_necessarias(tab, cen, nivel='alfa_holm_pior_caso')}")
     k10 = tab[(tab["cadeias"] == CADEIAS_DO_DESENHO) & (tab["nivel"] == "alfa")]
     print(k10.pivot_table(index="cenario", columns="teste", values="poder").round(3).to_string())

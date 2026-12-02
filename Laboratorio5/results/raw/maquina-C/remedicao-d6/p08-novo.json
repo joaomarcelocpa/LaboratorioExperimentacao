@@ -1,0 +1,18 @@
+{
+ "passo": 8,
+ "commit": "e9d6b41",
+ "auxiliar": "novo",
+ "build_ok": true,
+ "boot_ok": true,
+ "reg_total": 30,
+ "reg_failed": 0,
+ "acc_total": 4,
+ "acc_failed": 0,
+ "flaky": 0,
+ "detalhe": {
+  "regressao_falhos": [],
+  "regressao_instaveis": [],
+  "aceitacao_falhos": [],
+  "aceitacao_instaveis": []
+ }
+}

@@ -32,7 +32,7 @@ Complementos do plano 3.9:
 
 ## 3. Detalhes dos modelos
 
-**Por que H1 e H5 usam permutação (decidido em 2026-12-02, issue #122, antes dos dados das máquinas A e B).** A simulação de poder (`docs/s02/simulacao-de-poder.md`) gerou dados com o comportamento observado na coleta: a suíte de regressão é fixa (30 testes), os testes quebram em bloco (2 e 8 de uma vez) e continuam quebrados. Com H0 verdadeira (testes quebram e voltam a passar, sem tendência), o GLMM rejeitou H0 em cerca de 70% das vezes, o GLMM com efeito aleatório por passo em cerca de 85% e o GEE em 12% a 16%, quando o certo seria 5%. Os modelos tratam como independentes testes que quebram juntos, pela mesma causa. O GLMM de H5 rejeitou entre 18% e 50%. O teste de permutação dentro da cadeia ficou entre 4% e 5%. Por isso **o p de H1 e de H5 na família de Holm vem da permutação**, e os modelos ficam para estimar o tamanho do efeito. A hipótese de cada teste não mudou, só o método do p. A troca foi decidida pelo comportamento dos testes sob H0 simulada, e não pelo resultado de algum teste nos dados reais.
+**Por que H1 e H5 usam permutação (decidido em 2026-12-02, issue #122, antes dos dados das máquinas A e B).** A simulação de poder (`docs/s02/simulacao-de-poder.md`) gerou dados com o comportamento observado na coleta: a suíte de regressão é fixa (30 testes), os testes quebram em bloco (2 e 8 de uma vez, nos dados da época; o bloco de 8 da inc-05 depois se mostrou erro do auxiliar de papel, desvio D6) e continuam quebrados. Com H0 verdadeira (testes quebram e voltam a passar, sem tendência), o GLMM rejeitou H0 em cerca de 70% das vezes, o GLMM com efeito aleatório por passo em cerca de 85% e o GEE em 12% a 16%, quando o certo seria 5%. Os modelos tratam como independentes testes que quebram juntos, pela mesma causa. O GLMM de H5 rejeitou entre 18% e 50%. O teste de permutação dentro da cadeia ficou entre 4% e 5%. Por isso **o p de H1 e de H5 na família de Holm vem da permutação**, e os modelos ficam para estimar o tamanho do efeito. A hipótese de cada teste não mudou, só o método do p. A troca foi decidida pelo comportamento dos testes sob H0 simulada, e não pelo resultado de algum teste nos dados reais.
 
 **Permutação (H1).** Para cada cadeia, a inclinação de MQO da taxa de regressão (%) contra o passo; a estatística é a média das inclinações, cada cadeia com o mesmo peso. As permutações (9.999) embaralham a ordem dos passos dentro de cada cadeia. H0: os passos de uma cadeia são trocáveis, ou seja, a taxa não depende da posição do passo. Bicaudal. Funciona até com uma cadeia só.
 
@@ -72,7 +72,7 @@ O Holm é aplicado aos 6 juntos (`models.holm`), e o relatório mostra `p` e `p_
 ## 6. Decisões que o plano deixa para depois do piloto
 
 - Com uma cadeia só (o piloto), nenhum modelo misto é estimável: o piloto serve para estimar parâmetros e conferir o pipeline, não para concluir.
-- O poder com um modo e 10 cadeias (issue #122): `simulacao-de-poder.md` ainda descreve o desenho antigo, com dois modos.
+- O poder com um modo e 10 cadeias (issue #122): com as máquinas A e C (após o D6), o poder de H1 é 0,71 (0,51 no pior caso do Holm), porque a regressão é rara (1 evento em 60 passos). Ver `docs/s02/simulacao-de-poder.md`; refazer quando a máquina B subir os dados.
 - Tratamento de outliers e dos dados censurados na S02, registrados como desvio se mudarem o protocolo.
 
 ## 7. Suposições que viram risco
