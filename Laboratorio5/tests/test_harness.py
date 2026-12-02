@@ -165,7 +165,7 @@ def test_executar_le_tokens_custo_turnos_e_grava_transcript(tmp_path, env_fake, 
         agente.executar(cfg, ws, "pedido", tmp_path / "t" / "um.jsonl")
 
 
-@pytest.mark.parametrize("modo,motivo", [("erro", "erro_do_agente"), ("sem_resultado", "erro_do_agente")])
+@pytest.mark.parametrize("modo,motivo", [("erro", "erro_do_agente"), ("sem_resultado", "sem_resultado")])
 def test_falhas_do_agente(tmp_path, env_fake, monkeypatch, modo, motivo):
     monkeypatch.setenv("FAKE_CLAUDE_MODO", modo)
     ws = tmp_path / "ws"
@@ -588,3 +588,15 @@ def test_descartar_cadeia_guarda_tudo_e_permite_refazer_do_zero(tmp_path, env_fa
     # refaz do zero com o mesmo chain_id
     assert rodar_cadeia(ctx, 1, "incremental") == "completa"
     assert len([l for l in csvpassos.linhas(ctx.saida) if l["chain_id"] == "1"]) == len([l for l in antes if l["chain_id"] == "1"])
+
+
+def test_agente_que_termina_sem_resultado_nao_censura_a_cadeia(tmp_path, env_fake, monkeypatch):
+    monkeypatch.setenv("FAKE_CLAUDE_MODO", "sem_resultado")
+    ctx = contexto(tmp_path / "cadeia", ["P1", "P2"])
+    with pytest.raises(ErroDeInfra) as e:
+        rodar_cadeia(ctx, 1, "incremental")
+    assert "sem resultado" in str(e.value) and "NAO conta como falha do agente" in str(e.value)
+    linhas = csvpassos.da_cadeia(ctx.saida, 1, "incremental")
+    assert [l["step"] for l in linhas] == ["0"]               # nenhuma linha de falha: o passo pode ser refeito
+    monkeypatch.setenv("FAKE_CLAUDE_MODO", "ok")
+    assert rodar_cadeia(ctx, 1, "incremental") == "completa"  # rede voltou: continua do mesmo passo

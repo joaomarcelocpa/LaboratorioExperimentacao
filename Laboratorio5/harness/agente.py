@@ -53,7 +53,7 @@ def classificar_mensagem(mensagem: str | None) -> str | None:
 @dataclass
 class Resultado:
     ok: bool
-    motivo: str  # "ok" | "tempo_esgotado" | "erro_do_agente" | "sem_resultado" | "falha_ao_iniciar" | "autenticacao" | "limite_de_uso"
+    motivo: str  # "ok" | "tempo_esgotado" | "erro_do_agente" | "sem_resultado" (infra) | "falha_ao_iniciar" | "autenticacao" | "limite_de_uso"
     mensagem: str | None = None
     tokens_in: int | None = None
     tokens_out: int | None = None
@@ -170,7 +170,9 @@ def executar(cfg: Config, workspace: Path, prompt: str, transcript: Path) -> Res
     r.comandos_de_teste = [c for c in lido["comandos"] if comando_roda_testes(c)]
     r.agent_ran_tests = 1 if r.comandos_de_teste else 0
     if final is None:
-        if motivo == "ok":
+        # o processo terminou sem o evento final (container morto, rede caiu, Docker travou): nao e uma resposta do
+        # agente, e falha de infraestrutura. Tempo esgotado continua sendo tempo esgotado.
+        if motivo in ("ok", "erro_do_agente"):
             r.motivo = "sem_resultado"
         return r
     uso = final.get("usage") or {}

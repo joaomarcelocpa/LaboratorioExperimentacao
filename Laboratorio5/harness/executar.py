@@ -195,6 +195,24 @@ def limpar_restos_de_execucao_interrompida(cfg: Config) -> None:
         subprocess.run(["docker", "network", "rm", nid], capture_output=True)
 
 
+def _arquivar_transcript_antigo(ctx: Contexto, transcript: Path) -> None:
+    """Uma tentativa interrompida (credencial, limite, rede) deixa o transcript no disco. Ao refazer o passo ele vai para
+    `transcripts/interrompidos/` (nada e apagado) e a nova tentativa grava o seu."""
+    if not transcript.exists():
+        return
+    destino = transcript.parent / "interrompidos"
+    destino.mkdir(exist_ok=True)
+    sufixo = ctx.agora().replace(":", "")
+    movidos = []
+    for f in (transcript, transcript.with_suffix(".stderr")):
+        if f.exists():
+            alvo = destino / f"{f.name}.{sufixo}"
+            f.rename(alvo)
+            movidos.append(alvo.name)
+    ctx.registrar(evento="transcript_arquivado", transcript=transcript.name, arquivados=movidos,
+                  motivo="tentativa anterior interrompida antes de gravar a linha do passo")
+
+
 def parada_pedida(ctx: Contexto) -> bool:
     """`touch <pasta de resultados>/PARAR` pede para parar depois do passo atual (sem perder trabalho)."""
     return (ctx.saida.parent / "PARAR").exists()
@@ -296,18 +314,22 @@ def _rodar_cadeia(ctx: Contexto, chain: int, modo: str) -> str:
         for tentativa in (1, 2):
             transcript = cfg.resultados / "transcripts" / f"{modo}-c{chain:02d}-p{passo:02d}-t{tentativa}.jsonl"
             workspace.verificar_isolamento(ws)
+            _arquivar_transcript_antigo(ctx, transcript)
             ctx.fase("agente", tentativa)
             res = agente.executar(cfg, ws, prompt, transcript)
-            if res.motivo in ("autenticacao", "limite_de_uso"):
+            if res.motivo in ("autenticacao", "limite_de_uso", "sem_resultado"):
                 # nao e dado sobre o agente: nao grava linha, nao censura, nao usa a nova tentativa
                 ctx.registrar(evento="interrompido", chain=chain, modo=modo, passo=passo, pedido=pedido,
                               tentativa=tentativa, motivo=res.motivo, mensagem=res.mensagem,
                               transcript=str(transcript))
                 workspace.restaurar(ws, base_commit, cfg.work_root)
-                dica = ("a credencial foi recusada (token invalido ou incompleto): gere outro com "
-                        "`claude setup-token` e salve em .env" if res.motivo == "autenticacao" else
-                        "o limite de uso do plano foi atingido: espere a janela renovar e rode de novo, "
-                        "a cadeia continua deste passo")
+                dica = {"autenticacao": "a credencial foi recusada (token invalido ou incompleto): gere outro com "
+                                        "`claude setup-token` e salve em .env",
+                        "limite_de_uso": "o limite de uso do plano foi atingido: espere a janela renovar e rode de novo, "
+                                         "a cadeia continua deste passo",
+                        "sem_resultado": "o agente terminou sem resultado (container morto, rede ou Docker instavel?): "
+                                         "confira a rede e o Docker e rode de novo, a cadeia continua deste passo; "
+                                         "isto NAO conta como falha do agente nem encerra a cadeia"}[res.motivo]
                 raise ErroDeInfra(f"passo {passo} ({pedido}) interrompido, nada foi gravado no CSV: {dica}. "
                                   f"Mensagem do agente: {res.mensagem}")
             build_ok = 0
