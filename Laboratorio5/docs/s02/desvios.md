@@ -29,6 +29,26 @@ são descartados, conforme decisão do grupo.
 **Decisão:** sem impacto nos dados, já que o passo é refeito do mesmo ponto, como prevê a regra de interrupção. Registrado por ter sido edição de um arquivo bruto.
 **Aprovado por:** @joaomarcelocpa; `_pendente_` @DevMiguelDiniz e @bernardordm
 
+### D3 — Auxiliar de papel dos testes generalizado (arquivos protegidos)
+
+**Data:** 2026-12-02
+**Descoberto por:** @DevMiguelDiniz
+**Passo afetado:** passos 5 e 6 (P6) da cadeia inc-03 (máquina B); antes da coleta das demais
+**Descrição:** `PapelNaTela.java` (aceitação e regressão) só sabia trocar de papel por `?papel=`, campo editável ou lista; uma solução correta cujo `papel-usuario` é só um texto e o seletor é outro controle (ou botão/aba) fazia 8 testes de interface esperarem 30 s cada e reprovarem. O auxiliar agora também tenta qualquer `<select>` que ofereça gestor e botões, abas, rádios ou links com o nome do papel. Nenhum teste de comportamento mudou, só o auxiliar; compila nos dois módulos.
+**Impacto estimado:** só a inc-03 dependia do novo caminho (descartada, D4). inc-08, inc-02 e inc-01 funcionaram com o auxiliar antigo e o novo se comporta igual nesses casos; nenhuma foi refeita.
+**Decisão:** sem impacto nos dados já coletados; as cadeias seguintes usam o auxiliar novo.
+**Aprovado por:** @DevMiguelDiniz (proposta); `_pendente_` @bernardordm e @joaomarcelocpa
+
+### D4 — Cadeia inc-03 descartada e refeita; harness resiliente a rede instável
+
+**Data:** 2026-12-02
+**Descoberto por:** @DevMiguelDiniz
+**Passo afetado:** cadeia inc-03 (máquina B), passos 1 a 7
+**Descrição:** a cadeia teve dois problemas: o do auxiliar (D3) e uma queda de rede no passo 7 (Maven sem resolver o POM pai, agente encerrado sem resultado), que a censurou. Como infraestrutura não deve censurar, a cadeia foi descartada com `harness.executar descartar` (8 linhas guardadas em `results/raw/maquina-B/descartadas/`, nada apagado) e será refeita do zero. O harness ganhou: reintento automático quando o agente termina sem resultado (esperas de 1, 2, 4, 8 e 15 min, sem gastar a retentativa) e repetição só da medição quando o resultado parece ambiente doente (até 3 vezes, sem chamar o agente).
+**Impacto estimado:** só a inc-03. As demais cadeias da máquina B (inc-08, inc-02, inc-01) estão completas e sem passos suspeitos.
+**Decisão:** descartar a execução antiga; a refeita é a que conta.
+**Aprovado por:** @DevMiguelDiniz (proposta); `_pendente_` @bernardordm e @joaomarcelocpa
+
 ---
 
 ## Formato de cada desvio
