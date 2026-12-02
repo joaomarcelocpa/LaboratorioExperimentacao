@@ -365,6 +365,13 @@ def verificar_ambiente(cfg: Config, maquina: str) -> None:
 def _argumentos(argv: list[str] | None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="comando", required=True)
+    ds = sub.add_parser("descartar", help="descarta uma cadeia (nada e apagado) para refaze-la do zero; e um desvio do protocolo")
+    ds.add_argument("--maquina", required=True, choices=["A", "B", "C"])
+    ds.add_argument("--cadeia", type=int, required=True)
+    ds.add_argument("--modo", choices=MODOS, default="incremental")
+    ds.add_argument("--motivo", required=True)
+    ds.add_argument("--resultados", type=Path, default=None)
+    ds.add_argument("--confirmo", action="store_true", help="confirma o descarte")
     dg = sub.add_parser("diagnostico", help="mostra o que ficou incompleto e o que a retomada fara (nao altera nada)")
     dg.add_argument("--maquina", required=True, choices=["A", "B", "C"])
     dg.add_argument("--resultados", type=Path, default=None)
@@ -449,6 +456,20 @@ def principal(argv: list[str] | None = None) -> int:
     a = _argumentos(argv)
     if a.comando == "colecao":
         return _colecao(a)
+    if a.comando == "descartar":
+        from harness import descartar
+        cfg = Config.do_ambiente()
+        res = a.resultados or LAB / "results" / "raw" / f"maquina-{a.maquina}"
+        if not a.confirmo:
+            print("nada foi feito: acrescente --confirmo (as linhas, transcripts e o workspace da cadeia vao para descartadas/)")
+            return 0
+        try:
+            info = descartar.descartar_cadeia(cfg, res, a.cadeia, a.modo, a.motivo)
+        except (ValueError, RuntimeError, FileNotFoundError) as e:
+            print(f"ERRO: {e}", file=sys.stderr)
+            return 1
+        print(f"cadeia {a.cadeia}/{a.modo} descartada: {info['linhas_descartadas']} linhas guardadas em {info['destino']}")
+        return 0
     if a.comando == "diagnostico":
         from harness import diagnostico
         return diagnostico.principal(["--maquina", a.maquina, *(["--resultados", str(a.resultados)] if a.resultados else [])])

@@ -564,3 +564,27 @@ def test_consolidar_junta_as_maquinas(tmp_path):
                                {"chain": 1, "mode": "incremental", "passo": 0, "request_id": "P0", "commit": m, "prod_loc_tipos": 1})
     assert qualidade.consolidar(tmp_path, tmp_path / "saida.csv") == 2
     assert "maquina" in (tmp_path / "saida.csv").read_text(encoding="utf-8").splitlines()[0]
+
+
+def test_descartar_cadeia_guarda_tudo_e_permite_refazer_do_zero(tmp_path, env_fake):
+    from harness import descartar
+    ctx = contexto(tmp_path, ["P1", "P2"])
+    assert rodar_cadeia(ctx, 1, "incremental") == "completa"
+    assert rodar_cadeia(ctx, 2, "incremental") == "completa"
+    antes = csvpassos.linhas(ctx.saida)
+    with pytest.raises(ValueError):
+        descartar.descartar_cadeia(ctx.cfg, ctx.cfg.resultados, 1, "incremental", "curto")
+    info = descartar.descartar_cadeia(ctx.cfg, ctx.cfg.resultados, 1, "incremental", "falha de infraestrutura na medicao do passo 2 (wifi)")
+    restantes = csvpassos.linhas(ctx.saida)
+    assert {l["chain_id"] for l in restantes} == {"2"}                # a outra cadeia nao foi tocada
+    dest = Path(info["destino"])
+    assert len(csvpassos.linhas(dest / "passos.csv")) == 3 and (dest / "passos-antes-do-descarte.csv").exists()
+    assert list((dest / "transcripts").glob("incremental-c01-*"))
+    assert not any(ctx.cfg.resultados.joinpath("transcripts").glob("incremental-c01-*"))
+    assert not (ctx.cfg.work_root / "incremental-c01").exists() and list(ctx.cfg.work_root.glob("incremental-c01.descartado-*"))
+    assert (dest / "motivo.json").exists()
+    eventos = [json.loads(l) for l in ctx.log.read_text(encoding="utf-8").splitlines()]
+    assert any(e["evento"] == "cadeia_descartada" and e["chain"] == 1 for e in eventos)
+    # refaz do zero com o mesmo chain_id
+    assert rodar_cadeia(ctx, 1, "incremental") == "completa"
+    assert len([l for l in csvpassos.linhas(ctx.saida) if l["chain_id"] == "1"]) == len([l for l in antes if l["chain_id"] == "1"])
