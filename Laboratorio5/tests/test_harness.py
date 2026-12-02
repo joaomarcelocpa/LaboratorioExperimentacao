@@ -412,6 +412,9 @@ def test_falha_de_credencial_ou_limite_nao_censura_nem_grava_linha(tmp_path, env
 def test_classificar_mensagem():
     assert agente.classificar_mensagem("API Error: 401 OAuth access token is invalid.") == "autenticacao"
     assert agente.classificar_mensagem("Claude AI usage limit reached") == "limite_de_uso"
+    # texto real da coleta (maquina C, inc-06, P8): censurou a cadeia por engano antes desta regra
+    assert agente.classificar_mensagem("You've hit your session limit · resets 8:20am (UTC)") == "limite_de_uso"
+    assert agente.classificar_mensagem("You've hit your weekly limit") == "limite_de_uso"
     assert agente.classificar_mensagem("ordinary failure") is None
 
 

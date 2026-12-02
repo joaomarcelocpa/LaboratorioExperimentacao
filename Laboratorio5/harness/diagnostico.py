@@ -39,7 +39,11 @@ def processo_vivo(resultados: Path) -> int | None:
     try:
         pid = int(pidf.read_text().strip())
         os.kill(pid, 0)
-        cmd = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\0", b" ").decode("utf-8", "replace")
+        proc = Path(f"/proc/{pid}/cmdline")
+        if proc.exists():
+            cmd = proc.read_bytes().replace(b"\0", b" ").decode("utf-8", "replace")
+        else:  # macOS nao tem /proc: pergunta ao ps
+            cmd = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True).stdout
         return pid if "harness.executar" in cmd else None
     except (ValueError, OSError):
         return None

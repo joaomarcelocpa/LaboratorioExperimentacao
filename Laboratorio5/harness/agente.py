@@ -35,7 +35,8 @@ def comando_roda_testes(comando: str) -> bool:
 # Falhas que nao dizem nada sobre o agente: credencial invalida ou limite do plano. Nao podem virar dado censurado.
 _AUTENTICACAO = re.compile(r"\b401\b|authenticat|invalid (api key|x-api-key)|oauth (access )?token|not logged in|please run /login",
                            re.IGNORECASE)
-_LIMITE = re.compile(r"usage limit|rate limit|credit balance|quota|limit reached|overloaded_error|\b429\b", re.IGNORECASE)
+_LIMITE = re.compile(r"usage limit|rate limit|session limit|weekly limit|hit your .{0,20}limit|credit balance|quota|"
+                     r"limit reached|overloaded_error|\b429\b", re.IGNORECASE)
 
 
 def classificar_mensagem(mensagem: str | None) -> str | None:
@@ -184,4 +185,6 @@ def executar(cfg: Config, workspace: Path, prompt: str, transcript: Path) -> Res
     elif motivo == "ok":
         r.mensagem = str(final.get("result") or "")[:500]
         r.motivo = classificar_mensagem(r.mensagem) or "erro_do_agente"
+        if r.motivo == "erro_do_agente" and final.get("api_error_status") == 429:
+            r.motivo = "limite_de_uso"  # limite do plano com texto novo: nao e falha do agente, nao censura
     return r
