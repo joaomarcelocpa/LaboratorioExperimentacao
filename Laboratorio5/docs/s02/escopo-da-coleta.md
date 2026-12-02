@@ -31,8 +31,8 @@ Também há os botões "Coleta desta máquina" na aba Executar do painel (`docs/
 
 ## Estimativas (a partir das execuções do piloto; não são garantias)
 
-- **Tempo:** cerca de 12 a 15 minutos por execução (2 a 5 de agente, o resto é medição). Uma cadeia leva de 2 a 2,5 horas, e a máquina B (4 cadeias) de 8 a 10 horas.
-- **Consumo:** a cadeia incremental P1 a P4 custou cerca de US$ 3,5 em equivalente de token. Extrapolando para 10 passos, uma cadeia fica em torno de US$ 10 a 14 e as 10 cadeias em US$ 100 a 140, ou US$ 30 a 55 por máquina. É o limite do plano, não dinheiro. **Se cabe no plano Pro de cada pessoa ainda não está medido.**
+- **Tempo (medido na cadeia `inc-08`, máquina B):** de 3,5 a 8,5 minutos por passo, a maioria entre 4 e 6 (o agente leva de 2 a 5 minutos e a medição, cerca de 2; os pedidos P2 e P4, com 50 mil tarefas e 20 mil linhas, levam mais). Uma cadeia leva cerca de **1 hora**, e a máquina B (4 cadeias) cerca de 4 a 5 horas. A estimativa inicial (2 a 2,5 horas por cadeia) estava pessimista.
+- **Consumo (medido):** US$ 0,46 a 1,35 por passo em equivalente de token, em média cerca de US$ 0,85; US$ 6,79 nos 8 primeiros passos da `inc-08`. Uma cadeia de 10 passos fica em torno de **US$ 8 a 10** e as 10 cadeias em US$ 80 a 100, ou US$ 25 a 35 por máquina. É o limite do plano, não dinheiro. **Se cabe no plano Pro de cada pessoa ainda não está medido** (a leitura de uso no claude.ai depois da primeira cadeia responde).
 
 ## Pontos que dependem dos outros papéis
 
