@@ -1,0 +1,1 @@
+exec /usr/local/bin/mvn-entrypoint.sh: operation not permitted
