@@ -256,7 +256,7 @@ function telaExec(){const r=$('#aba-exec');
      c.problemas.map(p=>h('div',{class:p.gravidade==='grave'?'erro':'aviso',style:'padding:6px 10px;margin:4px 0;font-size:13px'},p.texto)),
      c.acoes.map(a=>h('small',{},'→ '+a)),
      h('small',{style:'color:var(--mut)'},c.bundle?'workspace arquivado (bundle)':''),
-     c.estado!=='nao_iniciada'?h('div',{style:'margin-top:6px'},h('button',{class:'b s',disabled:travado,title:travado?'pare a coleta antes':'',onclick:()=>descartarCadeia(c)},'Descartar e refazer esta cadeia…')):'') ));
+     c.estado!=='nao_iniciada'?h('div',{style:'margin-top:6px'},h('button',{class:'b s',disabled:travado,title:travado?'pare a coleta antes':'',onclick:()=>descartarCadeia(c)},'Descartar e refazer esta cadeia…')):'')) ));
  // controles
  const rodando=COL.rodando,pausada=COL.pausa_pedida||(COL.estado==='pausada');
  const temDados=DIAG.cadeias.some(c=>c.estado==='em_andamento'||c.passos_gravados>0);
