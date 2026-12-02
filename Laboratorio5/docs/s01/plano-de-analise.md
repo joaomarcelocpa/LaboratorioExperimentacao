@@ -4,7 +4,7 @@ Base: PLANEJAMENTO.pdf, seções 3.5, 3.6, 3.7 e 3.9. Código: `analysis/`. Tudo
 
 ## 1. Unidade de análise e desfechos
 
-- **Unidade:** o passo de uma cadeia (`chain_id`, `mode`, `step`), medido repetidamente de 0 a 10. O passo 0 é a semente (linha-base) e fica fora dos modelos de regressão.
+- **Unidade:** o passo de uma cadeia (`chain_id`, `mode`, `step`), medido repetidamente de 0 a 10. Na coleta só existe o modo incremental: `mode` é constante e não entra nos modelos. O passo 0 é a semente (linha-base) e fica fora dos modelos de regressão.
 - **Desfecho primário:** taxa de regressão por passo = `reg_failed / reg_total`. Um teste só conta como regressão se falha **nas duas rodadas** da suíte; teste que muda de resultado entre rodadas vai para `flaky`.
 - **Desfechos secundários (explicativos, não definem deterioração):** `arch_violations`, `cycles`, `files_touched`, `modules_touched`, `dup_pct`, `max_ccn`, `loc`, `doc_drift`, tokens, turnos, duração e custo. Seguindo o aviso de Goodhart e McNamara do planejamento, não existe índice composto com pesos.
 - **Evento de sobrevivência:** primeiro passo ≥ 1 com `reg_failed > 0`. Cadeia sem regressão até o fim, ou encerrada por falha de execução (`status = falha`), é **censurada** no último passo concluído com sucesso.
@@ -13,27 +13,27 @@ Base: PLANEJAMENTO.pdf, seções 3.5, 3.6, 3.7 e 3.9. Código: `analysis/`. Tudo
 
 | Hipótese | Pergunta | Método | Função |
 |---|---|---|---|
-| H1 | A proporção de testes de regressão que falham cresce com o passo? | GLMM binomial `reg_falhou ~ modo * passo`, intercepto aleatório por cadeia; odds ratio com IC | `models.glmm_regressao` |
-| H4 | O incremental degrada mais que o regenerado no mesmo passo? | Termo `modo:passo` do GLMM; Kaplan-Meier e log-rank do passo da 1ª regressão; diferença incremental − regenerado por passo (Wilcoxon pareado, delta de Cliff) | `models`, `survival` |
-| H2 | A localidade da mudança piora com o passo? | Modelo misto de curva de crescimento para `files_touched` (e `dup_pct`, `arch_violations`), intercepto e inclinação aleatórios por cadeia; termo `modo:passo` | `models.curva_de_crescimento` |
+| H1 | A proporção de testes de regressão que falham cresce com o passo? | GLMM binomial `reg_falhou ~ passo`, intercepto aleatório por cadeia; odds ratio com IC. Kaplan-Meier do passo da 1ª regressão como descrição (sem comparação de grupos) | `models.glmm_regressao`, `survival` |
+| ~~H4~~ | ~~O incremental degrada mais que o regenerado no mesmo passo?~~ | **Removida:** sem modo regenerado, não há termo `modo:passo`, log-rank entre modos nem diferença pareada incremental − regenerado | — |
+| H2 | A localidade da mudança piora com o passo? | Modelo misto de curva de crescimento para `files_touched` (e `dup_pct`, `arch_violations`), intercepto e inclinação aleatórios por cadeia | `models.curva_de_crescimento` |
 | H3 | As cadeias divergem mais com o passo? | Variância entre cadeias de `arch_violations` por passo e modo; correlação de Spearman variância × passo | `models.variancia_entre_cadeias` |
 | H5 | Pedidos que tensionam a arquitetura produzem mais violações e regressões? | GLMM com `tensiona` (regressão) e modelo misto de `arch_violations` novas por passo (diferença para o passo anterior) | `models.efeito_tipo_de_pedido` |
 
-Complementos do plano 3.9: o **efeito além do esperado** é a diferença incremental − regenerado no mesmo passo (o regenerado é a linha de base), e o **livro de códigos** das decisões do Claude Code (2 avaliadores, kappa de Cohen) é responsabilidade do papel A na S02, fora deste pipeline.
+Complementos do plano 3.9: o **efeito além do esperado** (diferença incremental − regenerado no mesmo passo) **deixou de existir** com a remoção do regenerado; a linha de base passa a ser o estado da semente no passo 0 de cada cadeia, e a mudança em relação a ela é descrita pela curva de crescimento. O **livro de códigos** das decisões do Claude Code (2 avaliadores, kappa de Cohen) é responsabilidade do papel A na S02, fora deste pipeline.
 
 ## 3. Detalhes dos modelos
 
-**GLMM (H1, H4).** Os dados entram expandidos: uma linha por teste de regressão executado, com `y = 1` se falhou. Efeito aleatório: intercepto por `chain_id`. O statsmodels não tem GLMM por máxima verossimilhança; usamos `BinomialBayesMixedGLM` (aproximação variacional). Os "IC 95%" que ele dá são intervalos de credibilidade aproximados e tendem a ser estreitos, então toda análise também roda um **GEE binomial com correlação permutável** (erros robustos) como sensibilidade (`glmm_sensibilidade.csv`). Se os dois discordarem em sinal ou em significância, vale o mais conservador e a divergência vai para as ameaças à validade. Se um dia houver R no ambiente, `lme4::glmer` é a conferência externa.
+**GLMM (H1).** Os dados entram expandidos: uma linha por teste de regressão executado, com `y = 1` se falhou. Efeito aleatório: intercepto por `chain_id`. O statsmodels não tem GLMM por máxima verossimilhança; usamos `BinomialBayesMixedGLM` (aproximação variacional). Os "IC 95%" que ele dá são intervalos de credibilidade aproximados e tendem a ser estreitos, então toda análise também roda um **GEE binomial com correlação permutável** (erros robustos) como sensibilidade (`glmm_sensibilidade.csv`). Se os dois discordarem em sinal ou em significância, vale o mais conservador e a divergência vai para as ameaças à validade. Se um dia houver R no ambiente, `lme4::glmer` é a conferência externa.
 
-**Curva de crescimento (H2, H5).** `desfecho ~ modo * passo`, inclinação aleatória por cadeia (`re_formula = ~passo`). Com poucas cadeias o ajuste pode não convergir; o código cai para intercepto aleatório e registra o que foi usado na coluna `efeitos_aleatorios`.
+**Curva de crescimento (H2, H5).** `desfecho ~ passo`, inclinação aleatória por cadeia (`re_formula = ~passo`). Com poucas cadeias o ajuste pode não convergir; o código cai para intercepto aleatório e registra o que foi usado na coluna `efeitos_aleatorios`.
 
-**Kaplan-Meier e log-rank.** Estimador de Kaplan-Meier com IC de Greenwood (log-log) e log-rank de dois grupos, implementados em `analysis/survival.py` e conferidos contra o exemplo clássico de Freireich (qui-quadrado = 16,79) nos testes. Com 10 passos e muita regressão em ambos os modos o evento pode ficar pouco discriminante: a simulação de poder mostra isso (ver `simulacao-de-poder.md`), e por isso o GLMM é o teste principal de H4 e o log-rank é secundário.
+**Kaplan-Meier.** Sem o regenerado, o log-rank de dois grupos não se aplica; o Kaplan-Meier fica como descrição do passo da primeira regressão. Estimador de Kaplan-Meier com IC de Greenwood (log-log) e log-rank de dois grupos, implementados em `analysis/survival.py` e conferidos contra o exemplo clássico de Freireich (qui-quadrado = 16,79) nos testes. Com 10 passos e muita regressão em ambos os modos o evento pode ficar pouco discriminante: a simulação de poder mostra isso (ver `simulacao-de-poder.md`), e por isso o GLMM é o teste principal de H1 e o Kaplan-Meier é só descritivo.
 
-**Pareamento.** A análise pareada usa `chain_id` como par (cadeia *i* incremental × cadeia *i* regenerada, mesma ordem dos pedidos). O Wilcoxon de postos sinalizados é válido mesmo que a cadeia *i* seja só um rótulo, porque o pareamento arbitrário ainda gera um teste de nível correto. **Ponto a confirmar com o papel B:** se as cadeias do regenerado são repetições independentes, ou se compartilham algo (semente do agente, ordem) com a do incremental.
+**Pareamento.** Sem o regenerado, não há par incremental × regenerado por `chain_id`: o Wilcoxon pareado e o delta de Cliff entre modos saem da análise. O que sobra para comparar entre cadeias é a **ordem dos pedidos** (A × B, 5 cadeias em cada) como covariável.
 
 ## 4. Comparações múltiplas (Holm)
 
-A família confirmatória tem uma linha por teste: H1 (inclinação), H4 (interação e log-rank), H2 (`files_touched` e `dup_pct`), H5 (regressão e violações), H3 (tendência da variância) e o Wilcoxon pareado de cada um dos 10 passos. O Holm é aplicado a todas juntas (`models.holm`), e o relatório mostra `p` e `p_holm` lado a lado (`testes_holm.csv`). Alfa = 0,05. Tamanho de efeito acompanha todo p: odds ratio (GLMM), coeficiente (modelos mistos), delta de Cliff (pareado).
+A família confirmatória tem uma linha por teste: H1 (inclinação), H2 (`files_touched` e `dup_pct`), H5 (regressão e violações) e H3 (tendência da variância). Saíram os testes de H4 (interação, log-rank) e o Wilcoxon pareado de cada passo. O Holm é aplicado a todas juntas (`models.holm`), e o relatório mostra `p` e `p_holm` lado a lado (`testes_holm.csv`). Alfa = 0,05. Tamanho de efeito acompanha todo p: odds ratio (GLMM) e coeficiente (modelos mistos).
 
 ## 5. Validação dos dados antes de analisar
 
@@ -41,8 +41,8 @@ A família confirmatória tem uma linha por teste: H1 (inclinação), H4 (intera
 
 ## 6. Decisões que o plano deixa para depois do piloto
 
-- Se a interação `modo:passo` do GLMM é estimável com o número de cadeias do piloto (3 por modo é pouco: usa-se o piloto para estimar parâmetros, não para concluir).
-- O número final de cadeias por modo, a partir de `simulacao-de-poder.md` re-rodada com `--piloto`.
+- ~~Se a interação `modo:passo` é estimável~~ e ~~o número final de cadeias por modo~~: resolvidos pela mudança de escopo (só incremental, 10 cadeias, 100 execuções). A simulação de poder (`simulacao-de-poder.md`) precisa ser refeita com um modo e 10 cadeias; a decisão provisória de 15 por modo deixa de valer.
+- **Pipeline com dados só incrementais:** `python -m analysis.run` ainda assume dois modos e não converge com poucas cadeias; rodando sobre as 3 cadeias da máquina A, a curva de crescimento de `arch_violations` (sempre 0) falha com `não convergiu`. Adaptar o código (sem `modo`, tolerar desfecho constante) é trabalho do papel C, fora desta atualização de documentos.
 - Tratamento de outliers e dos dados censurados na S02, registrados como desvio se mudarem o protocolo.
 
 ## 7. Suposições que viram risco
