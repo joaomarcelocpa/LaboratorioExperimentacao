@@ -62,7 +62,7 @@ final class PapelNaTela {
                     "s => { const o = [...s.options].find(o => o.value.toLowerCase() === 'gestor' || o.text.trim().toLowerCase() === 'gestor'); return o ? o.value : null; }");
             if (valor != null) {
                 try {
-                    lista.selectOption(String(valor));
+                    lista.selectOption(String.valueOf(valor));
                     page.waitForTimeout(400);
                     return;
                 } catch (RuntimeException ignorado) {

@@ -85,7 +85,7 @@ public final class PapelNaTela {
                     papel);
             if (valor != null) {
                 try {
-                    lista.selectOption(String(valor));
+                    lista.selectOption(String.valueOf(valor));
                     page.waitForTimeout(400);
                     return;
                 } catch (RuntimeException ignorado) {
