@@ -1,0 +1,12 @@
+chain,mode,passo,request_id,commit,prod_cbo_max,prod_cbo_medio,prod_classes_deus,prod_classes_grandes,prod_classes_lcom4_ge2,prod_gini_loc,prod_lcom4_max,prod_lcom4_medio,prod_loc_maxima_classe,prod_loc_tipos,prod_metodos_longos,prod_metodos_max,prod_metodos_muitos_parametros,prod_params_construtor_max,prod_pior_classe,prod_tcc_medio,prod_tipos,prod_wmc_max,prod_wmc_medio,teste_asserc_por_teste,teste_asserc_total,teste_classes,teste_com_sleep,teste_desabilitados,teste_loc,teste_metodos,teste_razao_loc,teste_sem_asserc,tipos_prod_citados_em_teste
+9,incremental,0,P0,9aa63a76ca,10,2.2143,0,0,1,0.4595,6,2.25,47,281,0,6,0,7,Tarefa,0.75,22,13,3.4286,1.722,62,4,1,0,360,36,1.2811,4,0.4
+9,incremental,1,P2,48e5f7544f,14,2.6471,0,0,1,0.5346,6,2.25,80,393,0,8,1,7,TarefaController,0.75,25,20,4.5294,1.795,70,4,1,0,401,39,1.0204,5,0.4545
+9,incremental,2,P1,78efd07cba,14,2.625,0,0,2,0.4658,6,2.0,80,565,0,8,2,7,TarefaController,0.7222,36,20,4.2917,1.795,79,5,1,0,480,44,0.8496,5,0.3889
+9,incremental,3,P4,ebc2485dc5,14,2.5263,0,1,4,0.5846,6,1.8,197,1027,1,10,2,7,LeitorCsvTarefas,0.6667,53,66,5.4737,2.07,118,7,1,0,743,57,0.7235,5,0.4
+9,incremental,4,P3,59db974456,14,2.7949,0,1,4,0.5811,6,1.8,197,1068,1,10,2,8,LeitorCsvTarefas,0.6667,54,66,5.5385,2.393,201,8,1,0,1034,84,0.9682,5,0.4231
+9,incremental,5,P6,3fc6504159,15,2.7073,0,1,4,0.5863,6,1.8,197,1102,1,10,2,8,LeitorCsvTarefas,0.6667,56,66,5.4634,2.322,202,8,1,0,1069,87,0.9701,7,0.4231
+9,incremental,6,P5,87d6d4e9f9,15,2.8085,0,1,4,0.5654,6,1.8,197,1251,1,10,3,8,LeitorCsvTarefas,0.6714,65,66,5.2128,2.436,229,10,1,0,1208,94,0.9656,7,0.4375
+9,incremental,7,P8,729410ec9f,15,2.7547,0,1,4,0.5688,6,1.8,197,1363,1,10,3,8,LeitorCsvTarefas,0.675,72,66,4.8868,2.505,243,11,1,0,1295,97,0.9501,7,0.4444
+9,incremental,8,P7,610687af51,18,2.8448,0,1,4,0.5757,6,1.8,197,1462,1,11,3,8,LeitorCsvTarefas,0.6417,78,66,4.7759,2.5,260,11,1,0,1345,104,0.92,8,0.4211
+9,incremental,9,P10,b47b1fcc99,18,2.8305,0,1,4,0.5714,6,1.9,197,1476,1,11,2,8,LeitorCsvTarefas,0.6083,79,66,4.7458,2.604,276,12,1,0,1405,106,0.9519,8,0.4359
+9,incremental,10,P9,0500257dfa,19,2.8841,0,1,6,0.5606,6,1.7857,197,1755,2,13,2,8,LeitorCsvTarefas,0.5345,94,66,4.7826,2.583,310,15,1,0,1695,120,0.9658,8,0.4348
