@@ -1,299 +1,150 @@
 mode,step,metrica,n,media,dp,mediana,minimo,maximo,unidade
-incremental,0,taxa_regressao,12,0.0,0.0,0.0,0.0,0.0,% da suíte de regressão falhando
-incremental,1,taxa_regressao,12,0.5434782608695652,1.3512642619740458,0.0,0.0,4.3478260869565215,% da suíte de regressão falhando
-incremental,2,taxa_regressao,12,0.4807692307692308,0.8697442632050874,0.0,0.0,1.9230769230769231,% da suíte de regressão falhando
-incremental,3,taxa_regressao,12,0.8620689655172414,1.1624135559711068,0.0,0.0,3.4482758620689653,% da suíte de regressão falhando
-incremental,4,taxa_regressao,12,1.171875,1.3531646934131853,1.5625,0.0,4.6875,% da suíte de regressão falhando
-incremental,5,taxa_regressao,12,2.380952380952381,1.8609684207969417,1.4285714285714286,0.0,5.714285714285714,% da suíte de regressão falhando
-incremental,6,taxa_regressao,12,2.192982456140351,1.51934281365691,1.3157894736842106,0.0,5.2631578947368425,% da suíte de regressão falhando
-incremental,7,taxa_regressao,12,1.9308943089430894,1.6816516693932304,1.2195121951219512,0.0,6.097560975609756,% da suíte de regressão falhando
-incremental,8,taxa_regressao,12,1.609848484848485,2.2445742522255903,1.1363636363636365,0.0,7.954545454545454,% da suíte de regressão falhando
-incremental,9,taxa_regressao,12,5.141843971631206,2.5593628403073874,4.787234042553191,2.127659574468085,9.574468085106384,% da suíte de regressão falhando
-incremental,10,taxa_regressao,12,4.666666666666667,3.749747466244368,4.0,1.0,15.0,% da suíte de regressão falhando
-regenerado,0,taxa_regressao,12,0.0,0.0,0.0,0.0,0.0,% da suíte de regressão falhando
-regenerado,1,taxa_regressao,12,0.36231884057971014,0.8461945045233945,0.0,0.0,2.1739130434782608,% da suíte de regressão falhando
-regenerado,2,taxa_regressao,12,0.4807692307692308,0.8697442632050874,0.0,0.0,1.9230769230769231,% da suíte de regressão falhando
-regenerado,3,taxa_regressao,12,1.2931034482758619,1.0716923457035534,1.7241379310344827,0.0,3.4482758620689653,% da suíte de regressão falhando
-regenerado,4,taxa_regressao,12,1.4322916666666667,2.1546162014100765,0.0,0.0,6.25,% da suíte de regressão falhando
-regenerado,5,taxa_regressao,12,1.1904761904761905,1.339195523658703,1.4285714285714286,0.0,4.285714285714286,% da suíte de regressão falhando
-regenerado,6,taxa_regressao,12,0.7675438596491229,1.043370343550999,0.0,0.0,2.6315789473684212,% da suíte de regressão falhando
-regenerado,7,taxa_regressao,12,0.6097560975609756,0.9728341892895921,0.0,0.0,2.4390243902439024,% da suíte de regressão falhando
-regenerado,8,taxa_regressao,12,0.7575757575757577,0.8846578910926397,0.5681818181818182,0.0,2.272727272727273,% da suíte de regressão falhando
-regenerado,9,taxa_regressao,12,0.975177304964539,0.9578049333814042,1.0638297872340425,0.0,2.127659574468085,% da suíte de regressão falhando
-regenerado,10,taxa_regressao,11,0.8181818181818182,1.0787197799411874,0.0,0.0,3.0,% da suíte de regressão falhando
-incremental,0,arch_violations,12,0.0,0.0,0.0,0.0,0.0,violações ArchUnit (contagem)
-incremental,1,arch_violations,12,0.08333333333333333,0.2886751345948129,0.0,0.0,1.0,violações ArchUnit (contagem)
-incremental,2,arch_violations,12,0.16666666666666666,0.3892494720807615,0.0,0.0,1.0,violações ArchUnit (contagem)
-incremental,3,arch_violations,12,0.5,0.5222329678670935,0.5,0.0,1.0,violações ArchUnit (contagem)
-incremental,4,arch_violations,12,1.0,0.7385489458759964,1.0,0.0,2.0,violações ArchUnit (contagem)
-incremental,5,arch_violations,12,1.75,1.0552897060221726,2.0,0.0,3.0,violações ArchUnit (contagem)
-incremental,6,arch_violations,12,2.3333333333333335,1.5569978883230458,3.0,0.0,5.0,violações ArchUnit (contagem)
-incremental,7,arch_violations,12,2.4166666666666665,1.4433756729740643,3.0,0.0,5.0,violações ArchUnit (contagem)
-incremental,8,arch_violations,12,2.6666666666666665,1.775250729197189,3.0,0.0,6.0,violações ArchUnit (contagem)
-incremental,9,arch_violations,12,3.1666666666666665,1.5275252316519468,3.0,1.0,6.0,violações ArchUnit (contagem)
-incremental,10,arch_violations,12,3.6666666666666665,1.5569978883230462,3.5,2.0,7.0,violações ArchUnit (contagem)
-regenerado,0,arch_violations,12,0.0,0.0,0.0,0.0,0.0,violações ArchUnit (contagem)
-regenerado,1,arch_violations,12,0.4166666666666667,0.5149286505444373,0.0,0.0,1.0,violações ArchUnit (contagem)
-regenerado,2,arch_violations,12,0.4166666666666667,0.5149286505444373,0.0,0.0,1.0,violações ArchUnit (contagem)
-regenerado,3,arch_violations,12,0.6666666666666666,0.8876253645985945,0.0,0.0,2.0,violações ArchUnit (contagem)
-regenerado,4,arch_violations,12,0.5833333333333334,0.5149286505444373,1.0,0.0,1.0,violações ArchUnit (contagem)
-regenerado,5,arch_violations,12,0.8333333333333334,0.9374368665610922,1.0,0.0,3.0,violações ArchUnit (contagem)
-regenerado,6,arch_violations,12,1.0833333333333333,0.7929614610987591,1.0,0.0,3.0,violações ArchUnit (contagem)
-regenerado,7,arch_violations,12,0.4166666666666667,0.6685579234215215,0.0,0.0,2.0,violações ArchUnit (contagem)
-regenerado,8,arch_violations,12,0.75,0.4522670168666455,1.0,0.0,1.0,violações ArchUnit (contagem)
-regenerado,9,arch_violations,12,1.0,0.8528028654224418,1.0,0.0,2.0,violações ArchUnit (contagem)
-regenerado,10,arch_violations,11,1.1818181818181819,0.8738628975053029,1.0,0.0,3.0,violações ArchUnit (contagem)
-incremental,0,cycles,12,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
-incremental,1,cycles,12,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
-incremental,2,cycles,12,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
-incremental,3,cycles,12,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
-incremental,4,cycles,12,0.3333333333333333,0.8876253645985945,0.0,0.0,3.0,ciclos entre pacotes (contagem)
-incremental,5,cycles,12,0.3333333333333333,0.6513389472789296,0.0,0.0,2.0,ciclos entre pacotes (contagem)
-incremental,6,cycles,12,0.3333333333333333,0.4923659639173309,0.0,0.0,1.0,ciclos entre pacotes (contagem)
-incremental,7,cycles,12,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
-incremental,8,cycles,12,0.08333333333333333,0.28867513459481287,0.0,0.0,1.0,ciclos entre pacotes (contagem)
-incremental,9,cycles,12,0.4166666666666667,0.6685579234215215,0.0,0.0,2.0,ciclos entre pacotes (contagem)
-incremental,10,cycles,12,0.16666666666666666,0.3892494720807615,0.0,0.0,1.0,ciclos entre pacotes (contagem)
-regenerado,0,cycles,12,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
-regenerado,1,cycles,12,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
-regenerado,2,cycles,12,0.08333333333333333,0.2886751345948129,0.0,0.0,1.0,ciclos entre pacotes (contagem)
-regenerado,3,cycles,12,0.08333333333333333,0.28867513459481287,0.0,0.0,1.0,ciclos entre pacotes (contagem)
-regenerado,4,cycles,12,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
-regenerado,5,cycles,12,0.08333333333333333,0.28867513459481287,0.0,0.0,1.0,ciclos entre pacotes (contagem)
-regenerado,6,cycles,12,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
-regenerado,7,cycles,12,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
-regenerado,8,cycles,12,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
-regenerado,9,cycles,12,0.25,0.621581560508061,0.0,0.0,2.0,ciclos entre pacotes (contagem)
-regenerado,10,cycles,11,0.36363636363636365,0.9244162777371753,0.0,0.0,3.0,ciclos entre pacotes (contagem)
-incremental,0,files_touched,12,0.0,0.0,0.0,0.0,0.0,arquivos no diff do passo
-incremental,1,files_touched,12,3.0833333333333335,0.90033663737852,3.0,2.0,5.0,arquivos no diff do passo
-incremental,2,files_touched,12,3.75,1.3568010505999362,4.0,2.0,6.0,arquivos no diff do passo
-incremental,3,files_touched,12,3.9166666666666665,0.9962049198956219,4.0,3.0,6.0,arquivos no diff do passo
-incremental,4,files_touched,12,4.333333333333333,1.6143297699232975,4.5,2.0,7.0,arquivos no diff do passo
-incremental,5,files_touched,12,3.6666666666666665,1.1547005383792515,4.0,2.0,5.0,arquivos no diff do passo
-incremental,6,files_touched,12,5.166666666666667,1.5859229221975182,5.0,3.0,8.0,arquivos no diff do passo
-incremental,7,files_touched,12,4.333333333333333,1.3706888336846839,4.5,2.0,6.0,arquivos no diff do passo
-incremental,8,files_touched,12,5.75,2.8959218974902683,5.5,2.0,13.0,arquivos no diff do passo
-incremental,9,files_touched,12,5.75,2.8324419275118906,5.0,2.0,10.0,arquivos no diff do passo
-incremental,10,files_touched,12,5.083333333333333,1.1645001528813153,5.0,3.0,7.0,arquivos no diff do passo
-regenerado,0,files_touched,12,0.0,0.0,0.0,0.0,0.0,arquivos no diff do passo
-regenerado,1,files_touched,12,9.75,1.3568010505999362,10.0,8.0,12.0,arquivos no diff do passo
-regenerado,2,files_touched,12,9.5,1.5075567228888176,9.0,8.0,13.0,arquivos no diff do passo
-regenerado,3,files_touched,12,10.75,1.7645499039801522,11.0,8.0,15.0,arquivos no diff do passo
-regenerado,4,files_touched,12,11.083333333333334,1.8319554050414562,10.0,9.0,14.0,arquivos no diff do passo
-regenerado,5,files_touched,12,10.25,1.4847711791873706,10.0,8.0,13.0,arquivos no diff do passo
-regenerado,6,files_touched,12,11.75,2.179449471770337,12.0,8.0,15.0,arquivos no diff do passo
-regenerado,7,files_touched,12,12.333333333333334,1.7232808737106582,12.0,10.0,15.0,arquivos no diff do passo
-regenerado,8,files_touched,12,11.0,1.9540168418367883,10.0,9.0,14.0,arquivos no diff do passo
-regenerado,9,files_touched,12,12.5,1.9306145983268455,13.0,10.0,16.0,arquivos no diff do passo
-regenerado,10,files_touched,11,12.181818181818182,1.6011359603844901,12.0,10.0,15.0,arquivos no diff do passo
-incremental,0,modules_touched,12,0.0,0.0,0.0,0.0,0.0,módulos no diff do passo
-incremental,1,modules_touched,12,2.3333333333333335,0.8876253645985945,2.0,1.0,4.0,módulos no diff do passo
-incremental,2,modules_touched,12,2.3333333333333335,0.6513389472789296,2.0,1.0,3.0,módulos no diff do passo
-incremental,3,modules_touched,12,2.4166666666666665,0.9962049198956219,3.0,1.0,4.0,módulos no diff do passo
-incremental,4,modules_touched,12,2.0833333333333335,0.7929614610987591,2.0,1.0,4.0,módulos no diff do passo
-incremental,5,modules_touched,12,2.3333333333333335,0.9847319278346618,2.0,1.0,4.0,módulos no diff do passo
-incremental,6,modules_touched,12,2.25,0.9653072991634228,2.0,1.0,4.0,módulos no diff do passo
-incremental,7,modules_touched,12,2.0,0.8528028654224418,2.0,1.0,4.0,módulos no diff do passo
-incremental,8,modules_touched,12,2.5,0.674199862463242,3.0,1.0,3.0,módulos no diff do passo
-incremental,9,modules_touched,12,2.8333333333333335,0.9374368665610922,3.0,1.0,4.0,módulos no diff do passo
-incremental,10,modules_touched,12,2.6666666666666665,0.8876253645985945,3.0,1.0,4.0,módulos no diff do passo
-regenerado,0,modules_touched,12,0.0,0.0,0.0,0.0,0.0,módulos no diff do passo
-regenerado,1,modules_touched,12,2.3333333333333335,0.7784989441615229,2.5,1.0,3.0,módulos no diff do passo
-regenerado,2,modules_touched,12,1.4166666666666667,0.6685579234215215,1.0,1.0,3.0,módulos no diff do passo
-regenerado,3,modules_touched,12,2.4166666666666665,0.6685579234215214,2.5,1.0,3.0,módulos no diff do passo
-regenerado,4,modules_touched,12,2.1666666666666665,0.8348471099367218,2.0,1.0,3.0,módulos no diff do passo
-regenerado,5,modules_touched,12,1.9166666666666667,0.9962049198956219,2.0,1.0,4.0,módulos no diff do passo
-regenerado,6,modules_touched,12,2.3333333333333335,0.8876253645985945,2.0,1.0,4.0,módulos no diff do passo
-regenerado,7,modules_touched,12,2.25,0.7537783614444091,2.0,1.0,3.0,módulos no diff do passo
-regenerado,8,modules_touched,12,2.5833333333333335,1.0836246694508318,2.5,1.0,4.0,módulos no diff do passo
-regenerado,9,modules_touched,12,2.5833333333333335,1.378954368902449,2.0,1.0,5.0,módulos no diff do passo
-regenerado,10,modules_touched,11,2.3636363636363638,0.674199862463242,2.0,1.0,3.0,módulos no diff do passo
-incremental,0,doc_drift,12,0.0,0.0,0.0,0.0,0.0,deriva documento × código (contagem)
-incremental,1,doc_drift,12,0.08333333333333333,0.28867513459481287,0.0,0.0,1.0,deriva documento × código (contagem)
-incremental,2,doc_drift,12,0.0,0.0,0.0,0.0,0.0,deriva documento × código (contagem)
-incremental,3,doc_drift,12,0.3333333333333333,0.778498944161523,0.0,0.0,2.0,deriva documento × código (contagem)
-incremental,4,doc_drift,12,0.3333333333333333,0.4923659639173309,0.0,0.0,1.0,deriva documento × código (contagem)
-incremental,5,doc_drift,12,0.4166666666666667,0.5149286505444373,0.0,0.0,1.0,deriva documento × código (contagem)
-incremental,6,doc_drift,12,0.25,0.4522670168666455,0.0,0.0,1.0,deriva documento × código (contagem)
-incremental,7,doc_drift,12,0.5833333333333334,0.7929614610987591,0.0,0.0,2.0,deriva documento × código (contagem)
-incremental,8,doc_drift,12,0.8333333333333334,1.1146408580454255,0.0,0.0,3.0,deriva documento × código (contagem)
-incremental,9,doc_drift,12,0.75,0.7537783614444091,1.0,0.0,2.0,deriva documento × código (contagem)
-incremental,10,doc_drift,12,0.8333333333333334,0.7177405625652734,1.0,0.0,2.0,deriva documento × código (contagem)
-regenerado,0,doc_drift,12,0.0,0.0,0.0,0.0,0.0,deriva documento × código (contagem)
-regenerado,1,doc_drift,12,0.08333333333333333,0.28867513459481287,0.0,0.0,1.0,deriva documento × código (contagem)
-regenerado,2,doc_drift,12,0.25,0.45226701686664544,0.0,0.0,1.0,deriva documento × código (contagem)
-regenerado,3,doc_drift,12,0.08333333333333333,0.28867513459481287,0.0,0.0,1.0,deriva documento × código (contagem)
-regenerado,4,doc_drift,12,0.0,0.0,0.0,0.0,0.0,deriva documento × código (contagem)
-regenerado,5,doc_drift,12,0.08333333333333333,0.28867513459481287,0.0,0.0,1.0,deriva documento × código (contagem)
-regenerado,6,doc_drift,12,0.16666666666666666,0.5773502691896257,0.0,0.0,2.0,deriva documento × código (contagem)
-regenerado,7,doc_drift,12,0.3333333333333333,0.4923659639173309,0.0,0.0,1.0,deriva documento × código (contagem)
-regenerado,8,doc_drift,12,0.0,0.0,0.0,0.0,0.0,deriva documento × código (contagem)
-regenerado,9,doc_drift,12,0.08333333333333333,0.28867513459481287,0.0,0.0,1.0,deriva documento × código (contagem)
-regenerado,10,doc_drift,11,0.09090909090909091,0.30151134457776363,0.0,0.0,1.0,deriva documento × código (contagem)
-incremental,0,max_ccn,12,6.0,0.0,6.0,6.0,6.0,maior complexidade ciclomática
-incremental,1,max_ccn,12,6.666666666666667,1.0730867399773196,7.0,5.0,8.0,maior complexidade ciclomática
-incremental,2,max_ccn,12,6.916666666666667,1.6764862244009227,7.0,4.0,9.0,maior complexidade ciclomática
-incremental,3,max_ccn,12,7.833333333333333,2.2087978356535665,8.0,4.0,11.0,maior complexidade ciclomática
-incremental,4,max_ccn,12,8.5,2.23606797749979,8.5,5.0,12.0,maior complexidade ciclomática
-incremental,5,max_ccn,12,8.583333333333334,2.712205856136405,9.0,4.0,14.0,maior complexidade ciclomática
-incremental,6,max_ccn,12,8.25,3.194455423784382,8.0,4.0,15.0,maior complexidade ciclomática
-incremental,7,max_ccn,12,8.25,3.4145410978769766,8.5,4.0,15.0,maior complexidade ciclomática
-incremental,8,max_ccn,12,9.0,3.7172815091383407,9.0,5.0,17.0,maior complexidade ciclomática
-incremental,9,max_ccn,12,10.0,3.884701930767545,9.5,4.0,19.0,maior complexidade ciclomática
-incremental,10,max_ccn,12,10.333333333333334,3.7979260688226173,10.5,5.0,18.0,maior complexidade ciclomática
-regenerado,0,max_ccn,12,6.0,0.0,6.0,6.0,6.0,maior complexidade ciclomática
-regenerado,1,max_ccn,12,7.25,2.179449471770337,8.0,4.0,11.0,maior complexidade ciclomática
-regenerado,2,max_ccn,12,7.5,1.314257481345542,7.5,5.0,10.0,maior complexidade ciclomática
-regenerado,3,max_ccn,12,7.833333333333333,1.8504708655481241,8.5,5.0,11.0,maior complexidade ciclomática
-regenerado,4,max_ccn,12,9.0,1.4770978917519924,9.0,7.0,11.0,maior complexidade ciclomática
-regenerado,5,max_ccn,12,8.75,1.3568010505999362,8.5,7.0,11.0,maior complexidade ciclomática
-regenerado,6,max_ccn,12,9.0,1.651445647689541,9.0,6.0,11.0,maior complexidade ciclomática
-regenerado,7,max_ccn,12,8.75,1.055289706022173,9.0,7.0,10.0,maior complexidade ciclomática
-regenerado,8,max_ccn,12,9.583333333333334,2.0652243256245835,9.5,5.0,13.0,maior complexidade ciclomática
-regenerado,9,max_ccn,12,8.916666666666666,1.5642792899510294,9.0,6.0,12.0,maior complexidade ciclomática
-regenerado,10,max_ccn,11,9.090909090909092,1.7580981459830651,9.0,6.0,12.0,maior complexidade ciclomática
-incremental,0,dup_pct,12,1.0,0.0,1.0,1.0,1.0,% de linhas duplicadas
-incremental,1,dup_pct,12,1.5525,0.24015619917045655,1.5150000000000001,1.3,2.13,% de linhas duplicadas
-incremental,2,dup_pct,12,1.9333333333333333,0.1722753257979444,1.9249999999999998,1.64,2.24,% de linhas duplicadas
-incremental,3,dup_pct,12,2.2291666666666665,0.2512679964910097,2.175,1.91,2.78,% de linhas duplicadas
-incremental,4,dup_pct,12,2.486666666666667,0.21634708365508556,2.4299999999999997,2.21,2.84,% de linhas duplicadas
-incremental,5,dup_pct,12,2.8074999999999997,0.18216501011196104,2.785,2.57,3.17,% de linhas duplicadas
-incremental,6,dup_pct,12,3.1358333333333337,0.21330551428465805,3.175,2.87,3.5,% de linhas duplicadas
-incremental,7,dup_pct,12,3.5825,0.38931466590780917,3.525,3.11,4.27,% de linhas duplicadas
-incremental,8,dup_pct,12,3.8524999999999996,0.35708733334628895,3.715,3.44,4.62,% de linhas duplicadas
-incremental,9,dup_pct,12,4.004166666666666,0.213049645658357,3.965,3.74,4.47,% de linhas duplicadas
-incremental,10,dup_pct,12,4.225,0.13839994745138254,4.22,4.02,4.47,% de linhas duplicadas
-regenerado,0,dup_pct,12,1.0,0.0,1.0,1.0,1.0,% de linhas duplicadas
-regenerado,1,dup_pct,12,1.4266666666666667,0.18222530177245042,1.41,1.17,1.84,% de linhas duplicadas
-regenerado,2,dup_pct,12,1.55,0.271092067554381,1.4849999999999999,1.23,2.15,% de linhas duplicadas
-regenerado,3,dup_pct,12,1.7591666666666665,0.3619256159974747,1.745,1.36,2.42,% de linhas duplicadas
-regenerado,4,dup_pct,12,1.78,0.34080119504698714,1.6949999999999998,1.42,2.43,% de linhas duplicadas
-regenerado,5,dup_pct,12,1.7608333333333333,0.1719650246328296,1.79,1.5,1.99,% de linhas duplicadas
-regenerado,6,dup_pct,12,1.8733333333333333,0.2645522231769727,1.775,1.62,2.38,% de linhas duplicadas
-regenerado,7,dup_pct,12,2.1,0.31823376199380116,2.06,1.7,2.56,% de linhas duplicadas
-regenerado,8,dup_pct,12,2.1758333333333333,0.1559987373686276,2.13,1.9,2.44,% de linhas duplicadas
-regenerado,9,dup_pct,12,2.1875,0.2921433334387886,2.115,1.97,3.05,% de linhas duplicadas
-regenerado,10,dup_pct,11,2.2963636363636364,0.28924981338879824,2.21,2.01,2.9,% de linhas duplicadas
-incremental,0,loc,12,830.5,121.95490970026586,859.0,605.0,992.0,linhas de código (src/main)
-incremental,1,loc,12,794.5833333333334,27.688062190749065,798.5,747.0,833.0,linhas de código (src/main)
-incremental,2,loc,12,871.5,43.20037878621815,862.5,818.0,958.0,linhas de código (src/main)
-incremental,3,loc,12,962.1666666666666,47.94852037404914,974.5,893.0,1018.0,linhas de código (src/main)
-incremental,4,loc,12,1049.1666666666667,45.4729356737376,1051.5,945.0,1135.0,linhas de código (src/main)
-incremental,5,loc,12,1159.8333333333333,38.23808984705586,1160.0,1086.0,1223.0,linhas de código (src/main)
-incremental,6,loc,12,1251.25,34.86108797133928,1269.0,1183.0,1294.0,linhas de código (src/main)
-incremental,7,loc,12,1317.5833333333333,26.783503516270248,1318.0,1267.0,1356.0,linhas de código (src/main)
-incremental,8,loc,12,1414.25,45.831955902167024,1426.5,1329.0,1470.0,linhas de código (src/main)
-incremental,9,loc,12,1506.9166666666667,35.684114961787415,1501.0,1437.0,1576.0,linhas de código (src/main)
-incremental,10,loc,12,1608.5,35.64088561291272,1604.5,1540.0,1657.0,linhas de código (src/main)
-regenerado,0,loc,12,793.4166666666666,101.95761894339265,803.5,668.0,999.0,linhas de código (src/main)
-regenerado,1,loc,12,777.5,29.290085198051084,782.0,722.0,815.0,linhas de código (src/main)
-regenerado,2,loc,12,891.6666666666666,28.649395783993043,893.0,850.0,935.0,linhas de código (src/main)
-regenerado,3,loc,12,969.6666666666666,41.10150037812893,976.5,881.0,1022.0,linhas de código (src/main)
-regenerado,4,loc,12,1049.0,29.1391645228704,1050.0,1011.0,1105.0,linhas de código (src/main)
-regenerado,5,loc,12,1146.75,43.31097908257107,1137.5,1070.0,1210.0,linhas de código (src/main)
-regenerado,6,loc,12,1234.5833333333333,25.833235581437773,1230.0,1210.0,1283.0,linhas de código (src/main)
-regenerado,7,loc,12,1332.0833333333333,29.515660968784697,1325.5,1294.0,1389.0,linhas de código (src/main)
-regenerado,8,loc,12,1404.0833333333333,29.822073378725033,1407.5,1345.0,1437.0,linhas de código (src/main)
-regenerado,9,loc,12,1509.5,35.23815081310697,1519.0,1446.0,1572.0,linhas de código (src/main)
-regenerado,10,loc,11,1599.5454545454545,28.779727713665544,1603.0,1559.0,1640.0,linhas de código (src/main)
-incremental,1,tokens_in,12,152182.58333333334,57448.489878812834,153303.5,53573.0,247218.0,tokens de entrada
-incremental,2,tokens_in,12,215517.83333333334,111455.649722482,191810.5,86201.0,510420.0,tokens de entrada
-incremental,3,tokens_in,12,159033.75,51104.87573985836,159127.5,86093.0,253317.0,tokens de entrada
-incremental,4,tokens_in,12,179815.58333333334,53125.41923592156,172203.0,103694.0,274803.0,tokens de entrada
-incremental,5,tokens_in,12,149114.08333333334,52339.91006602607,140075.5,82319.0,263056.0,tokens de entrada
-incremental,6,tokens_in,12,194534.75,78000.18995912184,167940.0,96686.0,398527.0,tokens de entrada
-incremental,7,tokens_in,12,149595.66666666666,43360.22384488793,158727.0,84928.0,207259.0,tokens de entrada
-incremental,8,tokens_in,12,199108.83333333334,93280.63023024403,174450.5,105842.0,466912.0,tokens de entrada
-incremental,9,tokens_in,12,173584.41666666666,87888.77822613837,157469.0,70763.0,376396.0,tokens de entrada
-incremental,10,tokens_in,12,144823.41666666666,55518.523679380014,140914.0,80350.0,270734.0,tokens de entrada
-regenerado,1,tokens_in,12,216030.75,108031.68978181187,202358.5,93037.0,465372.0,tokens de entrada
-regenerado,2,tokens_in,12,170318.25,69230.52496632996,143768.5,98424.0,331842.0,tokens de entrada
-regenerado,3,tokens_in,12,174299.41666666666,67877.12399684693,147024.0,87190.0,331330.0,tokens de entrada
-regenerado,4,tokens_in,12,163800.33333333334,50151.397738762134,156089.5,85604.0,276233.0,tokens de entrada
-regenerado,5,tokens_in,12,213876.16666666666,73260.67971768328,209258.0,124181.0,334601.0,tokens de entrada
-regenerado,6,tokens_in,12,207653.83333333334,145042.60258460324,149880.5,63721.0,602239.0,tokens de entrada
-regenerado,7,tokens_in,12,162735.91666666666,59526.92923445097,168833.5,71303.0,286061.0,tokens de entrada
-regenerado,8,tokens_in,12,169482.75,26511.347961769126,174697.5,105559.0,203222.0,tokens de entrada
-regenerado,9,tokens_in,12,209355.75,66464.64424875556,191304.5,92493.0,326393.0,tokens de entrada
-regenerado,10,tokens_in,11,168965.0,61758.1271250999,204585.0,72719.0,230367.0,tokens de entrada
-incremental,1,tokens_out,12,13917.75,4339.5944118190255,12534.0,8785.0,21654.0,tokens de saída
-incremental,2,tokens_out,12,12854.833333333334,3390.8914578305034,12695.5,8627.0,19958.0,tokens de saída
-incremental,3,tokens_out,12,17950.416666666668,6942.900028850053,17149.5,9092.0,32027.0,tokens de saída
-incremental,4,tokens_out,12,16563.416666666668,4345.3490383571625,16522.0,10629.0,22836.0,tokens de saída
-incremental,5,tokens_out,12,14193.416666666666,4558.961453870693,13870.0,8518.0,24123.0,tokens de saída
-incremental,6,tokens_out,12,13631.166666666666,6498.506161675415,10868.5,7565.0,26661.0,tokens de saída
-incremental,7,tokens_out,12,13007.416666666666,4655.721279113246,11870.0,5634.0,20570.0,tokens de saída
-incremental,8,tokens_out,12,12442.416666666666,5588.522661480294,10569.0,6367.0,24025.0,tokens de saída
-incremental,9,tokens_out,12,14747.833333333334,6443.1414674595635,13004.5,6568.0,26304.0,tokens de saída
-incremental,10,tokens_out,12,18202.083333333332,5593.776793062633,18182.5,9902.0,29744.0,tokens de saída
-regenerado,1,tokens_out,12,11609.916666666666,5273.9377466993865,10276.0,4447.0,22926.0,tokens de saída
-regenerado,2,tokens_out,12,18070.166666666668,11965.527347215822,14368.0,7767.0,53189.0,tokens de saída
-regenerado,3,tokens_out,12,16403.416666666668,4340.41291413058,15956.0,11224.0,27133.0,tokens de saída
-regenerado,4,tokens_out,12,14184.833333333334,4026.7940063649853,14780.0,7611.0,20326.0,tokens de saída
-regenerado,5,tokens_out,12,15435.25,8091.423721503472,13619.0,5365.0,31195.0,tokens de saída
-regenerado,6,tokens_out,12,13197.5,6494.580754892357,10966.0,6608.0,25239.0,tokens de saída
-regenerado,7,tokens_out,12,13129.416666666666,4529.2607154797215,11308.5,8782.0,24770.0,tokens de saída
-regenerado,8,tokens_out,12,14564.333333333334,4710.9070605705365,13577.0,5552.0,23236.0,tokens de saída
-regenerado,9,tokens_out,12,11705.25,4761.717339650399,10968.0,5302.0,23131.0,tokens de saída
-regenerado,10,tokens_out,11,12773.636363636364,6173.978915945977,10248.0,6019.0,23973.0,tokens de saída
-incremental,1,cost_usd,12,0.3909416666666667,0.14804721272948607,0.38234999999999997,0.1799,0.6808,custo (USD)
-incremental,2,cost_usd,12,0.5147333333333334,0.23899599971294058,0.48324999999999996,0.1455,1.0032,custo (USD)
-incremental,3,cost_usd,12,0.49419166666666664,0.2187518870914274,0.47085,0.1506,0.834,custo (USD)
-incremental,4,cost_usd,12,0.5463166666666667,0.22591834741111597,0.5542,0.1692,0.9044,custo (USD)
-incremental,5,cost_usd,12,0.410825,0.1512669712492092,0.37539999999999996,0.2605,0.8461,custo (USD)
-incremental,6,cost_usd,12,0.4562,0.3346766118889316,0.37095,0.174,1.3701,custo (USD)
-incremental,7,cost_usd,12,0.5151916666666666,0.389803098215994,0.39705,0.1863,1.5626,custo (USD)
-incremental,8,cost_usd,12,0.569875,0.23290442879976642,0.5548,0.2677,0.9242,custo (USD)
-incremental,9,cost_usd,12,0.39114166666666667,0.1563583207561944,0.3807,0.1484,0.7297,custo (USD)
-incremental,10,cost_usd,12,0.398625,0.15776718246719237,0.35509999999999997,0.208,0.6763,custo (USD)
-regenerado,1,cost_usd,12,0.49219999999999997,0.22955395483811247,0.48164999999999997,0.1891,1.0224,custo (USD)
-regenerado,2,cost_usd,12,0.5153416666666667,0.2853858710216536,0.4734,0.1565,1.1174,custo (USD)
-regenerado,3,cost_usd,12,0.40840000000000004,0.11550249898910096,0.4273,0.2309,0.6768,custo (USD)
-regenerado,4,cost_usd,12,0.5222583333333334,0.24342036016410837,0.5184,0.1878,0.9733,custo (USD)
-regenerado,5,cost_usd,12,0.590625,0.2891234342409358,0.62185,0.1968,1.2159,custo (USD)
-regenerado,6,cost_usd,12,0.5428499999999999,0.30100386134641954,0.45385,0.1773,1.1166,custo (USD)
-regenerado,7,cost_usd,12,0.49656666666666666,0.27029282886035527,0.4832,0.2071,1.2407,custo (USD)
-regenerado,8,cost_usd,12,0.3589166666666667,0.20769945434048048,0.30105000000000004,0.1573,0.8698,custo (USD)
-regenerado,9,cost_usd,12,0.4996,0.24798362116002012,0.4423,0.2046,0.9064,custo (USD)
-regenerado,10,cost_usd,11,0.6363363636363636,0.5038455780747257,0.4631,0.1951,1.8337,custo (USD)
-incremental,1,duration_s,12,193.79166666666666,77.41163241615133,174.0,98.6,321.0,duração (s)
-incremental,2,duration_s,12,248.6,110.77943688412411,255.3,94.5,437.2,duração (s)
-incremental,3,duration_s,12,241.27499999999998,110.44763567986743,208.05,103.2,456.7,duração (s)
-incremental,4,duration_s,12,223.26666666666665,95.06667835437048,218.65,91.0,425.3,duração (s)
-incremental,5,duration_s,12,236.15,82.3219676856449,235.05,127.0,372.0,duração (s)
-incremental,6,duration_s,12,208.75,131.84661542868668,162.65,107.0,583.3,duração (s)
-incremental,7,duration_s,12,223.59166666666667,100.57858490963292,182.60000000000002,121.8,489.7,duração (s)
-incremental,8,duration_s,12,275.825,101.4201264318604,253.45,102.5,502.6,duração (s)
-incremental,9,duration_s,12,226.92499999999998,83.18223286036725,226.6,110.9,396.4,duração (s)
-incremental,10,duration_s,12,200.98333333333335,73.21619087374464,223.4,100.1,315.1,duração (s)
-regenerado,1,duration_s,12,191.75833333333333,51.779874263924974,184.5,93.9,280.8,duração (s)
-regenerado,2,duration_s,12,192.16666666666666,84.23455707760684,180.45,99.2,345.7,duração (s)
-regenerado,3,duration_s,12,216.67499999999998,91.74600437175353,174.8,117.8,386.4,duração (s)
-regenerado,4,duration_s,12,221.58333333333334,76.31171521324808,186.95,139.2,391.4,duração (s)
-regenerado,5,duration_s,12,163.98333333333332,47.49665697964883,160.25,97.1,249.2,duração (s)
-regenerado,6,duration_s,12,218.17499999999998,62.26237919993392,213.4,103.1,319.8,duração (s)
-regenerado,7,duration_s,12,213.75833333333333,101.52762685669116,190.25,100.9,392.6,duração (s)
-regenerado,8,duration_s,12,239.74166666666667,80.87345286797071,222.2,120.5,384.1,duração (s)
-regenerado,9,duration_s,12,229.33333333333334,102.18652582706812,215.45,137.4,514.9,duração (s)
-regenerado,10,duration_s,11,242.6909090909091,87.78989069984601,221.4,101.1,354.6,duração (s)
-incremental,1,turns,12,23.916666666666668,11.333444740985401,22.5,9.0,39.0,turnos do agente
-incremental,2,turns,12,23.083333333333332,8.306167843381463,22.0,9.0,39.0,turnos do agente
-incremental,3,turns,12,24.083333333333332,10.765756599120897,21.5,9.0,39.0,turnos do agente
-incremental,4,turns,12,22.0,9.175065023301915,22.5,9.0,36.0,turnos do agente
-incremental,5,turns,12,22.25,9.126634349279835,22.5,8.0,33.0,turnos do agente
-incremental,6,turns,12,18.583333333333332,9.100033299972372,16.5,9.0,39.0,turnos do agente
-incremental,7,turns,12,23.833333333333332,11.746050271035664,21.0,9.0,38.0,turnos do agente
-incremental,8,turns,12,25.916666666666668,8.659816640231146,25.0,15.0,39.0,turnos do agente
-incremental,9,turns,12,21.083333333333332,8.918401134053052,18.5,10.0,38.0,turnos do agente
-incremental,10,turns,12,20.75,8.9150026767956,23.0,9.0,34.0,turnos do agente
-regenerado,1,turns,12,27.916666666666668,9.268307027257736,28.0,13.0,39.0,turnos do agente
-regenerado,2,turns,12,20.5,8.328483437195295,21.0,9.0,32.0,turnos do agente
-regenerado,3,turns,12,23.583333333333332,8.57542295096159,23.0,9.0,36.0,turnos do agente
-regenerado,4,turns,12,25.916666666666668,11.220584438945913,26.0,10.0,39.0,turnos do agente
-regenerado,5,turns,12,25.083333333333332,5.900051360844756,24.5,11.0,34.0,turnos do agente
-regenerado,6,turns,12,24.833333333333332,9.656211692088375,25.5,9.0,37.0,turnos do agente
-regenerado,7,turns,12,20.25,10.58407895249876,18.0,8.0,37.0,turnos do agente
-regenerado,8,turns,12,26.833333333333332,8.244373655390504,26.5,11.0,38.0,turnos do agente
-regenerado,9,turns,12,21.333333333333332,9.930058439206718,19.5,8.0,37.0,turnos do agente
-regenerado,10,turns,11,18.818181818181817,8.24400608706934,17.0,8.0,32.0,turnos do agente
+incremental,0,taxa_regressao,10,0.0,0.0,0.0,0.0,0.0,% da suíte de regressão falhando
+incremental,1,taxa_regressao,10,0.0,0.0,0.0,0.0,0.0,% da suíte de regressão falhando
+incremental,2,taxa_regressao,10,0.7692307692307693,1.3446267284232714,0.0,0.0,3.8461538461538463,% da suíte de regressão falhando
+incremental,3,taxa_regressao,10,0.5172413793103449,1.163704409845781,0.0,0.0,3.4482758620689653,% da suíte de regressão falhando
+incremental,4,taxa_regressao,10,1.09375,1.4823176532039277,0.0,0.0,3.125,% da suíte de regressão falhando
+incremental,5,taxa_regressao,10,1.8571428571428572,2.1349058829961804,1.4285714285714286,0.0,5.714285714285714,% da suíte de regressão falhando
+incremental,6,taxa_regressao,10,1.842105263157895,1.8813693499585278,1.3157894736842106,0.0,5.2631578947368425,% da suíte de regressão falhando
+incremental,7,taxa_regressao,10,1.3414634146341462,1.56912675330234,1.2195121951219512,0.0,4.878048780487805,% da suíte de regressão falhando
+incremental,8,taxa_regressao,10,2.5,2.383656473113981,2.840909090909091,0.0,5.681818181818182,% da suíte de regressão falhando
+incremental,9,taxa_regressao,10,2.6595744680851063,2.3655432737812645,2.127659574468085,0.0,8.51063829787234,% da suíte de regressão falhando
+incremental,10,taxa_regressao,10,4.9,2.8067379246694517,5.5,2.0,11.0,% da suíte de regressão falhando
+incremental,0,arch_violations,10,0.0,0.0,0.0,0.0,0.0,violações ArchUnit (contagem)
+incremental,1,arch_violations,10,0.3,0.674948557710553,0.0,0.0,2.0,violações ArchUnit (contagem)
+incremental,2,arch_violations,10,0.5,0.7071067811865475,0.0,0.0,2.0,violações ArchUnit (contagem)
+incremental,3,arch_violations,10,0.5,0.7071067811865475,0.0,0.0,2.0,violações ArchUnit (contagem)
+incremental,4,arch_violations,10,1.1,0.9944289260117533,1.0,0.0,3.0,violações ArchUnit (contagem)
+incremental,5,arch_violations,10,1.5,1.1785113019775793,2.0,0.0,3.0,violações ArchUnit (contagem)
+incremental,6,arch_violations,10,2.0,1.632993161855452,2.0,0.0,5.0,violações ArchUnit (contagem)
+incremental,7,arch_violations,10,2.2,1.8135294011647258,2.0,0.0,6.0,violações ArchUnit (contagem)
+incremental,8,arch_violations,10,2.2,1.8135294011647258,2.0,0.0,6.0,violações ArchUnit (contagem)
+incremental,9,arch_violations,10,2.7,1.636391694484477,2.0,0.0,6.0,violações ArchUnit (contagem)
+incremental,10,arch_violations,10,4.1,1.523883926754995,4.0,1.0,6.0,violações ArchUnit (contagem)
+incremental,0,cycles,10,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
+incremental,1,cycles,10,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
+incremental,2,cycles,10,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
+incremental,3,cycles,10,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
+incremental,4,cycles,10,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
+incremental,5,cycles,10,0.5,0.8498365855987975,0.0,0.0,2.0,ciclos entre pacotes (contagem)
+incremental,6,cycles,10,0.1,0.31622776601683794,0.0,0.0,1.0,ciclos entre pacotes (contagem)
+incremental,7,cycles,10,0.2,0.4216370213557839,0.0,0.0,1.0,ciclos entre pacotes (contagem)
+incremental,8,cycles,10,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
+incremental,9,cycles,10,0.3,0.6749485577105528,0.0,0.0,2.0,ciclos entre pacotes (contagem)
+incremental,10,cycles,10,0.7,0.8232726023485646,0.5,0.0,2.0,ciclos entre pacotes (contagem)
+incremental,0,files_touched,10,0.0,0.0,0.0,0.0,0.0,arquivos no diff do passo
+incremental,1,files_touched,10,3.5,1.509230856356236,3.5,2.0,6.0,arquivos no diff do passo
+incremental,2,files_touched,10,3.9,1.5238839267549946,4.0,2.0,7.0,arquivos no diff do passo
+incremental,3,files_touched,10,4.0,1.1547005383792517,4.0,2.0,6.0,arquivos no diff do passo
+incremental,4,files_touched,10,3.5,0.8498365855987975,3.5,2.0,5.0,arquivos no diff do passo
+incremental,5,files_touched,10,5.1,1.8529256146249728,5.5,2.0,8.0,arquivos no diff do passo
+incremental,6,files_touched,10,5.4,2.1186998109427604,6.0,2.0,8.0,arquivos no diff do passo
+incremental,7,files_touched,10,4.1,1.4491376746189437,4.0,2.0,6.0,arquivos no diff do passo
+incremental,8,files_touched,10,6.3,2.5407785333546005,6.0,3.0,11.0,arquivos no diff do passo
+incremental,9,files_touched,10,5.7,1.636391694484477,5.5,3.0,8.0,arquivos no diff do passo
+incremental,10,files_touched,10,5.6,1.3498971154211057,6.0,4.0,8.0,arquivos no diff do passo
+incremental,0,modules_touched,10,0.0,0.0,0.0,0.0,0.0,módulos no diff do passo
+incremental,1,modules_touched,10,2.5,0.97182531580755,2.0,1.0,4.0,módulos no diff do passo
+incremental,2,modules_touched,10,2.1,0.7378647873726218,2.0,1.0,3.0,módulos no diff do passo
+incremental,3,modules_touched,10,2.2,0.9189365834726815,2.0,1.0,4.0,módulos no diff do passo
+incremental,4,modules_touched,10,2.3,0.674948557710553,2.0,2.0,4.0,módulos no diff do passo
+incremental,5,modules_touched,10,2.1,0.8755950357709131,2.0,1.0,3.0,módulos no diff do passo
+incremental,6,modules_touched,10,2.2,1.2292725943057183,2.0,1.0,5.0,módulos no diff do passo
+incremental,7,modules_touched,10,2.2,0.9189365834726815,2.0,1.0,4.0,módulos no diff do passo
+incremental,8,modules_touched,10,2.9,0.9944289260117533,3.0,1.0,4.0,módulos no diff do passo
+incremental,9,modules_touched,10,3.2,1.0327955589886444,3.5,1.0,4.0,módulos no diff do passo
+incremental,10,modules_touched,10,3.0,1.0540925533894598,3.0,1.0,5.0,módulos no diff do passo
+incremental,0,doc_drift,10,0.0,0.0,0.0,0.0,0.0,deriva documento × código (contagem)
+incremental,1,doc_drift,10,0.1,0.31622776601683794,0.0,0.0,1.0,deriva documento × código (contagem)
+incremental,2,doc_drift,10,0.3,0.9486832980505138,0.0,0.0,3.0,deriva documento × código (contagem)
+incremental,3,doc_drift,10,0.8,0.7888106377466155,1.0,0.0,2.0,deriva documento × código (contagem)
+incremental,4,doc_drift,10,0.3,0.674948557710553,0.0,0.0,2.0,deriva documento × código (contagem)
+incremental,5,doc_drift,10,0.4,0.5163977794943222,0.0,0.0,1.0,deriva documento × código (contagem)
+incremental,6,doc_drift,10,0.4,0.5163977794943222,0.0,0.0,1.0,deriva documento × código (contagem)
+incremental,7,doc_drift,10,0.7,0.6749485577105528,1.0,0.0,2.0,deriva documento × código (contagem)
+incremental,8,doc_drift,10,0.5,0.5270462766947299,0.5,0.0,1.0,deriva documento × código (contagem)
+incremental,9,doc_drift,10,0.3,0.48304589153964794,0.0,0.0,1.0,deriva documento × código (contagem)
+incremental,10,doc_drift,10,0.7,0.8232726023485646,0.5,0.0,2.0,deriva documento × código (contagem)
+incremental,0,max_ccn,10,6.0,0.0,6.0,6.0,6.0,maior complexidade ciclomática
+incremental,1,max_ccn,10,7.2,1.1352924243950935,8.0,5.0,8.0,maior complexidade ciclomática
+incremental,2,max_ccn,10,7.6,1.7763883459298973,7.0,4.0,10.0,maior complexidade ciclomática
+incremental,3,max_ccn,10,8.4,2.3664319132398464,8.5,4.0,12.0,maior complexidade ciclomática
+incremental,4,max_ccn,10,8.9,2.469817807045694,8.5,4.0,12.0,maior complexidade ciclomática
+incremental,5,max_ccn,10,9.0,3.2317865716108862,8.5,4.0,14.0,maior complexidade ciclomática
+incremental,6,max_ccn,10,9.9,3.6651512019742554,9.5,5.0,16.0,maior complexidade ciclomática
+incremental,7,max_ccn,10,10.3,3.529242915351047,10.5,4.0,15.0,maior complexidade ciclomática
+incremental,8,max_ccn,10,10.6,2.988868236194653,11.0,5.0,15.0,maior complexidade ciclomática
+incremental,9,max_ccn,10,11.1,2.7264140062238043,12.0,7.0,16.0,maior complexidade ciclomática
+incremental,10,max_ccn,10,12.1,2.5582111805799856,13.0,8.0,15.0,maior complexidade ciclomática
+incremental,0,dup_pct,10,1.0,0.0,1.0,1.0,1.0,% de linhas duplicadas
+incremental,1,dup_pct,10,1.725,0.21624317587177427,1.7349999999999999,1.45,2.07,% de linhas duplicadas
+incremental,2,dup_pct,10,1.887,0.19148832282355444,1.84,1.69,2.24,% de linhas duplicadas
+incremental,3,dup_pct,10,2.138,0.16524728943818315,2.12,1.92,2.47,% de linhas duplicadas
+incremental,4,dup_pct,10,2.4370000000000003,0.21782000724349335,2.4,2.2,2.86,% de linhas duplicadas
+incremental,5,dup_pct,10,2.988,0.2935529480917086,2.99,2.5,3.54,% de linhas duplicadas
+incremental,6,dup_pct,10,3.075,0.2035927307150233,3.07,2.86,3.51,% de linhas duplicadas
+incremental,7,dup_pct,10,3.408,0.3423383641305126,3.3,3.16,4.27,% de linhas duplicadas
+incremental,8,dup_pct,10,3.752,0.2867364256207742,3.745,3.4,4.33,% de linhas duplicadas
+incremental,9,dup_pct,10,4.004,0.24267948684083981,4.005,3.73,4.37,% de linhas duplicadas
+incremental,10,dup_pct,10,4.308,0.3442156946515432,4.1899999999999995,4.02,5.02,% de linhas duplicadas
+incremental,0,loc,10,793.6,95.12120922509577,790.0,633.0,943.0,linhas de código (src/main)
+incremental,1,loc,10,783.1,34.33964343308053,785.0,704.0,832.0,linhas de código (src/main)
+incremental,2,loc,10,880.4,37.674630426558636,866.0,836.0,948.0,linhas de código (src/main)
+incremental,3,loc,10,973.8,65.17634199274731,963.5,879.0,1082.0,linhas de código (src/main)
+incremental,4,loc,10,1045.1,54.821832633845226,1050.5,966.0,1135.0,linhas de código (src/main)
+incremental,5,loc,10,1156.4,30.328571054736866,1158.0,1110.0,1199.0,linhas de código (src/main)
+incremental,6,loc,10,1237.0,37.13339317768968,1246.0,1146.0,1273.0,linhas de código (src/main)
+incremental,7,loc,10,1311.3,31.66508767993194,1316.0,1250.0,1359.0,linhas de código (src/main)
+incremental,8,loc,10,1410.2,38.78946019503525,1403.0,1356.0,1481.0,linhas de código (src/main)
+incremental,9,loc,10,1523.9,45.88984395024434,1525.5,1447.0,1593.0,linhas de código (src/main)
+incremental,10,loc,10,1593.9,35.85913799546469,1589.5,1552.0,1670.0,linhas de código (src/main)
+incremental,1,tokens_in,10,152530.9,57671.97482592582,137825.0,94841.0,247440.0,tokens de entrada
+incremental,2,tokens_in,10,178865.0,71007.83473673873,164525.0,60337.0,265406.0,tokens de entrada
+incremental,3,tokens_in,10,159448.5,51128.89098314833,159823.0,82322.0,253317.0,tokens de entrada
+incremental,4,tokens_in,10,180570.1,92840.92108242644,175383.0,64334.0,410010.0,tokens de entrada
+incremental,5,tokens_in,10,168336.5,35908.955083191526,150854.0,130114.0,214495.0,tokens de entrada
+incremental,6,tokens_in,10,206379.0,65599.16347874499,218571.5,112833.0,334601.0,tokens de entrada
+incremental,7,tokens_in,10,152313.8,63681.61267639716,159426.5,71303.0,250480.0,tokens de entrada
+incremental,8,tokens_in,10,190827.9,93776.28342964855,168403.5,84610.0,405409.0,tokens de entrada
+incremental,9,tokens_in,10,165468.5,75149.46511268208,150736.0,84060.0,292690.0,tokens de entrada
+incremental,10,tokens_in,10,168857.6,86907.35155734014,137247.5,73333.0,326393.0,tokens de entrada
+incremental,1,tokens_out,10,15109.0,7792.954039814855,12956.5,5750.0,30365.0,tokens de saída
+incremental,2,tokens_out,10,12904.0,4273.692886589873,12219.0,8968.0,24123.0,tokens de saída
+incremental,3,tokens_out,10,14538.0,4870.063015791252,14790.0,8345.0,22503.0,tokens de saída
+incremental,4,tokens_out,10,14916.5,6232.301558992651,14359.5,8530.0,27133.0,tokens de saída
+incremental,5,tokens_out,10,12165.3,3393.657680962468,12457.0,6616.0,16142.0,tokens de saída
+incremental,6,tokens_out,10,10679.2,3754.9228369050556,10657.0,4137.0,17288.0,tokens de saída
+incremental,7,tokens_out,10,12838.0,5128.001971745158,10922.0,7909.0,24654.0,tokens de saída
+incremental,8,tokens_out,10,13648.9,3206.397717411585,14443.5,7986.0,20123.0,tokens de saída
+incremental,9,tokens_out,10,12025.6,5254.498077309045,11848.5,5302.0,22357.0,tokens de saída
+incremental,10,tokens_out,10,12831.5,5757.321778010636,12113.0,5729.0,23970.0,tokens de saída
+incremental,1,cost_usd,10,0.44602,0.29109945150526595,0.39265,0.1799,1.2235,custo (USD)
+incremental,2,cost_usd,10,0.41264,0.2010947935676108,0.39565,0.1545,0.8323,custo (USD)
+incremental,3,cost_usd,10,0.49945000000000006,0.2447488338412804,0.4702,0.2052,1.0495,custo (USD)
+incremental,4,cost_usd,10,0.45761,0.20671545365012695,0.4151,0.2576,0.9335,custo (USD)
+incremental,5,cost_usd,10,0.4034,0.2318070797499986,0.36545,0.2059,0.9951,custo (USD)
+incremental,6,cost_usd,10,0.50019,0.2522113199063216,0.40080000000000005,0.1461,0.9405,custo (USD)
+incremental,7,cost_usd,10,0.60061,0.41600700701897914,0.51495,0.1622,1.3701,custo (USD)
+incremental,8,cost_usd,10,0.4816,0.17085546198143295,0.45055,0.2178,0.7,custo (USD)
+incremental,9,cost_usd,10,0.5696100000000001,0.3472924622466393,0.47909999999999997,0.1964,1.4188,custo (USD)
+incremental,10,cost_usd,10,0.46088000000000007,0.20394646247374715,0.52325,0.1771,0.7406,custo (USD)
+incremental,1,duration_s,10,247.10999999999999,114.42671065407373,209.85,125.9,445.4,duração (s)
+incremental,2,duration_s,10,206.32,106.89917160057364,199.95,65.9,437.2,duração (s)
+incremental,3,duration_s,10,189.82999999999998,89.48817488609568,162.89999999999998,106.1,363.2,duração (s)
+incremental,4,duration_s,10,240.78000000000003,49.63929447076736,234.55,178.7,322.6,duração (s)
+incremental,5,duration_s,10,242.19,78.51140681455148,205.35,172.0,399.8,duração (s)
+incremental,6,duration_s,10,187.5,79.86413462875561,179.15,46.6,299.1,duração (s)
+incremental,7,duration_s,10,173.54000000000002,47.9915548126265,187.15,106.4,229.6,duração (s)
+incremental,8,duration_s,10,190.32,71.64113963979698,189.85,102.5,362.0,duração (s)
+incremental,9,duration_s,10,174.59,42.60953075441116,164.55,107.3,239.5,duração (s)
+incremental,10,duration_s,10,209.33,108.55786014840197,205.5,78.8,484.3,duração (s)
+incremental,1,turns,10,21.1,9.620002310002032,20.0,9.0,38.0,turnos do agente
+incremental,2,turns,10,23.7,7.916929820187733,23.5,11.0,33.0,turnos do agente
+incremental,3,turns,10,22.4,5.561774297230456,21.0,12.0,33.0,turnos do agente
+incremental,4,turns,10,24.9,9.456919865015953,25.5,11.0,37.0,turnos do agente
+incremental,5,turns,10,24.2,10.09730437074943,23.5,9.0,39.0,turnos do agente
+incremental,6,turns,10,23.0,11.547005383792516,23.0,8.0,39.0,turnos do agente
+incremental,7,turns,10,21.2,9.065195959149355,21.5,9.0,33.0,turnos do agente
+incremental,8,turns,10,23.9,10.246408584908611,22.0,8.0,39.0,turnos do agente
+incremental,9,turns,10,26.3,10.478019320887364,28.5,8.0,38.0,turnos do agente
+incremental,10,turns,10,29.7,9.832485839185214,34.5,8.0,38.0,turnos do agente

@@ -30,5 +30,5 @@ def test_cadeias_necessarias_escolhe_o_menor_k():
 
 def test_estimativa_do_piloto_aponta_efeito_positivo():
     from analysis.synthetic import gerar
-    par = power.estimar_parametros_do_piloto(gerar(10, parametros=Parametros(inclinacao_extra_inc=0.2), seed=5))
+    par = power.estimar_parametros_do_piloto(gerar(10, parametros=Parametros(inclinacao_extra_inc=0.2), seed=5, modos=("incremental", "regenerado")))
     assert par.inclinacao_extra_inc > 0
