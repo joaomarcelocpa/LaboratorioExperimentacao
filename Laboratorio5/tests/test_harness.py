@@ -591,6 +591,8 @@ def test_descartar_cadeia_guarda_tudo_e_permite_refazer_do_zero(tmp_path, env_fa
 
 
 def test_agente_que_termina_sem_resultado_nao_censura_a_cadeia(tmp_path, env_fake, monkeypatch):
+    from harness import executar
+    monkeypatch.setattr(executar, "ESPERAS_INFRA", ())   # sem reintento automatico: o harness para e pede ajuda
     monkeypatch.setenv("FAKE_CLAUDE_MODO", "sem_resultado")
     ctx = contexto(tmp_path / "cadeia", ["P1", "P2"])
     with pytest.raises(ErroDeInfra) as e:
@@ -600,3 +602,40 @@ def test_agente_que_termina_sem_resultado_nao_censura_a_cadeia(tmp_path, env_fak
     assert [l["step"] for l in linhas] == ["0"]               # nenhuma linha de falha: o passo pode ser refeito
     monkeypatch.setenv("FAKE_CLAUDE_MODO", "ok")
     assert rodar_cadeia(ctx, 1, "incremental") == "completa"  # rede voltou: continua do mesmo passo
+
+
+def test_agente_sem_resultado_e_refeito_automaticamente_depois_da_espera(tmp_path, env_fake, monkeypatch):
+    from harness import executar
+    monkeypatch.setattr(executar, "ESPERAS_INFRA", (0, 0))
+    monkeypatch.setattr(executar, "rede_ok", lambda *a, **k: True)
+    monkeypatch.setenv("FAKE_CLAUDE_MODO", "sem_resultado_primeira")
+    monkeypatch.setenv("FAKE_CLAUDE_ESTADO", str(tmp_path / "estado"))
+    ctx = contexto(tmp_path / "cadeia", ["P1"])
+    assert rodar_cadeia(ctx, 1, "incremental") == "completa"
+    linhas = csvpassos.da_cadeia(ctx.saida, 1, "incremental")
+    assert [(l["step"], l["status"], l["retry"]) for l in linhas] == [("0", "ok", "0"), ("1", "ok", "0")]  # sem gastar a retentativa
+    eventos = [json.loads(l) for l in ctx.log.read_text(encoding="utf-8").splitlines()]
+    assert sum(1 for e in eventos if e["evento"] == "reintento_por_infra") == 1
+    assert list((ctx.cfg.resultados / "transcripts" / "interrompidos").glob("incremental-c01-p01-t1*"))
+
+
+def test_medicao_suspeita_e_repetida_sem_chamar_o_agente(tmp_path, env_fake, monkeypatch):
+    from harness import executar
+    monkeypatch.setattr(executar, "ESPERA_ENTRE_MEDICOES_S", 0)
+
+    class Doente(MedidorFalso):
+        rodadas = 0
+
+        def aceitacao(self, pedido):
+            Doente.rodadas += 1
+            falhou = Doente.rodadas <= 2          # a 1a medicao (2 rodadas) sai toda quebrada, a seguinte sai boa
+            return {f"{pedido}Test.x": not falhou, f"{pedido}Test.y": not falhou}
+    ctx = contexto(tmp_path, ["P1"])
+    ctx.medidor = Doente()
+    assert rodar_cadeia(ctx, 1, "incremental") == "completa"
+    linha = csvpassos.da_cadeia(ctx.saida, 1, "incremental")[1]
+    assert linha["acc_failed"] == "0"               # vale a medicao boa
+    eventos = [json.loads(l) for l in ctx.log.read_text(encoding="utf-8").splitlines()]
+    assert [e["motivo"] for e in eventos if e["evento"] == "medicao_suspeita"] == ["2 de 2 testes de aceitação falharam"]
+    assert sum(1 for e in eventos if e["evento"] == "tentativa") == 1          # o agente rodou uma vez so
+    assert [e for e in eventos if e["evento"] == "medicao" and e["passo"] == 1][0]["detalhe"]["medicoes"] == 2

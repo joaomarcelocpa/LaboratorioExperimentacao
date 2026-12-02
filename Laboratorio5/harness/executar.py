@@ -57,6 +57,29 @@ def versao_do_claude(cfg: Config) -> str:
     return saida[0]
 
 
+# Resiliencia a falhas de infraestrutura (rede instavel, Docker travado). Valem para a espera entre tentativas e para
+# a conferencia da medicao; nada disso muda o que e medido quando o ambiente esta saudavel.
+ESPERAS_INFRA = (60, 120, 240, 480, 900)   # segundos antes de refazer o passo cujo agente terminou sem resultado
+ESPERA_MAXIMA_REDE_S = 1800                # quanto esperar a rede voltar antes de tentar de qualquer jeito
+MAX_MEDICOES = 3                           # a medicao suspeita e repetida ate 3 vezes (so a medicao, nunca o agente)
+ESPERA_ENTRE_MEDICOES_S = 30
+LIMITE_FLAKY_SUSPEITO = 5
+SERVICOS_DA_REDE = ("https://api.anthropic.com", "https://repo.maven.apache.org/maven2/")
+
+
+def rede_ok(timeout: float = 8.0) -> bool:
+    """Verdadeiro se o agente (API) e o Maven Central (dentro do container do agente) seriam alcancaveis."""
+    import urllib.request
+    for url in SERVICOS_DA_REDE:
+        try:
+            urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=timeout)
+        except urllib.error.HTTPError:
+            continue  # o servidor respondeu (qualquer status): ha rede
+        except Exception:  # noqa: BLE001
+            return False
+    return True
+
+
 FASES = ("agente", "build", "subir", "regressao_1", "regressao_2", "aceitacao_1", "aceitacao_2", "metricas", "qualidade", "gravar")
 
 
@@ -174,6 +197,50 @@ def _medir_estado(ctx: Contexto, ws: Path, pedido: str | None, build_ok: int) ->
     return {"medidas": medidas, "detalhe": {**(produto.get("detalhe") or {}), "testes": nomes}}
 
 
+def _medicao_suspeita(m: dict) -> str | None:
+    """Resultado que parece sintoma de ambiente doente, e nao do codigo: aplicacao fora do ar, muitos instaveis ou uma
+    suite inteira falhando (>= 50%)."""
+    if m.get("boot_ok") == 0:
+        return "a aplicação não respondeu em /health"
+    if (m.get("flaky") or 0) >= LIMITE_FLAKY_SUSPEITO:
+        return f"{m['flaky']} testes instáveis"
+    for prefixo, nome in (("reg", "regressão"), ("acc", "aceitação")):
+        total = m.get(f"{prefixo}_total") or 0
+        falhos = m.get(f"{prefixo}_failed") or 0
+        if total and falhos / total >= 0.5:
+            return f"{falhos} de {total} testes de {nome} falharam"
+    return None
+
+
+def _medir_com_guarda(ctx: Contexto, ws: Path, pedido: str | None, build_ok: int, chain: int, modo: str, passo: int) -> dict:
+    """Mede o estado do workspace e, se o resultado parecer sintoma de ambiente doente, repete SO A MEDICAO (ate
+    MAX_MEDICOES vezes, com espera). Nunca chama o agente de novo. Todas as medicoes ficam no log (`medicao_suspeita`)."""
+    for n in range(1, MAX_MEDICOES + 1):
+        medido = _medir_estado(ctx, ws, pedido, build_ok)
+        motivo = _medicao_suspeita(medido["medidas"])
+        medido["detalhe"]["medicoes"] = n
+        if not motivo or n == MAX_MEDICOES:
+            medido["detalhe"]["medicao_suspeita"] = motivo
+            return medido
+        ctx.registrar(evento="medicao_suspeita", chain=chain, modo=modo, passo=passo, pedido=pedido, medicao_n=n,
+                      motivo=motivo, medidas=medido["medidas"])
+        ctx.fase("aguardando_ambiente")
+        time.sleep(ESPERA_ENTRE_MEDICOES_S)
+    return medido  # inalcancavel
+
+
+def esperar_rede(ctx: Contexto, segundos: int) -> None:
+    """Espera `segundos` e depois ate a rede voltar (no maximo ESPERA_MAXIMA_REDE_S), respeitando PARAR."""
+    ctx.fase("aguardando_rede")
+    fim = time.monotonic() + segundos
+    while time.monotonic() < fim and not parada_pedida(ctx):
+        time.sleep(min(5, max(0.0, fim - time.monotonic())))
+    limite = time.monotonic() + ESPERA_MAXIMA_REDE_S
+    while not rede_ok() and time.monotonic() < limite and not parada_pedida(ctx):
+        ctx._escrever("executando", "sem rede: aguardando a conexão voltar")
+        time.sleep(15)
+
+
 def _ws_do_passo(ctx: Contexto, base: Path, modo: str, passo: int) -> Path:
     return base / ("ws" if modo == "incremental" else f"ws-p{passo}")
 
@@ -286,7 +353,7 @@ def _rodar_cadeia(ctx: Contexto, chain: int, modo: str) -> str:
         ctx.fase("build")
         if not ctx.medidor.construir(ws0):
             raise ErroDeInfra("a semente nao compila: nao ha linha-base valida")
-        medido = _medir_estado(ctx, ws0, None, 1)
+        medido = _medir_com_guarda(ctx, ws0, None, 1, chain, modo, 0)
         linha = _linha_base(ctx, chain, modo, 0, "P0", "semente", versao)
         linha.update(medido["medidas"], timestamp=ctx.agora(), run_ok=1, retry=0, status="ok")
         csvpassos.anexar(ctx.saida, linha)
@@ -314,9 +381,21 @@ def _rodar_cadeia(ctx: Contexto, chain: int, modo: str) -> str:
         for tentativa in (1, 2):
             transcript = cfg.resultados / "transcripts" / f"{modo}-c{chain:02d}-p{passo:02d}-t{tentativa}.jsonl"
             workspace.verificar_isolamento(ws)
-            _arquivar_transcript_antigo(ctx, transcript)
-            ctx.fase("agente", tentativa)
-            res = agente.executar(cfg, ws, prompt, transcript)
+            infra = 0
+            while True:
+                _arquivar_transcript_antigo(ctx, transcript)
+                ctx.fase("agente", tentativa)
+                res = agente.executar(cfg, ws, prompt, transcript)
+                if res.motivo != "sem_resultado" or infra >= len(ESPERAS_INFRA) or parada_pedida(ctx):
+                    break
+                # o agente terminou sem resultado: ambiente (rede, Docker), nao o agente. Espera e refaz o MESMO
+                # passo, sem gastar a nova tentativa nem censurar a cadeia; a tentativa interrompida fica arquivada.
+                ctx.registrar(evento="reintento_por_infra", chain=chain, modo=modo, passo=passo, pedido=pedido,
+                              tentativa=tentativa, reintento=infra + 1, espera_s=ESPERAS_INFRA[infra],
+                              duration_s=res.duration_s)
+                workspace.restaurar(ws, base_commit, cfg.work_root)
+                esperar_rede(ctx, ESPERAS_INFRA[infra])
+                infra += 1
             if res.motivo in ("autenticacao", "limite_de_uso", "sem_resultado"):
                 # nao e dado sobre o agente: nao grava linha, nao censura, nao usa a nova tentativa
                 ctx.registrar(evento="interrompido", chain=chain, modo=modo, passo=passo, pedido=pedido,
@@ -364,7 +443,7 @@ def _rodar_cadeia(ctx: Contexto, chain: int, modo: str) -> str:
             ctx.registrar(evento="cadeia_censurada", chain=chain, modo=modo, passo=passo, motivo=res.motivo)
             ctx.fim_passo()
             return "censurada"
-        medido = _medir_estado(ctx, ws, pedido, build_ok)
+        medido = _medir_com_guarda(ctx, ws, pedido, build_ok, chain, modo, passo)
         linha.update(medido["medidas"], status="ok")
         registrar_qualidade(ctx, ws, chain, modo, passo, pedido)
         ctx.fase("gravar")
