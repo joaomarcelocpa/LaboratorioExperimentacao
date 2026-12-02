@@ -75,8 +75,14 @@ def gerar(
     passos: int = PASSO_MAX,
     parametros: Parametros | None = None,
     seed: int = 42,
+    modos: tuple[str, ...] = ("incremental",),
 ) -> pd.DataFrame:
-    """Gera o CSV por passo (todas as colunas do esquema, na ordem) para n cadeias × 2 modos."""
+    """Gera o CSV por passo (todas as colunas do esquema, na ordem) para n cadeias em cada modo de `modos`.
+
+    O desenho da coleta tem só o modo incremental (docs/s02/escopo-da-coleta.md); o regenerado continua
+    disponível aqui (`modos=("incremental", "regenerado")`) só para a simulação de poder antiga.
+    No incremental, a inclinação total por passo é `inclinacao_regen + inclinacao_extra_inc`.
+    """
     par = parametros or Parametros()
     rng = np.random.default_rng(seed)
     linhas: list[dict] = []
@@ -86,7 +92,7 @@ def gerar(
     for cadeia in range(1, n_cadeias + 1):
         u_comum = rng.normal(0, par.sd_cadeia)
         ordem = ORDENS["B" if par.duas_ordens and cadeia % 2 == 0 else "A"]
-        for modo in ("incremental", "regenerado"):
+        for modo in modos:
             u = u_comum if par.cadeia_compartilhada else rng.normal(0, par.sd_cadeia)
             viol = 0
             ccn = 6

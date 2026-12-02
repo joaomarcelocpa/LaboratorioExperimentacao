@@ -35,7 +35,8 @@ def comando_roda_testes(comando: str) -> bool:
 # Falhas que nao dizem nada sobre o agente: credencial invalida ou limite do plano. Nao podem virar dado censurado.
 _AUTENTICACAO = re.compile(r"\b401\b|authenticat|invalid (api key|x-api-key)|oauth (access )?token|not logged in|please run /login",
                            re.IGNORECASE)
-_LIMITE = re.compile(r"usage limit|rate limit|credit balance|quota|limit reached|overloaded_error|\b429\b", re.IGNORECASE)
+_LIMITE = re.compile(r"usage limit|rate limit|session limit|weekly limit|hit your .{0,20}limit|credit balance|quota|"
+                     r"limit reached|overloaded_error|\b429\b", re.IGNORECASE)
 
 
 def classificar_mensagem(mensagem: str | None) -> str | None:
@@ -52,7 +53,7 @@ def classificar_mensagem(mensagem: str | None) -> str | None:
 @dataclass
 class Resultado:
     ok: bool
-    motivo: str  # "ok" | "tempo_esgotado" | "erro_do_agente" | "sem_resultado" | "falha_ao_iniciar" | "autenticacao" | "limite_de_uso"
+    motivo: str  # "ok" | "tempo_esgotado" | "erro_do_agente" | "sem_resultado" (infra) | "falha_ao_iniciar" | "autenticacao" | "limite_de_uso"
     mensagem: str | None = None
     tokens_in: int | None = None
     tokens_out: int | None = None
@@ -169,7 +170,9 @@ def executar(cfg: Config, workspace: Path, prompt: str, transcript: Path) -> Res
     r.comandos_de_teste = [c for c in lido["comandos"] if comando_roda_testes(c)]
     r.agent_ran_tests = 1 if r.comandos_de_teste else 0
     if final is None:
-        if motivo == "ok":
+        # o processo terminou sem o evento final (container morto, rede caiu, Docker travou): nao e uma resposta do
+        # agente, e falha de infraestrutura. Tempo esgotado continua sendo tempo esgotado.
+        if motivo in ("ok", "erro_do_agente"):
             r.motivo = "sem_resultado"
         return r
     uso = final.get("usage") or {}
@@ -184,4 +187,6 @@ def executar(cfg: Config, workspace: Path, prompt: str, transcript: Path) -> Res
     elif motivo == "ok":
         r.mensagem = str(final.get("result") or "")[:500]
         r.motivo = classificar_mensagem(r.mensagem) or "erro_do_agente"
+        if r.motivo == "erro_do_agente" and final.get("api_error_status") == 429:
+            r.motivo = "limite_de_uso"  # limite do plano com texto novo: nao e falha do agente, nao censura
     return r

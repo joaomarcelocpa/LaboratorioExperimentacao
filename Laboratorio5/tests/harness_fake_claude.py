@@ -2,7 +2,7 @@
 """Claude Code falso para testar o harness SEM gastar o plano. Imita --version, --help e `-p ... stream-json`.
 
 Controle por variaveis de ambiente:
-  FAKE_CLAUDE_MODO        ok (padrao) | erro | sem_resultado | dormir | primeira_falha | cache | auth | limite
+  FAKE_CLAUDE_MODO        ok (padrao) | erro | sem_resultado | dormir | primeira_falha | cache | auth | limite | sem_resultado_primeira
   FAKE_CLAUDE_ESTADO      pasta para contadores (modo primeira_falha)
   FAKE_CLAUDE_PROMPTS     arquivo onde cada prompt recebido e acrescentado (separado por \\x00)
   FAKE_CLAUDE_TESTES      1 = o transcript inclui um `mvn test` do agente
@@ -34,6 +34,13 @@ def main() -> int:
             f.write(prompt + "\x00")
 
     modo = os.environ.get("FAKE_CLAUDE_MODO", "ok")
+    if modo == "sem_resultado_primeira":
+        estado = Path(os.environ["FAKE_CLAUDE_ESTADO"])
+        estado.mkdir(parents=True, exist_ok=True)
+        contador = estado / "chamadas_sr"
+        n = int(contador.read_text()) + 1 if contador.exists() else 1
+        contador.write_text(str(n))
+        modo = "sem_resultado" if n == 1 else "ok"
     if modo == "primeira_falha":
         estado = Path(os.environ["FAKE_CLAUDE_ESTADO"])
         estado.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,12 @@
+chain,mode,passo,request_id,commit,prod_cbo_max,prod_cbo_medio,prod_classes_deus,prod_classes_grandes,prod_classes_lcom4_ge2,prod_gini_loc,prod_lcom4_max,prod_lcom4_medio,prod_loc_maxima_classe,prod_loc_tipos,prod_metodos_longos,prod_metodos_max,prod_metodos_muitos_parametros,prod_params_construtor_max,prod_pior_classe,prod_tcc_medio,prod_tipos,prod_wmc_max,prod_wmc_medio,teste_asserc_por_teste,teste_asserc_total,teste_classes,teste_com_sleep,teste_desabilitados,teste_loc,teste_metodos,teste_razao_loc,teste_sem_asserc,tipos_prod_citados_em_teste
+6,incremental,0,P0,373ff27794,10,2.2143,0,0,1,0.4595,6,2.25,47,281,0,6,0,7,Tarefa,0.75,22,13,3.4286,1.722,62,4,1,0,360,36,1.2811,4,0.4
+6,incremental,1,P2,2aee8693e7,11,2.5333,0,0,2,0.4963,6,2.2,74,377,0,7,0,7,TarefaController,0.72,23,15,5.0,1.821,71,4,1,0,398,39,1.0557,5,0.3636
+6,incremental,2,P1,8779addf17,11,2.3636,0,0,3,0.47,6,2.0,74,494,0,7,0,7,TarefaController,0.6571,34,15,4.1364,1.821,71,4,1,0,398,39,0.8057,5,0.2353
+6,incremental,3,P4,0ad71bfdc4,11,2.1875,0,0,4,0.568,6,2.0,110,786,1,7,0,7,LeitorCsv,0.5333,46,33,4.7188,1.941,99,7,2,0,625,51,0.7952,5,0.3333
+6,incremental,4,P3,cb2bc15380,12,2.4545,0,0,4,0.5639,6,2.0,110,821,1,7,1,8,LeitorCsv,0.5333,47,33,4.7879,2.105,120,7,2,0,687,57,0.8368,6,0.3636
+6,incremental,5,P6,3f9ac5dd67,12,2.3714,0,0,4,0.5673,6,2.0,110,849,1,8,1,8,LeitorCsv,0.5333,49,33,4.7143,2.167,130,7,2,0,722,60,0.8504,6,0.3636
+6,incremental,6,P5,dd07dab689,12,2.4878,0,0,4,0.55,6,2.0,110,981,1,8,1,8,LeitorCsv,0.5418,58,33,4.5122,2.182,144,8,2,0,825,66,0.841,6,0.3571
+6,incremental,7,P8,d5d60e5b30,12,2.5111,0,0,4,0.5468,6,2.0,110,1077,1,8,1,8,LeitorCsv,0.5484,63,33,4.4444,2.246,155,9,2,0,898,69,0.8338,6,0.375
+6,incremental,8,P7,f1297445f3,14,2.5106,0,0,4,0.5676,6,1.8889,128,1153,1,9,1,8,TarefaRepositorioJpa,0.5568,65,33,4.617,2.246,155,9,2,0,943,69,0.8179,6,0.3939
+6,incremental,9,P10,f0f1aa6f7c,14,2.4898,0,0,4,0.5564,6,1.8889,128,1203,1,9,1,8,TarefaRepositorioJpa,0.5568,68,33,4.5102,2.608,193,10,3,0,1070,74,0.8894,6,0.4
+6,incremental,10,P9,fbc0b057be,14,2.6607,0,0,6,0.5442,6,1.7692,128,1453,1,10,1,8,TarefaRepositorioJpa,0.5111,79,33,4.8393,2.65,212,12,3,0,1237,80,0.8513,6,0.4

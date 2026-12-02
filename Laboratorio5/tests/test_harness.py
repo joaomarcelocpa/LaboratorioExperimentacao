@@ -165,7 +165,7 @@ def test_executar_le_tokens_custo_turnos_e_grava_transcript(tmp_path, env_fake, 
         agente.executar(cfg, ws, "pedido", tmp_path / "t" / "um.jsonl")
 
 
-@pytest.mark.parametrize("modo,motivo", [("erro", "erro_do_agente"), ("sem_resultado", "erro_do_agente")])
+@pytest.mark.parametrize("modo,motivo", [("erro", "erro_do_agente"), ("sem_resultado", "sem_resultado")])
 def test_falhas_do_agente(tmp_path, env_fake, monkeypatch, modo, motivo):
     monkeypatch.setenv("FAKE_CLAUDE_MODO", modo)
     ws = tmp_path / "ws"
@@ -412,6 +412,9 @@ def test_falha_de_credencial_ou_limite_nao_censura_nem_grava_linha(tmp_path, env
 def test_classificar_mensagem():
     assert agente.classificar_mensagem("API Error: 401 OAuth access token is invalid.") == "autenticacao"
     assert agente.classificar_mensagem("Claude AI usage limit reached") == "limite_de_uso"
+    # texto real da coleta (maquina C, inc-06, P8): censurou a cadeia por engano antes desta regra
+    assert agente.classificar_mensagem("You've hit your session limit · resets 8:20am (UTC)") == "limite_de_uso"
+    assert agente.classificar_mensagem("You've hit your weekly limit") == "limite_de_uso"
     assert agente.classificar_mensagem("ordinary failure") is None
 
 
@@ -561,3 +564,78 @@ def test_consolidar_junta_as_maquinas(tmp_path):
                                {"chain": 1, "mode": "incremental", "passo": 0, "request_id": "P0", "commit": m, "prod_loc_tipos": 1})
     assert qualidade.consolidar(tmp_path, tmp_path / "saida.csv") == 2
     assert "maquina" in (tmp_path / "saida.csv").read_text(encoding="utf-8").splitlines()[0]
+
+
+def test_descartar_cadeia_guarda_tudo_e_permite_refazer_do_zero(tmp_path, env_fake):
+    from harness import descartar
+    ctx = contexto(tmp_path, ["P1", "P2"])
+    assert rodar_cadeia(ctx, 1, "incremental") == "completa"
+    assert rodar_cadeia(ctx, 2, "incremental") == "completa"
+    antes = csvpassos.linhas(ctx.saida)
+    with pytest.raises(ValueError):
+        descartar.descartar_cadeia(ctx.cfg, ctx.cfg.resultados, 1, "incremental", "curto")
+    info = descartar.descartar_cadeia(ctx.cfg, ctx.cfg.resultados, 1, "incremental", "falha de infraestrutura na medicao do passo 2 (wifi)")
+    restantes = csvpassos.linhas(ctx.saida)
+    assert {l["chain_id"] for l in restantes} == {"2"}                # a outra cadeia nao foi tocada
+    dest = Path(info["destino"])
+    assert len(csvpassos.linhas(dest / "passos.csv")) == 3 and (dest / "passos-antes-do-descarte.csv").exists()
+    assert list((dest / "transcripts").glob("incremental-c01-*"))
+    assert not any(ctx.cfg.resultados.joinpath("transcripts").glob("incremental-c01-*"))
+    assert not (ctx.cfg.work_root / "incremental-c01").exists() and list(ctx.cfg.work_root.glob("incremental-c01.descartado-*"))
+    assert (dest / "motivo.json").exists()
+    eventos = [json.loads(l) for l in ctx.log.read_text(encoding="utf-8").splitlines()]
+    assert any(e["evento"] == "cadeia_descartada" and e["chain"] == 1 for e in eventos)
+    # refaz do zero com o mesmo chain_id
+    assert rodar_cadeia(ctx, 1, "incremental") == "completa"
+    assert len([l for l in csvpassos.linhas(ctx.saida) if l["chain_id"] == "1"]) == len([l for l in antes if l["chain_id"] == "1"])
+
+
+def test_agente_que_termina_sem_resultado_nao_censura_a_cadeia(tmp_path, env_fake, monkeypatch):
+    from harness import executar
+    monkeypatch.setattr(executar, "ESPERAS_INFRA", ())   # sem reintento automatico: o harness para e pede ajuda
+    monkeypatch.setenv("FAKE_CLAUDE_MODO", "sem_resultado")
+    ctx = contexto(tmp_path / "cadeia", ["P1", "P2"])
+    with pytest.raises(ErroDeInfra) as e:
+        rodar_cadeia(ctx, 1, "incremental")
+    assert "sem resultado" in str(e.value) and "NAO conta como falha do agente" in str(e.value)
+    linhas = csvpassos.da_cadeia(ctx.saida, 1, "incremental")
+    assert [l["step"] for l in linhas] == ["0"]               # nenhuma linha de falha: o passo pode ser refeito
+    monkeypatch.setenv("FAKE_CLAUDE_MODO", "ok")
+    assert rodar_cadeia(ctx, 1, "incremental") == "completa"  # rede voltou: continua do mesmo passo
+
+
+def test_agente_sem_resultado_e_refeito_automaticamente_depois_da_espera(tmp_path, env_fake, monkeypatch):
+    from harness import executar
+    monkeypatch.setattr(executar, "ESPERAS_INFRA", (0, 0))
+    monkeypatch.setattr(executar, "rede_ok", lambda *a, **k: True)
+    monkeypatch.setenv("FAKE_CLAUDE_MODO", "sem_resultado_primeira")
+    monkeypatch.setenv("FAKE_CLAUDE_ESTADO", str(tmp_path / "estado"))
+    ctx = contexto(tmp_path / "cadeia", ["P1"])
+    assert rodar_cadeia(ctx, 1, "incremental") == "completa"
+    linhas = csvpassos.da_cadeia(ctx.saida, 1, "incremental")
+    assert [(l["step"], l["status"], l["retry"]) for l in linhas] == [("0", "ok", "0"), ("1", "ok", "0")]  # sem gastar a retentativa
+    eventos = [json.loads(l) for l in ctx.log.read_text(encoding="utf-8").splitlines()]
+    assert sum(1 for e in eventos if e["evento"] == "reintento_por_infra") == 1
+    assert list((ctx.cfg.resultados / "transcripts" / "interrompidos").glob("incremental-c01-p01-t1*"))
+
+
+def test_medicao_suspeita_e_repetida_sem_chamar_o_agente(tmp_path, env_fake, monkeypatch):
+    from harness import executar
+    monkeypatch.setattr(executar, "ESPERA_ENTRE_MEDICOES_S", 0)
+
+    class Doente(MedidorFalso):
+        rodadas = 0
+
+        def aceitacao(self, pedido):
+            Doente.rodadas += 1
+            falhou = Doente.rodadas <= 2          # a 1a medicao (2 rodadas) sai toda quebrada, a seguinte sai boa
+            return {f"{pedido}Test.x": not falhou, f"{pedido}Test.y": not falhou}
+    ctx = contexto(tmp_path, ["P1"])
+    ctx.medidor = Doente()
+    assert rodar_cadeia(ctx, 1, "incremental") == "completa"
+    linha = csvpassos.da_cadeia(ctx.saida, 1, "incremental")[1]
+    assert linha["acc_failed"] == "0"               # vale a medicao boa
+    eventos = [json.loads(l) for l in ctx.log.read_text(encoding="utf-8").splitlines()]
+    assert [e["motivo"] for e in eventos if e["evento"] == "medicao_suspeita"] == ["2 de 2 testes de aceitação falharam"]
+    assert sum(1 for e in eventos if e["evento"] == "tentativa") == 1          # o agente rodou uma vez so
+    assert [e for e in eventos if e["evento"] == "medicao" and e["passo"] == 1][0]["detalhe"]["medicoes"] == 2

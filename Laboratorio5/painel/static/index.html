@@ -255,7 +255,8 @@ function telaExec(){const r=$('#aba-exec');
      h('div',{class:'bar'},h('i',{style:`width:${c.passos_gravados/c.total_passos*100}%`})),
      c.problemas.map(p=>h('div',{class:p.gravidade==='grave'?'erro':'aviso',style:'padding:6px 10px;margin:4px 0;font-size:13px'},p.texto)),
      c.acoes.map(a=>h('small',{},'→ '+a)),
-     h('small',{style:'color:var(--mut)'},c.bundle?'workspace arquivado (bundle)':''))) ));
+     h('small',{style:'color:var(--mut)'},c.bundle?'workspace arquivado (bundle)':''),
+     c.estado!=='nao_iniciada'?h('div',{style:'margin-top:6px'},h('button',{class:'b s',disabled:travado,title:travado?'pare a coleta antes':'',onclick:()=>descartarCadeia(c)},'Descartar e refazer esta cadeia…')):'')) ));
  // controles
  const rodando=COL.rodando,pausada=COL.pausa_pedida||(COL.estado==='pausada');
  const temDados=DIAG.cadeias.some(c=>c.estado==='em_andamento'||c.passos_gravados>0);
@@ -280,6 +281,13 @@ function telaExec(){const r=$('#aba-exec');
  r.replaceChildren(h('h2',{},'Executar'),h('p',{class:'sub'},'Escolha sua máquina, confira o diagnóstico e inicie. A coleta roda separada do painel: pode fechá-lo e voltar depois.'),idCard,diag,ctrl);
 }
 
+function descartarCadeia(c){const motivo=h('textarea',{rows:4,style:'width:100%',placeholder:'Por que descartar? (ex.: o Wi-Fi do computador falhou durante a medição do passo 5; nada a ver com o agente)'});
+ return agir(async()=>{
+  const ok=await confirmar(`Descartar a cadeia ${c.cadeia_id} e refazer do zero?`,[h('p',{},'Nada é apagado: as linhas do CSV, os transcripts, as métricas e o workspace vão para results/raw/maquina-'+ID.maquina+'/descartadas/. A cadeia volta a "não iniciada" e a coleta a executa de novo, com o mesmo número.'),
+    h('p',{},h('b',{},'Isto é um desvio do protocolo:'),' registre em docs/s02/desvios.md. Refazer consome o limite do plano outra vez.'),motivo]);
+  if(!ok)return;
+  const d=await api('/api/coleta/descartar',{cadeia:c.chain,modo:c.modo,motivo:motivo.value,confirmo:true});
+  avisar(`Cadeia descartada (${d.linhas_descartadas} linhas guardadas). Inicie a coleta para refazê-la.`,'aviso');renderizar('exec')})}
 /* ============ 3. acompanhar ao vivo ============ */
 function chaveDoPasso(){return COL&&COL.progresso&&COL.progresso.passo!=null?COL.progresso.passo:null}
 async function telaAoVivo(){const r=$('#aba-aovivo');

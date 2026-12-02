@@ -1,5 +1,7 @@
 # Simulação de poder (S01)
 
+> **Substituída por `docs/s02/simulacao-de-poder.md` (issue #122).** O desenho mudou para um modo só e 10 cadeias, e `analysis/power.py` foi reescrito. Este texto fica como registro do desenho antigo; os números e comandos abaixo não valem mais.
+
 Base: PLANEJAMENTO.pdf, seção 3.9 ("simulação de poder reaproveitando o Lab04, para definir o número de cadeias") e 4.1 (10 a 15 cadeias por modo, número final pela simulação). Código: `analysis/power.py`. Resultados: `results/power/`.
 
 > **Estes números são provisórios.** Os parâmetros do processo gerador são **suposições** de trabalho, não medidas. Assim que o piloto existir, rode `python -m analysis.power --piloto data/pilot/passos.csv` para trocar as suposições por estimativas do piloto e atualize este documento.

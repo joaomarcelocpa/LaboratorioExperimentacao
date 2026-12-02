@@ -54,7 +54,8 @@ def principal() -> int:
         print(f"nao foi possivel chamar o claude: {e}")
         return 1
     try:
-        dados = json.loads(r.stdout)
+        # so o primeiro objeto JSON: o Claude Code pode escrever linhas de log (de servidores MCP, por exemplo) depois dele
+        dados, _ = json.JSONDecoder().raw_decode(r.stdout.lstrip())
     except json.JSONDecodeError:
         print(f"resposta inesperada: {(r.stdout + r.stderr)[:300]}")
         return 1

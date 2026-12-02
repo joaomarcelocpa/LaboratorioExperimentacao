@@ -121,6 +121,14 @@ def iniciar(m: str) -> dict:
     return {"pid": proc.pid}
 
 
+def descartar(m: str, chain: int, modo: str, motivo: str) -> dict:
+    from harness import descartar as d
+    from harness.config import Config
+    if modo not in ("incremental", "regenerado"):
+        raise ValueError("modo inválido")
+    return d.descartar_cadeia(Config.do_ambiente(), pasta(m), int(chain), modo, motivo)
+
+
 def pausar(m: str) -> None:
     if not diagnostico.processo_vivo(pasta(m)):
         raise RuntimeError("não há coleta rodando")

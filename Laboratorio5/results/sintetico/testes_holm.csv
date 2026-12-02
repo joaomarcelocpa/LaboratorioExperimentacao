@@ -1,19 +1,7 @@
 hipotese,teste,p,p_holm,rejeita_h0
-H1,GLMM: inclinação do passo (regenerado),0.1343171292934319,1.0,False
-H4,GLMM: interação modo × passo,5.057977403908523e-186,9.104359327035341e-185,True
-H4,log-rank: passo da 1ª regressão,0.831926639752141,1.0,False
-H2,crescimento files_touched: modo × passo,0.00037753770159503955,0.005285527822330553,True
-H2,crescimento dup_pct: modo × passo,1.1161278700555756e-90,1.8974173790944785e-89,True
-H5,GLMM: pedido que tensiona (regressão),4.6468682842127514e-14,7.434989254740402e-13,True
-H5,misto: pedido que tensiona (violações novas),0.0018448846824087202,0.022138616188904642,True
-H3,variância entre cadeias × passo (incremental),2.2082076449177507e-05,0.00033123114673766263,True
-Extra,"Wilcoxon pareado, passo 1",1.0,1.0,False
-Extra,"Wilcoxon pareado, passo 2",1.0,1.0,False
-Extra,"Wilcoxon pareado, passo 3",0.61328125,1.0,False
-Extra,"Wilcoxon pareado, passo 4",0.671875,1.0,False
-Extra,"Wilcoxon pareado, passo 5",0.15234375,1.0,False
-Extra,"Wilcoxon pareado, passo 6",0.0234375,0.234375,False
-Extra,"Wilcoxon pareado, passo 7",0.0283203125,0.2548828125,False
-Extra,"Wilcoxon pareado, passo 8",0.3828125,1.0,False
-Extra,"Wilcoxon pareado, passo 9",0.0009765625,0.0126953125,True
-Extra,"Wilcoxon pareado, passo 10",0.0048828125,0.0537109375,False
+H1,permutação: inclinação da taxa de regressão com o passo,0.0001,0.0004,True
+H2,crescimento files_touched: inclinação do passo,3.538986260824029e-06,1.7694931304120143e-05,True
+H2,crescimento dup_pct: inclinação do passo,0.0,0.0,True
+H3,variância de arch_violations entre cadeias × passo (Spearman),0.00039621717902223256,0.0011886515370666977,True
+H5,permutação: pedido que tensiona (testes que passam a falhar),0.1061,0.1061,False
+H5,permutação: pedido que tensiona (violações novas),0.001,0.002,True
