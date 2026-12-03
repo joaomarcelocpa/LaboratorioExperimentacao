@@ -72,7 +72,7 @@ O Holm é aplicado aos 6 juntos (`models.holm`), e o relatório mostra `p` e `p_
 ## 6. Decisões que o plano deixa para depois do piloto
 
 - Com uma cadeia só (o piloto), nenhum modelo misto é estimável: o piloto serve para estimar parâmetros e conferir o pipeline, não para concluir.
-- O poder com um modo e 10 cadeias (issue #122): com as máquinas A e C (após o D6), o poder de H1 é 0,71 (0,51 no pior caso do Holm), porque a regressão é rara (1 evento em 60 passos). Ver `docs/s02/simulacao-de-poder.md`; refazer quando a máquina B subir os dados.
+- O poder com um modo e 10 cadeias (issue #122): com as 10 cadeias (após o D6), o poder de H1 é 0,78 (0,61 no pior caso do Holm), porque a regressão é rara (2 eventos em 100 passos). Ver `docs/s02/simulacao-de-poder.md`.
 - Tratamento de outliers e dos dados censurados na S02, registrados como desvio se mudarem o protocolo.
 
 ## 7. Suposições que viram risco

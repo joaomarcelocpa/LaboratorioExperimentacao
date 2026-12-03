@@ -1,0 +1,6 @@
+termo,p,erro,desfecho,coef,erro_padrao,ic95_inf,ic95_sup,efeitos_aleatorios
+(não estimável),,arch_violations não varia nos dados (vale 0.0 em todos os passos),arch_violations,,,,,
+Intercept,8.531710872881163e-38,,files_touched,18.86666666666666,1.4681515735671504,15.989089582475046,21.744243750858274,intercepto+inclinação (powell)
+step,0.018070717072832143,,files_touched,-0.5593939393939393,0.2366136543570852,-1.0231567019338264,-0.09563117685405237,intercepto+inclinação (powell)
+Intercept,2.4341014823000106e-26,,dup_pct,1.2926818181818187,0.1217340505752409,1.0540830790543465,1.531280557309291,intercepto+inclinação (lbfgs)
+step,0.914140965893408,,dup_pct,-0.003700000000000238,0.03431745171349952,-0.07096220535845929,0.06356220535845883,intercepto+inclinação (lbfgs)

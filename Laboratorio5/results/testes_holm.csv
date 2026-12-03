@@ -1,0 +1,7 @@
+hipotese,teste,p,p_holm,rejeita_h0
+H1,permutação: inclinação da taxa de regressão com o passo,0.2002,1.0,False
+H2,crescimento files_touched: inclinação do passo,0.018070717072832143,0.10842430243699286,False
+H2,crescimento dup_pct: inclinação do passo,0.914140965893408,1.0,False
+H3,variância de arch_violations entre cadeias × passo (Spearman),,,False
+H5,permutação: pedido que tensiona (testes que passam a falhar),0.5051,1.0,False
+H5,permutação: pedido que tensiona (violações novas),,,False

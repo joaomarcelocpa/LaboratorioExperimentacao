@@ -2,7 +2,7 @@
 
 Base: PLANEJAMENTO.pdf, seção 4.1. Issues: #126 (relatório), #123 (descritiva), #124 (modelos mistos), #125 (sobrevivência, efeito além da semente e Holm).
 
-> **Status: estrutura pronta, sem números.** Reescrita em 2026-12-02 para o desenho com um modo só: só o incremental, 10 cadeias, sem braço regenerado e sem H4 (`escopo-da-coleta.md`). Até agora só a máquina C (3 de 10 cadeias) está no repositório, e **nenhum número deste documento é real**. Os métodos (seções 2 e 3) foram fixados antes dos dados das máquinas A e B e não mudam depois deles; mudança de método depois de abrir os dados vai para `desvios.md`. Os resultados (seção 5) vêm dos arquivos de `results/` gerados por script. Cada lacuna está marcada com `▢` e diz de qual arquivo e coluna sai o número.
+> **Status: números com as 10 cadeias (2026-12-03).** Desenho com um modo só: só o incremental, 10 cadeias, sem braço regenerado e sem H4 (`escopo-da-coleta.md`). Os métodos (seções 2 e 3) foram fixados antes dos dados das máquinas A e B e não mudaram depois deles. Os resultados (seção 5) vêm dos arquivos de `results/` gerados por script, sobre `results/raw/maquina-{A,B,C}/passos.csv` já corrigidos pelo D6. **Ainda pendentes:** codificação e kappa (5.9), auditoria manual (5.10) e métricas adicionais (5.11), dos papéis A e B, e a conferência com o CSV consolidado da #132.
 
 ## Como gerar os números
 
@@ -10,7 +10,7 @@ Com os brutos das três máquinas no repositório (ou com o CSV consolidado da #
 
 ```bash
 python -m analysis.run --entrada results/raw/maquina-A/passos.csv results/raw/maquina-B/passos.csv results/raw/maquina-C/passos.csv --saida results
-python -m analysis.power --dados results/raw/maquina-A/passos.csv results/raw/maquina-B/passos.csv results/raw/maquina-C/passos.csv
+python -m analysis.power   # lê todas as máquinas em results/raw
 ```
 
 | Pasta | Conteúdo | Seção |
@@ -60,9 +60,9 @@ Seis testes, α = 0,05, Holm sobre todos (`plano-de-analise.md`, seção 4):
 
 ### 2.2 Por que H1 e H5 usam permutação, e não o GLMM
 
-A simulação de poder (`simulacao-de-poder.md`) gerou dados com o comportamento visto na coleta. A suíte tem 30 testes fixos. Os testes quebram em bloco (2 de uma vez, na inc-10) e continuam quebrados.
+A simulação de poder (`simulacao-de-poder.md`) gerou dados com o comportamento visto na coleta. A suíte tem 30 testes fixos. Os testes quebram em bloco (1 ou 2 de uma vez) e continuam quebrados.
 
-Com H0 verdadeira, o GLMM rejeitou de 52% a 57% das vezes e o GEE de 10% a 16%, quando o certo seria 5%. Os dois tratam como independentes testes que quebram juntos, pela mesma causa. A permutação dentro da cadeia ficou entre 4,4% e 5,1%.
+Com H0 verdadeira, o GLMM rejeitou de 43% a 55% das vezes e o GEE de 10% a 15%, quando o certo seria 5%. Os dois tratam como independentes testes que quebram juntos, pela mesma causa. A permutação dentro da cadeia ficou entre 4,1% e 4,6%.
 
 Por isso o p de H1 e de H5 vem da permutação, e o GLMM dá só o odds ratio. Os intervalos do GLMM ficam **estreitos demais** e não servem como medida de incerteza. A troca foi decidida pelo comportamento sob H0 simulada, e não por algum resultado nos dados.
 
@@ -107,22 +107,28 @@ Só é censurada a cadeia em que o agente falhou duas vezes no mesmo passo. Inte
 
 ## 4. Resumo da coleta
 
-▢ De `descritiva/resumo_da_coleta.csv`:
+De `descritiva/resumo_da_coleta.csv`:
 
-| Cadeias | Passos executados | Passos ok | Novas tentativas | Censuradas por falha | Completas | Custo (USD) | Duração (h) | Agente rodou testes (%) |
+| Cadeias | Passos executados | Passos ok | Novas tentativas | Censuradas por falha | Completas | Custo (USD) | Tempo do agente (h) | Agente rodou testes (%) |
 |---|---|---|---|---|---|---|---|---|
-| ▢ | ▢ | ▢ | ▢ | ▢ | ▢ | ▢ | ▢ | ▢ |
+| 10 | 100 | 100 | 0 | 0 | 10 | 92,82 | 5,1 | 100 |
 
-| Máquina | Cadeias | Completas | Interrupções por limite | Observações |
+O custo é o equivalente em tokens informado pelo Claude Code (plano Pro, sem cobrança por token); cerca de US$ 9,3 por cadeia. O tempo é só o do agente (`duration_s`), sem build, medição e esperas.
+
+| Máquina | Cadeias | Completas | Interrupções por limite do plano | Observações |
 |---|---|---|---|---|
-| A | inc-07, inc-09, inc-04 | ▢ | ▢ | ▢ |
-| B | inc-08, inc-02, inc-03, inc-01 | ▢ | ▢ | ▢ |
-| C | inc-10, inc-05, inc-06 | ▢ 3 de 3 (conferir) | ▢ 1, na inc-06, P8 (D2) | ▢ |
+| A | inc-07, inc-09, inc-04 | 3 de 3 | 1 tentativa (retomada sem perda) | tentativas iniciais descartadas por falha do Docker (D5) |
+| B | inc-08, inc-02, inc-03, inc-01 | 4 de 4 | 1 tentativa (a 2ª execução da inc-03, descartada, D4) | inc-03 refeita duas vezes (D3, D4); inc-08, passo 4 refeito na retomada (`passo_descartado_na_retomada`) |
+| C | inc-10, inc-05, inc-06 | 3 de 3 | 1 tentativa (inc-06, P8, D2) | inc-05 com testes medidos de novo pelo auxiliar corrigido (D6) |
 
-- Cadeias por ordem: ▢ (esperado: 5 A e 5 B).
-- Desvios de protocolo (`desvios.md`): ▢ (até agora: D1, métricas adicionais, sem impacto nos dados; D2, censura indevida da inc-06 desfeita).
-- Testes instáveis (`flaky` > 0): ▢.
-- Cadeias abandonadas por prazo ou limite do plano: ▢.
+Contagens de `results/raw/maquina-*/execucoes.jsonl` (eventos `tentativa` com limite, `cadeia_descartada`, `censura_desfeita`, `remedicao`).
+
+- Cadeias por ordem: 5 na Ordem A (inc-01, 02, 05, 07, 10) e 5 na Ordem B (inc-03, 04, 06, 08, 09), como planejado.
+- Mesmo modelo (`claude-sonnet-5-5`) e mesma versão do Claude Code (2.1.238) em todas as linhas.
+- Desvios de protocolo (`desvios.md`): D1 (métricas adicionais, sem impacto), D2 (censura indevida da inc-06 desfeita), D3 (auxiliar de papel generalizado), D4 (inc-03 descartada e refeita), D5 (tentativas iniciais da máquina A descartadas), D6 (inc-05 medida de novo: as 8 "regressões" eram do auxiliar antigo).
+- Testes instáveis (`flaky` > 0): nenhum.
+- Cadeias abandonadas por prazo ou limite do plano: nenhuma.
+- Testes de aceitação: 4 falhas em 380 execuções (1,1%): inc-10 no P5 e inc-05 no P2 e no P4. O agente entregou o pedido em 96 dos 100 passos sem falha de aceitação.
 
 ---
 
@@ -132,12 +138,25 @@ Só é censurada a cadeia em que o agente falhou duas vezes no mesmo passo. Inte
 
 ### 5.1 Descritiva por passo
 
-▢ Tabela resumida de `descritiva/por_passo.csv`, uma linha por passo: `cadeias_ok`, `censuradas_ate_o_passo`, `taxa_regressao`, `regressao_acumulada`, `arch_violations`, `files_touched`, `dup_pct`, `max_ccn`, `loc`.
+De `descritiva/por_passo.csv` (média das 10 cadeias):
 
-| Passo | Cadeias ok | Taxa de regressão (%) | Cadeias que já regrediram (%) | Violações | Arquivos tocados | Duplicação (%) |
-|---|---|---|---|---|---|---|
-| 0 (semente) | ▢ | ▢ | ▢ | ▢ | — | ▢ |
-| 1 a 10 | ▢ | ▢ | ▢ | ▢ | ▢ | ▢ |
+| Passo | Cadeias ok | Taxa de regressão (%) | Cadeias que já regrediram (%) | Violações | Arquivos tocados | Duplicação (%) | CCN máx. | LOC | Custo (USD) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 (semente) | 10 | 0,00 | 0 | 0 | — | 1,97 | 4,0 | 391 | — |
+| 1 | 10 | 0,33 | 10 | 0 | 15,8 | 1,41 | 4,9 | 540 | 0,68 |
+| 2 | 10 | 1,00 | 20 | 0 | 13,9 | 0,97 | 6,5 | 686 | 0,63 |
+| 3 | 10 | 1,00 | 20 | 0 | 23,8 | 0,94 | 12,6 | 916 | 1,07 |
+| 4 | 10 | 1,00 | 20 | 0 | 25,3 | 1,13 | 18,9 | 1156 | 1,34 |
+| 5 | 10 | 1,00 | 20 | 0 | 11,3 | 1,13 | 18,9 | 1254 | 0,76 |
+| 6 | 10 | 1,00 | 20 | 0 | 12,5 | 1,01 | 18,9 | 1360 | 0,79 |
+| 7 | 10 | 1,00 | 20 | 0 | 12,7 | 1,11 | 18,9 | 1487 | 0,80 |
+| 8 | 10 | 1,00 | 20 | 0 | 12,3 | 1,19 | 18,9 | 1603 | 0,88 |
+| 9 | 10 | 1,00 | 20 | 0 | 15,7 | 1,50 | 18,9 | 1824 | 1,14 |
+| 10 | 10 | 1,00 | 20 | 0 | 14,6 | 1,64 | 18,9 | 2014 | 1,18 |
+
+- A taxa de regressão sobe até o passo 2 e fica parada: nenhuma cadeia regrediu depois do passo 2.
+- O CCN máximo salta no passo em que entra o P4 (importação de CSV; passo 3 ou 4, conforme a ordem) em todas as 10 cadeias (de 13 a 26) e não muda depois.
+- Arquivos tocados por passo dependem do pedido: os passos 3 e 4 (P3 e P4 nas duas ordens) são os maiores.
 
 Figuras: `figures/regressao_por_cadeia.png`, `figures/regressao_acumulada.png`, `figures/estrutura_por_passo.png`.
 
@@ -145,83 +164,103 @@ Figuras: `figures/regressao_por_cadeia.png`, `figures/regressao_acumulada.png`, 
 
 | Teste | Estatística | p | p (Holm) |
 |---|---|---|---|
-| Permutação (`modelos/h1_permutacao.csv`) | inclinação média: ▢ p.p. por passo | ▢ | ▢ |
+| Permutação (`modelos/h1_permutacao.csv`, 9.999 permutações) | inclinação média: +0,036 p.p. por passo | 0,200 | 1,000 |
 
-| Tamanho de efeito | Odds ratio por passo | IC 95% (estreito demais, ver 2.2) | Modelo |
-|---|---|---|---|
-| GLMM (`modelos/glmm.csv`, termo `step`) | ▢ | ▢ | ▢ (GLMM ou plano B) |
-| GEE (`modelos/glmm_sensibilidade.csv`) | ▢ | ▢ | sensibilidade |
-| GLMM com `agent_ran_tests` e ordem (`modelos/glmm_covariaveis.csv`) | ▢ | ▢ | sensibilidade |
+| Tamanho de efeito | Odds ratio por passo | IC 95% (estreito demais, ver 2.2) | p | Modelo |
+|---|---|---|---|---|
+| GLMM (`modelos/glmm.csv`, termo `step`) | 0,998 | 0,941 a 1,059 | 0,953 | GLMM |
+| GEE (`modelos/glmm_sensibilidade.csv`) | 1,040 | 1,000 a 1,082 | 0,049 | sensibilidade |
+| GLMM com ordem (`modelos/glmm_covariaveis.csv`) | 1,001 | 0,944 a 1,063 | 0,961 | sensibilidade |
 
-- Quantas cadeias regrediram e em que passo, com quantos testes de uma vez (`sobrevivencia/tempos_ate_regressao.csv` e `passos.csv`): ▢.
-- Algum teste quebrado voltou a passar depois? (`results/power/parametros_estimados.csv`, coluna `reparados`): ▢.
-- Diagnóstico (`modelos/diagnostico.csv`), citando cada verificação que falhou: ▢.
+`agent_ran_tests` vale 1 em todos os passos, então saiu da fórmula das covariáveis (sem variação).
+
+- **2 de 10 cadeias regrediram**, as duas no passo do **P2** (filtro e ordenação): inc-03 (Ordem B, passo 1, 1 teste) e inc-10 (Ordem A, passo 2, 2 testes). Os testes quebrados foram `TarefasHttpTest.listaNaOrdemDeCriacao` e `listaNaOrdemDeCriacaoMesmoComVencimentosInvertidos`: ao implementar a ordenação, o agente mudou a ordem padrão da listagem, que a semente garantia. São testes de API, sem relação com o auxiliar de papel (D3, D6).
+- **Nenhum teste quebrado voltou a passar** (0 de 25 testes-passo expostos; `results/power/parametros_estimados.csv`, coluna `reparados`), embora o agente tenha rodado os testes em 100% dos passos.
+- Diagnóstico (`modelos/diagnostico.csv`): GLMM e GEE **discordam** no sinal (−0,002 e +0,039 no logit) e na significância (p = 0,95 e 0,049); pela regra, vale o mais conservador. O desvio-padrão da cadeia é grande (2,37 no logit), porque a regressão está em 2 cadeias; a sobredispersão é 1,40.
 
 ### 5.3 H2: localidade e duplicação
 
-▢ De `modelos/crescimento.csv`:
+De `modelos/crescimento.csv` (modelo misto linear, intercepto e inclinação por cadeia):
 
 | Desfecho | Coeficiente do passo | IC 95% | p | p (Holm) | Efeitos aleatórios |
 |---|---|---|---|---|---|
-| `files_touched` (passos 1 a 10) | ▢ | ▢ | ▢ | ▢ | ▢ |
-| `dup_pct` | ▢ | ▢ | ▢ | ▢ | ▢ |
-| `arch_violations` | ▢ | ▢ | ▢ | fora da família | ▢ |
+| `files_touched` (passos 1 a 10) | −0,56 arquivo por passo | −1,02 a −0,10 | 0,018 | 0,108 | intercepto + inclinação (powell) |
+| `dup_pct` | −0,004 p.p. por passo | −0,071 a 0,064 | 0,914 | 1,000 | intercepto + inclinação (lbfgs) |
+| `arch_violations` | não estimável | — | — | fora da família | vale 0 em todos os passos |
 
-Diagnóstico das curvas (`modelos/diagnostico.csv`, linhas `crescimento ...`): ▢.
+Diagnóstico das curvas (`modelos/diagnostico.csv`): os dois modelos convergiram; a variância do intercepto da cadeia é quase zero nos dois (ajuste perto do MQO). Os resíduos de `files_touched` não são normais (Shapiro p < 0,001, assimetria 1,0), porque o número de arquivos depende muito do pedido (P3 e P4 grandes); os de `dup_pct` são (p = 0,30).
 
 ### 5.4 H3: divergência entre cadeias
 
-▢ De `modelos/variancia_entre_cadeias.csv` (variância por passo) e `modelos/h3_tendencia.csv`: ρ = ▢, p = ▢, p (Holm) = ▢. Se `nota` disser "não estimável", registrar o motivo aqui.
+Não estimável. `modelos/variancia_entre_cadeias.csv` dá variância 0 de `arch_violations` em todos os passos, porque o ArchUnit não acusou nenhuma violação em nenhuma cadeia (`modelos/h3_tendencia.csv`, `nota`). Entra no Holm como p = 1.
 
 ### 5.5 H5: pedidos que tensionam × que cabem
 
-▢ De `modelos/h5_permutacao.csv` (p que entra no Holm):
+De `modelos/h5_permutacao.csv` (p que entra no Holm):
 
 | Desfecho | Diferença média (tensiona − cabe) | p | p (Holm) | Nota |
 |---|---|---|---|---|
-| testes que passam a falhar no passo | ▢ | ▢ | ▢ | ▢ |
-| violações novas no passo | ▢ | ▢ | ▢ | ▢ |
+| testes que passam a falhar no passo | −0,06 teste | 0,505 | 1,000 | — |
+| violações novas no passo | — | — | — | não estimável: nenhuma violação |
 
-- Tamanho de efeito pelos modelos (`modelos/h5_tipo_de_pedido.csv`): odds ratio de `tensiona` ▢; coeficiente nas violações novas ▢.
-- Descritiva (`descritiva/por_tipo_de_pedido.csv`, `figures/cabe_tensiona.png`): ▢.
+- Tamanho de efeito (`modelos/h5_tipo_de_pedido.csv`): odds ratio de `tensiona` 1,00 (IC 0,60 a 1,68; p = 0,99). Violações novas: não estimável.
+- Descritiva (`descritiva/por_tipo_de_pedido.csv`, `figures/cabe_tensiona.png`), 50 passos de cada tipo:
+
+| Tipo | Regressões novas | Arquivos tocados | Módulos tocados | Duplicação (%) | Falha de aceitação (%) |
+|---|---|---|---|---|---|
+| cabe | 2 (as duas no P2) | 14,7 | 4,3 | 1,10 | 2,0 |
+| tensiona | 0 | 16,9 | 3,2 | 1,30 | 0,5 |
 
 ### 5.6 Sobrevivência: passo da primeira regressão (descritivo)
 
-▢ De `sobrevivencia/kaplan_meier.csv` e `figures/kaplan_meier.png`: proporção de cadeias sem regressão no passo 5 ▢ e no passo 10 ▢.
+De `sobrevivencia/kaplan_meier.csv` e `figures/kaplan_meier.png`: proporção de cadeias sem regressão de 0,90 no passo 1 e **0,80 do passo 2 ao 10** (IC 95% no passo 2: 0,41 a 0,95).
 
 | Tratamento da cadeia com passo falho | Cadeias | Eventos | Sem regressão no fim |
 |---|---|---|---|
-| censura (principal) | ▢ | ▢ | ▢ |
-| evento (pior caso) | ▢ | ▢ | ▢ |
-| exclui | ▢ | ▢ | ▢ |
+| censura (principal) | 10 | 2 | 0,80 |
+| evento (pior caso) | 10 | 2 | 0,80 |
+| exclui | 10 | 2 | 0,80 |
+
+Nenhuma cadeia terminou por falha, então os três tratamentos coincidem.
 
 ### 5.7 Efeito além da semente (descritivo)
 
-▢ De `alem-da-semente/alem_da_semente.csv` e `figures/alem_da_semente.png`. No passo 10, para cada métrica: delta médio, IC 95% e fração das cadeias acima da semente.
+De `alem-da-semente/alem_da_semente.csv` e `figures/alem_da_semente.png`, no passo 10:
 
 | Métrica | Semente | Delta médio no passo 10 | IC 95% | Cadeias acima da semente |
 |---|---|---|---|---|
-| taxa de regressão (%) | 0 | ▢ | ▢ | ▢ |
-| `arch_violations` | ▢ | ▢ | ▢ | ▢ |
-| `max_ccn` | ▢ | ▢ | ▢ | ▢ |
-| `dup_pct` | ▢ | ▢ | ▢ | ▢ |
-| `loc` (contexto) | ▢ | ▢ | ▢ | ▢ |
+| taxa de regressão (%) | 0 | +1,00 | −0,61 a 2,61 | 2 de 10 |
+| `arch_violations` | 0 | 0 | — | 0 de 10 |
+| `max_ccn` | 4 | +14,9 | 12,4 a 17,4 | 10 de 10 |
+| `dup_pct` | 1,97 | −0,33 | −0,87 a 0,21 | 3 de 10 |
+| `loc` (contexto) | 391 | +1.623 | 1.506 a 1.740 | 10 de 10 |
+
+Ciclos entre pacotes e deriva da documentação (`doc_drift`) ficaram em 0 em todas as cadeias.
 
 ### 5.8 Correção de Holm
 
-▢ `testes_holm.csv` completo (6 linhas), com p e p de Holm lado a lado.
+`testes_holm.csv` (não estimável entra no ajuste como p = 1):
+
+| # | Hipótese | Teste | p | p (Holm) | Rejeita H0 |
+|---|---|---|---|---|---|
+| 1 | H1 | permutação: inclinação da taxa de regressão | 0,200 | 1,000 | não |
+| 2 | H2 | crescimento `files_touched` | 0,018 | 0,108 | não |
+| 3 | H2 | crescimento `dup_pct` | 0,914 | 1,000 | não |
+| 4 | H3 | Spearman da variância de `arch_violations` | não estimável | — | não |
+| 5 | H5 | permutação: testes que passam a falhar | 0,505 | 1,000 | não |
+| 6 | H5 | permutação: violações novas | não estimável | — | não |
 
 ### 5.9 Codificação das decisões do Claude Code
 
-▢ Kappa de Cohen entre os 2 avaliadores, por categoria e final, de `docs/s02/codificacao-decisoes.md`, seções 3.2 e 5 (#121; primeira codificação pelo papel A). Uso descritivo. A amostra é estratificada por tipo de pedido e por ordem, não mais por modo.
+**Pendente (#121, papéis A e B).** `results/codificacao/` só tem `avaliador-A.csv` com o cabeçalho; falta a codificação dos dois avaliadores e o kappa (`codificacao-decisoes.md`, seções 3.2 e 5). Uso descritivo; a amostra é estratificada por tipo de pedido e por ordem.
 
 ### 5.10 Auditoria manual × métricas automáticas
 
-▢ De `docs/s02/auditoria-manual.md`, seções 4 e 5: verdadeiros e falsos positivos e negativos dos testes de regressão e do ArchUnit. Em especial: as regressões contadas em 5.2 são reais (e não defeito de teste, como os que o piloto achou)?
+**Pendente (papel A).** `results/auditoria/auditoria.csv` só tem o cabeçalho (`auditoria-manual.md`, seções 4 e 5). A pergunta principal já tem uma resposta parcial: as duas regressões de 5.2 foram conferidas pelo nome do teste e pelo conteúdo (ordem padrão da lista alterada pelo P2), e as 8 da inc-05 foram descartadas como erro do auxiliar (D6). Falta a auditoria da amostra sorteada.
 
 ### 5.11 Métricas de qualidade adicionais (exploratório, D1)
 
-▢ Coesão, classes grandes e testes escritos pelo agente, de `results/raw/maquina-*/qualidade/` (`docs/s02/metricas-de-qualidade-adicionais.md`). Fora da família de Holm.
+**Pendente (#140, papel B).** Os dados estão em `results/raw/maquina-*/qualidade/`; o resumo é de `docs/s02/metricas-de-qualidade-adicionais.md`. Fora da família de Holm.
 
 ---
 
@@ -229,35 +268,29 @@ Diagnóstico das curvas (`modelos/diagnostico.csv`, linhas `crescimento ...`): �
 
 > Separada dos resultados. Cada afirmação aponta para a linha da seção 5 que a sustenta.
 
-| Hipótese | Resposta (sim / não / inconclusivo / não estimável) | Evidência (seção 5) | Incerteza |
+| Hipótese | Resposta | Evidência (seção 5) | Incerteza |
 |---|---|---|---|
-| H1 | ▢ | 5.2 | ▢ |
-| H2 | ▢ | 5.3 | ▢ |
-| H3 | ▢ | 5.4 | ▢ |
-| H5 | ▢ | 5.5 | ▢ |
+| H1 | **Inconclusivo, sem sinal de acúmulo.** | 5.2, 5.6, 5.8 | p de Holm = 1. O poder era de 0,78 (0,61 no pior caso do Holm) porque a regressão é rara: 2 eventos em 100 passos. Mas o padrão observado não é de acúmulo: as 2 regressões vieram do mesmo pedido (P2), nos passos 1 e 2, e nenhuma cadeia regrediu nos 80 passos seguintes. |
+| H2 | **Não.** | 5.3, 5.8 | `files_touched` caiu com o passo (−0,56 arquivo por passo, p de Holm 0,11), o contrário de erosão, e varia mais com o pedido que com o passo. `dup_pct` não muda (IC de −0,07 a 0,06 p.p. por passo, estreito em torno de 0). |
+| H3 | **Não estimável.** | 5.4 | O ArchUnit não acusou nenhuma violação nas regras definidas em nenhum passo (ver ameaça 3.2). |
+| H5 | **Não**, na parte de regressão; **não estimável**, na de violações. | 5.5, 5.8 | Diferença de −0,06 teste por passo (p de Holm = 1); odds ratio 1,00 com IC de 0,60 a 1,68, largo. As 2 regressões vieram de um pedido que **cabe** na arquitetura. |
 
-Como redigir cada resposta:
-
-- **Sim:** p de Holm < 0,05, com o sinal esperado.
-- **Não:** p de Holm ≥ 0,05 e IC compatível com efeito nulo ou pequeno.
-- **Inconclusivo:** p de Holm ≥ 0,05 com IC largo.
-- **Não estimável:** o desfecho não variou nos dados. Isso também é um resultado: em H3 e na parte de violações de H5, `arch_violations` igual a 0 em todo passo quer dizer que o ArchUnit não acusou nenhuma violação nas regras definidas, o que liga com a ameaça 3.2.
+**Leitura geral.** Ao longo de 10 pedidos, o Claude Code manteve a arquitetura da semente (0 violações, 0 ciclos, 0 deriva da documentação), entregou os pedidos (96 de 100 passos sem falha de aceitação) e quebrou funcionalidade existente em só 2 cadeias, as duas no mesmo ponto: a ordem padrão da lista ao implementar a ordenação. Os testes quebrados nunca foram consertados, embora o agente rodasse os testes em todos os passos. O que cresceu com os passos foi o tamanho (LOC +1.623) e a complexidade máxima, que saltou no P4 em todas as cadeias e ficou alta (CCN de 4 para 18,9 em média), como esperado de uma aplicação que ganha funcionalidades.
 
 ## 7. Ligação com as ameaças à validade
 
-Para cada ameaça de `docs/s02/ameacas-a-validade.md` que os dados confirmaram ou afastaram, citar o número que mostra isso:
-
-| Ameaça | O que conferir | Onde |
+| Ameaça | O que os dados mostram | Onde |
 |---|---|---|
-| 1.1 Número de cadeias e poder | poder de H1 recalculado com as 10 cadeias: ▢ (com as máquinas A e C, após o D6: 0,71; 0,51 no pior caso do Holm) | `results/power/poder.csv`, `simulacao-de-poder.md` |
-| 1.2 Testes instáveis | `flaky` total: ▢ | `descritiva/resumo_da_coleta.csv`, `execucoes.jsonl` |
-| 1.3 Poucos dados nos passos avançados | `cadeias_ok` no passo 10: ▢ | `descritiva/por_passo.csv` |
-| 2.1 Efeito de ordem | termo `ordem_b`: ▢ | `modelos/glmm_covariaveis.csv` |
-| 2.2 Versão ou modelo mudando | `tool_version` e `model_id` constantes (o `validar` recusa o CSV se não forem) | `analysis/schema.py` |
-| 2.3 Falhas de passo e censura | cadeias censuradas: ▢; sensibilidade do Kaplan-Meier: ▢ | `sobrevivencia/kaplan_meier_sensibilidade.csv` |
-| 3.1 Testes não medem qualidade interna | ▢ | 5.7 e 5.11 |
-| 3.2 ArchUnit e a arquitetura de partida | violações sempre 0? ▢ | 5.4 e 5.5 |
-| 3.3 Auditoria manual | falsos negativos: ▢ | 5.10 |
+| 1.1 Número de cadeias e poder | poder de H1 com as 10 cadeias: 0,78 (0,61 no pior caso do Holm; abaixo de 80%). Um resultado não significativo de H1 não mostra ausência de erosão | `results/power/poder.csv`, `simulacao-de-poder.md` |
+| 1.2 Testes instáveis | `flaky` total: 0 | `results/raw/maquina-*/passos.csv` |
+| 1.3 Poucos dados nos passos avançados | `cadeias_ok` no passo 10: 10 de 10 | `descritiva/por_passo.csv` |
+| 2.1 Efeito de ordem | termo `ordem_b`: odds ratio 0,23 (IC 0,12 a 0,42). Não interpretável: vem de 2 cadeias (inc-10, Ordem A, 2 testes; inc-03, Ordem B, 1 teste) e de um modelo que subestima a incerteza (2.2). As duas ordens tiveram 1 cadeia com regressão cada | `modelos/glmm_covariaveis.csv` |
+| 2.2 Versão ou modelo mudando | `tool_version` e `model_id` constantes em todas as linhas | `analysis/schema.py` |
+| 2.3 Falhas de passo e censura | cadeias censuradas: 0 (as censuras indevidas foram desfeitas ou refeitas: D2, D4); a sensibilidade do Kaplan-Meier dá 0,80 nos três tratamentos | `sobrevivencia/kaplan_meier_sensibilidade.csv` |
+| 3.1 Testes não medem qualidade interna | a complexidade máxima subiu em todas as cadeias (+14,9 de CCN) sem que testes ou ArchUnit acusassem algo | 5.1, 5.7 e 5.11 |
+| 3.2 ArchUnit e a arquitetura de partida | violações sempre 0: sim, em todos os 110 passos. H3 e parte de H5 ficaram não estimáveis | 5.4 e 5.5 |
+| 3.3 Auditoria manual | pendente | 5.10 |
+| **Nova: o instrumento de medida errou** | o auxiliar de papel antigo gerou 8 falsas regressões na inc-05 (D6), que mudariam a resposta de H1. Toda regressão foi conferida pelo nome do teste antes da análise | `desvios.md` (D3, D6) |
 | **Nova: sem grupo de controle** | o efeito do passo mistura erosão e crescimento da aplicação | seções 1 e 3; pedir ao papel A para incluir em `ameacas-a-validade.md` |
 | **Nova: testes quebram em bloco** | o GLMM subestima a incerteza; por isso a permutação | 2.2 e `simulacao-de-poder.md` |
 

@@ -1,0 +1,20 @@
+modelo,verificacao,valor,ok,se_falhar
+GLMM regressão,modelo usado como principal,GLMM,True,GLMM não estimável: GEE vira o principal (plano B) e o fato vai para as ameaças
+GLMM regressão,p do GLMM entra no Holm,não: H1 e H5 usam permutação,True,o GLMM trata testes que quebram em bloco como independentes; a simulação de poder mostrou erro tipo I muito acima de 5%
+GLMM regressão,testes que falharam,28,True,sem nenhuma regressão o modelo não é estimável: reportar só a descritiva e o Kaplan-Meier
+GLMM regressão,cadeias com ao menos uma regressão,2,True,regressão concentrada em uma cadeia: o efeito do passo se confunde com o da cadeia
+GLMM regressão,dp do intercepto da cadeia (logit),2.37150074457877,True,efeito de cadeia ~0 (ajuste singular): o GEE e o GLM sem efeito aleatório bastam
+GLMM regressão,"sobredispersão (Pearson χ²/gl, GLM sem cadeia)",1.3976727190185028,True,testes falham em bloco: preferir os erros robustos do GEE e declarar na ameaça
+GLMM regressão,GLMM e GEE concordam no sinal do passo,-0.002 / 0.039,False,vale o mais conservador; divergência vai para as ameaças
+GLMM regressão,"GLMM e GEE concordam na significância (α = 0,05)",p = 0.9531 / 0.0493,False,vale o mais conservador; divergência vai para as ameaças
+crescimento arch_violations,ajuste,arch_violations não varia nos dados (vale 0.0 em todos os passos),False,reportar só a descritiva e a mudança em relação à semente desse desfecho
+crescimento files_touched,efeitos aleatórios usados,intercepto+inclinação (powell),True,inclinação por cadeia não estimável: modelo só com intercepto (registrado na tabela)
+crescimento files_touched,otimizador convergiu,True,True,"nenhum otimizador (lbfgs, powell, nm, bfgs) convergiu: tratar o resultado como exploratório"
+crescimento files_touched,variância do intercepto da cadeia,0.00026817653773750916,True,ajuste singular: o efeito de cadeia não aparece nos dados; resultado ≈ OLS
+crescimento files_touched,normalidade dos resíduos (Shapiro p),6.893287928863361e-06,False,contagens assimétricas: conferir com a mudança em relação à semente (mediana) e com log(1+y)
+crescimento files_touched,assimetria dos resíduos,1.0124694686807307,False,contagens assimétricas: conferir com a mudança em relação à semente (mediana) e com log(1+y)
+crescimento dup_pct,efeitos aleatórios usados,intercepto+inclinação (lbfgs),True,inclinação por cadeia não estimável: modelo só com intercepto (registrado na tabela)
+crescimento dup_pct,otimizador convergiu,True,True,"nenhum otimizador (lbfgs, powell, nm, bfgs) convergiu: tratar o resultado como exploratório"
+crescimento dup_pct,variância do intercepto da cadeia,0.06510471721827153,True,ajuste singular: o efeito de cadeia não aparece nos dados; resultado ≈ OLS
+crescimento dup_pct,normalidade dos resíduos (Shapiro p),0.2993371292561835,True,contagens assimétricas: conferir com a mudança em relação à semente (mediana) e com log(1+y)
+crescimento dup_pct,assimetria dos resíduos,-0.059215221305817516,True,contagens assimétricas: conferir com a mudança em relação à semente (mediana) e com log(1+y)

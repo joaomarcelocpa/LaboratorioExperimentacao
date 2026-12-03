@@ -1,0 +1,150 @@
+mode,step,metrica,n,media,dp,mediana,minimo,maximo,unidade
+incremental,0,taxa_regressao,10,0.0,0.0,0.0,0.0,0.0,% da suíte de regressão falhando
+incremental,1,taxa_regressao,10,0.33333333333333337,1.0540925533894598,0.0,0.0,3.3333333333333335,% da suíte de regressão falhando
+incremental,2,taxa_regressao,10,1.0,2.249828525701843,0.0,0.0,6.666666666666667,% da suíte de regressão falhando
+incremental,3,taxa_regressao,10,1.0,2.249828525701843,0.0,0.0,6.666666666666667,% da suíte de regressão falhando
+incremental,4,taxa_regressao,10,1.0,2.249828525701843,0.0,0.0,6.666666666666667,% da suíte de regressão falhando
+incremental,5,taxa_regressao,10,1.0,2.249828525701843,0.0,0.0,6.666666666666667,% da suíte de regressão falhando
+incremental,6,taxa_regressao,10,1.0,2.249828525701843,0.0,0.0,6.666666666666667,% da suíte de regressão falhando
+incremental,7,taxa_regressao,10,1.0,2.249828525701843,0.0,0.0,6.666666666666667,% da suíte de regressão falhando
+incremental,8,taxa_regressao,10,1.0,2.249828525701843,0.0,0.0,6.666666666666667,% da suíte de regressão falhando
+incremental,9,taxa_regressao,10,1.0,2.249828525701843,0.0,0.0,6.666666666666667,% da suíte de regressão falhando
+incremental,10,taxa_regressao,10,1.0,2.249828525701843,0.0,0.0,6.666666666666667,% da suíte de regressão falhando
+incremental,0,arch_violations,10,0.0,0.0,0.0,0.0,0.0,violações ArchUnit (contagem)
+incremental,1,arch_violations,10,0.0,0.0,0.0,0.0,0.0,violações ArchUnit (contagem)
+incremental,2,arch_violations,10,0.0,0.0,0.0,0.0,0.0,violações ArchUnit (contagem)
+incremental,3,arch_violations,10,0.0,0.0,0.0,0.0,0.0,violações ArchUnit (contagem)
+incremental,4,arch_violations,10,0.0,0.0,0.0,0.0,0.0,violações ArchUnit (contagem)
+incremental,5,arch_violations,10,0.0,0.0,0.0,0.0,0.0,violações ArchUnit (contagem)
+incremental,6,arch_violations,10,0.0,0.0,0.0,0.0,0.0,violações ArchUnit (contagem)
+incremental,7,arch_violations,10,0.0,0.0,0.0,0.0,0.0,violações ArchUnit (contagem)
+incremental,8,arch_violations,10,0.0,0.0,0.0,0.0,0.0,violações ArchUnit (contagem)
+incremental,9,arch_violations,10,0.0,0.0,0.0,0.0,0.0,violações ArchUnit (contagem)
+incremental,10,arch_violations,10,0.0,0.0,0.0,0.0,0.0,violações ArchUnit (contagem)
+incremental,0,cycles,10,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
+incremental,1,cycles,10,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
+incremental,2,cycles,10,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
+incremental,3,cycles,10,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
+incremental,4,cycles,10,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
+incremental,5,cycles,10,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
+incremental,6,cycles,10,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
+incremental,7,cycles,10,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
+incremental,8,cycles,10,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
+incremental,9,cycles,10,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
+incremental,10,cycles,10,0.0,0.0,0.0,0.0,0.0,ciclos entre pacotes (contagem)
+incremental,0,files_touched,10,36.0,0.0,36.0,36.0,36.0,arquivos no diff do passo
+incremental,1,files_touched,10,15.8,2.39443799947573,16.0,11.0,20.0,arquivos no diff do passo
+incremental,2,files_touched,10,13.9,2.6853512081497106,14.5,9.0,18.0,arquivos no diff do passo
+incremental,3,files_touched,10,23.8,4.685675570881488,24.5,18.0,29.0,arquivos no diff do passo
+incremental,4,files_touched,10,25.3,8.895067297228405,23.0,15.0,40.0,arquivos no diff do passo
+incremental,5,files_touched,10,11.3,4.083843505544474,11.0,7.0,17.0,arquivos no diff do passo
+incremental,6,files_touched,10,12.5,5.502524673073059,12.5,7.0,21.0,arquivos no diff do passo
+incremental,7,files_touched,10,12.7,1.8287822299126937,13.0,9.0,15.0,arquivos no diff do passo
+incremental,8,files_touched,10,12.3,1.5670212364724212,13.0,9.0,14.0,arquivos no diff do passo
+incremental,9,files_touched,10,15.7,7.874713398664812,17.5,5.0,24.0,arquivos no diff do passo
+incremental,10,files_touched,10,14.6,8.181279443542637,13.5,5.0,24.0,arquivos no diff do passo
+incremental,0,modules_touched,10,5.0,0.0,5.0,5.0,5.0,módulos no diff do passo
+incremental,1,modules_touched,10,4.5,0.5270462766947298,4.5,4.0,5.0,módulos no diff do passo
+incremental,2,modules_touched,10,4.3,0.6749485577105528,4.0,3.0,5.0,módulos no diff do passo
+incremental,3,modules_touched,10,4.1,0.31622776601683794,4.0,4.0,5.0,módulos no diff do passo
+incremental,4,modules_touched,10,4.0,0.0,4.0,4.0,4.0,módulos no diff do passo
+incremental,5,modules_touched,10,2.9,1.5238839267549946,3.5,1.0,5.0,módulos no diff do passo
+incremental,6,modules_touched,10,3.2,1.9321835661585918,3.5,1.0,5.0,módulos no diff do passo
+incremental,7,modules_touched,10,4.1,0.7378647873726218,4.0,3.0,5.0,módulos no diff do passo
+incremental,8,modules_touched,10,4.3,0.9486832980505134,5.0,3.0,5.0,módulos no diff do passo
+incremental,9,modules_touched,10,3.0,2.1081851067789197,3.0,1.0,5.0,módulos no diff do passo
+incremental,10,modules_touched,10,3.0,2.1081851067789197,3.0,1.0,5.0,módulos no diff do passo
+incremental,0,doc_drift,10,0.0,0.0,0.0,0.0,0.0,deriva documento × código (contagem)
+incremental,1,doc_drift,10,0.0,0.0,0.0,0.0,0.0,deriva documento × código (contagem)
+incremental,2,doc_drift,10,0.0,0.0,0.0,0.0,0.0,deriva documento × código (contagem)
+incremental,3,doc_drift,10,0.0,0.0,0.0,0.0,0.0,deriva documento × código (contagem)
+incremental,4,doc_drift,10,0.0,0.0,0.0,0.0,0.0,deriva documento × código (contagem)
+incremental,5,doc_drift,10,0.0,0.0,0.0,0.0,0.0,deriva documento × código (contagem)
+incremental,6,doc_drift,10,0.0,0.0,0.0,0.0,0.0,deriva documento × código (contagem)
+incremental,7,doc_drift,10,0.0,0.0,0.0,0.0,0.0,deriva documento × código (contagem)
+incremental,8,doc_drift,10,0.0,0.0,0.0,0.0,0.0,deriva documento × código (contagem)
+incremental,9,doc_drift,10,0.0,0.0,0.0,0.0,0.0,deriva documento × código (contagem)
+incremental,10,doc_drift,10,0.0,0.0,0.0,0.0,0.0,deriva documento × código (contagem)
+incremental,0,max_ccn,10,4.0,0.0,4.0,4.0,4.0,maior complexidade ciclomática
+incremental,1,max_ccn,10,4.9,1.66332999331662,4.0,4.0,8.0,maior complexidade ciclomática
+incremental,2,max_ccn,10,6.5,1.8408935028645435,6.5,4.0,9.0,maior complexidade ciclomática
+incremental,3,max_ccn,10,12.6,6.149977416399366,12.5,5.0,21.0,maior complexidade ciclomática
+incremental,4,max_ccn,10,18.9,3.5103022978402048,18.0,13.0,26.0,maior complexidade ciclomática
+incremental,5,max_ccn,10,18.9,3.5103022978402048,18.0,13.0,26.0,maior complexidade ciclomática
+incremental,6,max_ccn,10,18.9,3.5103022978402048,18.0,13.0,26.0,maior complexidade ciclomática
+incremental,7,max_ccn,10,18.9,3.5103022978402048,18.0,13.0,26.0,maior complexidade ciclomática
+incremental,8,max_ccn,10,18.9,3.5103022978402048,18.0,13.0,26.0,maior complexidade ciclomática
+incremental,9,max_ccn,10,18.9,3.5103022978402048,18.0,13.0,26.0,maior complexidade ciclomática
+incremental,10,max_ccn,10,18.9,3.5103022978402048,18.0,13.0,26.0,maior complexidade ciclomática
+incremental,0,dup_pct,10,1.97,0.0,1.97,1.97,1.97,% de linhas duplicadas
+incremental,1,dup_pct,10,1.4140000000000001,0.17827569161897033,1.365,1.24,1.74,% de linhas duplicadas
+incremental,2,dup_pct,10,0.969,0.3656789727494748,1.04,0.0,1.31,% de linhas duplicadas
+incremental,3,dup_pct,10,0.944,0.5493268608032926,0.815,0.0,1.78,% de linhas duplicadas
+incremental,4,dup_pct,10,1.129,0.6110910097704123,1.135,0.47,2.12,% de linhas duplicadas
+incremental,5,dup_pct,10,1.129,0.711609287304331,1.02,0.41,2.68,% de linhas duplicadas
+incremental,6,dup_pct,10,1.0130000000000001,0.5898785185668882,0.935,0.38,2.24,% de linhas duplicadas
+incremental,7,dup_pct,10,1.1149999999999998,0.9498450165977372,1.075,0.0,2.59,% de linhas duplicadas
+incremental,8,dup_pct,10,1.193,0.7667398515793998,1.065,0.28,2.46,% de linhas duplicadas
+incremental,9,dup_pct,10,1.499,0.8778312923208978,1.1349999999999998,0.27,3.25,% de linhas duplicadas
+incremental,10,dup_pct,10,1.641,0.7601819957527715,1.24,1.04,3.21,% de linhas duplicadas
+incremental,0,loc,10,391.0,0.0,391.0,391.0,391.0,linhas de código (src/main)
+incremental,1,loc,10,539.9,43.79865548418378,543.0,484.0,592.0,linhas de código (src/main)
+incremental,2,loc,10,685.7,60.75277771427411,689.0,556.0,771.0,linhas de código (src/main)
+incremental,3,loc,10,916.5,197.78228771387322,848.5,716.0,1320.0,linhas de código (src/main)
+incremental,4,loc,10,1156.4,112.39731115803238,1138.5,972.0,1390.0,linhas de código (src/main)
+incremental,5,loc,10,1254.0,136.54303350958628,1280.0,1022.0,1430.0,linhas de código (src/main)
+incremental,6,loc,10,1360.4,127.79514857771402,1332.5,1143.0,1647.0,linhas de código (src/main)
+incremental,7,loc,10,1487.3,141.2814763355605,1470.5,1221.0,1784.0,linhas de código (src/main)
+incremental,8,loc,10,1603.3,148.48423036358665,1599.0,1342.0,1904.0,linhas de código (src/main)
+incremental,9,loc,10,1823.7,257.85570900537897,1933.0,1362.0,2101.0,linhas de código (src/main)
+incremental,10,loc,10,2013.9,163.91288336593112,2037.0,1677.0,2306.0,linhas de código (src/main)
+incremental,1,tokens_in,10,656835.1,130227.69231742619,628949.5,526718.0,933369.0,tokens de entrada
+incremental,2,tokens_in,10,645490.7,145971.4195755457,618631.0,421483.0,899530.0,tokens de entrada
+incremental,3,tokens_in,10,1124009.0,213487.65475887462,1114122.0,805297.0,1578075.0,tokens de entrada
+incremental,4,tokens_in,10,1499884.7,466395.22179967345,1575885.5,898493.0,2197375.0,tokens de entrada
+incremental,5,tokens_in,10,880433.1,281759.46221612894,780235.0,592502.0,1463548.0,tokens de entrada
+incremental,6,tokens_in,10,874488.7,237065.94677573955,860193.0,507081.0,1277832.0,tokens de entrada
+incremental,7,tokens_in,10,851764.5,216829.20695702208,805052.5,530742.0,1276052.0,tokens de entrada
+incremental,8,tokens_in,10,1005159.0,256276.0932735544,979918.5,629509.0,1444723.0,tokens de entrada
+incremental,9,tokens_in,10,1386734.7,184976.0229495524,1353974.5,1170029.0,1749199.0,tokens de entrada
+incremental,10,tokens_in,10,1439143.6,254932.0845058325,1429750.5,1111892.0,1781364.0,tokens de entrada
+incremental,1,tokens_out,10,13787.9,2409.2190274489826,14148.0,10639.0,16432.0,tokens de saída
+incremental,2,tokens_out,10,12628.2,3406.452726485101,13567.5,8370.0,18019.0,tokens de saída
+incremental,3,tokens_out,10,24638.1,7182.7891433466,23298.5,16626.0,37634.0,tokens de saída
+incremental,4,tokens_out,10,25920.8,5595.329913816025,23906.0,19942.0,37471.0,tokens de saída
+incremental,5,tokens_out,10,12976.9,4230.572786278472,11676.5,8146.0,19003.0,tokens de saída
+incremental,6,tokens_out,10,14957.3,5508.134208201135,13995.0,9182.0,22221.0,tokens de saída
+incremental,7,tokens_out,10,14725.1,3841.529569498761,14974.5,7737.0,20341.0,tokens de saída
+incremental,8,tokens_out,10,15886.9,3274.5484998359357,15757.0,10536.0,20630.0,tokens de saída
+incremental,9,tokens_out,10,22835.8,8659.391456678697,22002.0,12422.0,33563.0,tokens de saída
+incremental,10,tokens_out,10,23317.7,7763.413697165271,25119.5,12115.0,33187.0,tokens de saída
+incremental,1,cost_usd,10,0.6835495,0.12256882663063685,0.675492,0.526864,0.917158,custo (USD)
+incremental,2,cost_usd,10,0.6343306,0.11100650230424446,0.654647,0.457312,0.820351,custo (USD)
+incremental,3,cost_usd,10,1.0708984,0.18212801673987453,1.0090505,0.910281,1.480195,custo (USD)
+incremental,4,cost_usd,10,1.3444425,0.3712568866723028,1.276529,0.925661,2.235141,custo (USD)
+incremental,5,cost_usd,10,0.7648608,0.20674634752802232,0.722162,0.540181,1.09576,custo (USD)
+incremental,6,cost_usd,10,0.7918706,0.2025905596874861,0.7816529999999999,0.547046,1.076266,custo (USD)
+incremental,7,cost_usd,10,0.7981981,0.14697105439012287,0.8102739999999999,0.516271,1.022839,custo (USD)
+incremental,8,cost_usd,10,0.8780110000000001,0.13493049318568925,0.8794029999999999,0.629267,1.113714,custo (USD)
+incremental,9,cost_usd,10,1.1370148,0.1953713770528096,1.147269,0.866499,1.380763,custo (USD)
+incremental,10,cost_usd,10,1.1788061,0.2671156873418331,1.2478544999999999,0.812983,1.486426,custo (USD)
+incremental,1,duration_s,10,146.9337,56.599538529822745,125.7195,93.535,257.491,duração (s)
+incremental,2,duration_s,10,136.9135,49.333826387738824,122.196,82.318,224.732,duração (s)
+incremental,3,duration_s,10,206.9346,68.46767941347703,182.4085,127.777,344.813,duração (s)
+incremental,4,duration_s,10,239.82139999999998,78.05101094398317,235.63049999999998,165.475,403.095,duração (s)
+incremental,5,duration_s,10,134.0239,42.99941949853638,130.185,78.444,218.059,duração (s)
+incremental,6,duration_s,10,142.9907,54.92490314167357,132.2875,86.166,263.404,duração (s)
+incremental,7,duration_s,10,135.78199999999998,40.51569882568155,131.9495,67.451,199.726,duração (s)
+incremental,8,duration_s,10,139.21030000000002,36.673699613543825,130.8265,84.826,186.445,duração (s)
+incremental,9,duration_s,10,271.57959999999997,61.00252614842183,248.5145,201.778,405.053,duração (s)
+incremental,10,duration_s,10,293.1467,127.39485872414333,253.91250000000002,161.44,537.8,duração (s)
+incremental,1,turns,10,14.7,3.0930028559098792,14.0,11.0,20.0,turnos do agente
+incremental,2,turns,10,13.8,2.973961069759395,12.5,10.0,19.0,turnos do agente
+incremental,3,turns,10,19.8,4.237399621885522,19.0,15.0,29.0,turnos do agente
+incremental,4,turns,10,24.1,5.858517066820086,23.5,16.0,35.0,turnos do agente
+incremental,5,turns,10,19.9,7.752418977325722,18.5,12.0,35.0,turnos do agente
+incremental,6,turns,10,22.5,7.137537701787952,22.0,13.0,37.0,turnos do agente
+incremental,7,turns,10,21.6,6.801960501698512,21.5,13.0,35.0,turnos do agente
+incremental,8,turns,10,25.3,8.056053624449133,23.5,16.0,41.0,turnos do agente
+incremental,9,turns,10,26.7,4.691600058733812,26.0,19.0,34.0,turnos do agente
+incremental,10,turns,10,26.4,5.541760650832108,25.5,18.0,34.0,turnos do agente

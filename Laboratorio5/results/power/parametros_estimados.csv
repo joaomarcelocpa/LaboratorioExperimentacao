@@ -1,2 +1,2 @@
 cadeias,passos,eventos,testes_quebrados_por_evento,teste_passo_quebrado,reparados,reg_total,fontes
-6,60,1,2.0,16,0,30,results/raw/maquina-A/passos.csv;results/raw/maquina-C/passos.csv
+10,100,2,1.5,25,0,30,results/raw/maquina-A/passos.csv;results/raw/maquina-B/passos.csv;results/raw/maquina-C/passos.csv

@@ -1,0 +1,2 @@
+desfecho,spearman_rho,p,nota
+arch_violations,,,não estimável: a variância de arch_violations entre cadeias não muda com o passo (ou há menos de 2 cadeias)

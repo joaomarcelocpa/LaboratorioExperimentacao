@@ -1,0 +1,11 @@
+chain_id,mode,tempo,evento,terminou_por_falha
+1,incremental,10,0,0
+2,incremental,10,0,0
+3,incremental,1,1,0
+4,incremental,10,0,0
+5,incremental,10,0,0
+6,incremental,10,0,0
+7,incremental,10,0,0
+8,incremental,10,0,0
+9,incremental,10,0,0
+10,incremental,2,1,0

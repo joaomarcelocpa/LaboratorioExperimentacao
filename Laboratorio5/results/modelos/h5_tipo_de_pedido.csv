@@ -1,0 +1,3 @@
+desfecho,termo,coef,erro_padrao,odds_ratio,ic95_inf,ic95_sup,p,nota
+regressao (odds ratio),tensiona,0.002824844128371813,0.2625532712399672,1.0028288377601235,0.5994279066742225,1.6777091400749218,0.991415623876938,
+violacoes novas por passo (diferenca media),tensiona,,,,,,,não estimável: violações novas não variam nos dados

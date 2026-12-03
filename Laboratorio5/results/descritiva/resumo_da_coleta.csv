@@ -1,0 +1,2 @@
+mode,cadeias,passos_executados,passos_ok,passos_com_nova_tentativa,cadeias_censuradas_por_falha,cadeias_completas,custo_total_usd,tokens_totais,duracao_total_h,agente_rodou_testes_pct
+incremental,10,100,100,0,0,10,92.819824,105456178.0,5.131489999999999,100.0

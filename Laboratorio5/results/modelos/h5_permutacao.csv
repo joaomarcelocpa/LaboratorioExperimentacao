@@ -1,0 +1,3 @@
+desfecho,termo,diferenca_media,p,cadeias,permutacoes,nota
+regressao: testes que passam a falhar no passo,tensiona,-0.06,0.5051,10,9999,
+violacoes novas por passo,tensiona,,,10,9999,não estimável: arch_violations não muda entre passos nos dados

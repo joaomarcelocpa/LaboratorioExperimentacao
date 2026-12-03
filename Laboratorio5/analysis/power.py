@@ -55,13 +55,13 @@ SAIDA = RAIZ / "results" / "power"
 
 @dataclass(frozen=True)
 class Processo:
-    """Parâmetros do processo de regressão acumulada (padrão: estimativas das máquinas A e C após o D6, ver estimar_parametros)."""
+    """Parâmetros do processo de regressão acumulada (padrão: estimativas das 10 cadeias após o D6, ver estimar_parametros)."""
 
-    risco: float = 0.017           # P(o passo quebra testes) no passo 1: 1 evento em 60 passos (máquinas A e C, após o D6)
+    risco: float = 0.02            # P(o passo quebra testes) no passo 1: 2 eventos em 100 passos (10 cadeias, após o D6)
     inclinacao_risco: float = 0.0  # logit por passo: o risco muda ao longo da cadeia? (0 = constante)
-    sd_cadeia: float = 0.5         # desvio-padrão do efeito da cadeia no logit do risco (suposição: 3 cadeias não estimam)
-    tamanho: float = 2.0           # testes quebrados por evento, em média (o único evento, inc-10 P2, quebrou 2)
-    p_reparo: float = 0.0          # P(um teste quebrado volta a passar no passo seguinte): 0 de 16 testes-passo expostos
+    sd_cadeia: float = 0.5         # desvio-padrão do efeito da cadeia no logit do risco (suposição: 2 eventos não estimam)
+    tamanho: float = 1.5           # testes quebrados por evento, em média (1 na inc-03 e 2 na inc-10, os dois no P2)
+    p_reparo: float = 0.0          # P(um teste quebrado volta a passar no passo seguinte): 0 de 25 testes-passo expostos
     reg_total: int = 30            # suíte de regressão fixa (os 30 testes da semente)
 
     def com(self, **kw) -> "Processo":
