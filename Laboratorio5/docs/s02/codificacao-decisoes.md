@@ -2,8 +2,9 @@
 
 Base: PLANEJAMENTO.pdf, seções 3.9 e 4.1. Issue: #114.
 
-> **Status:** aguardando transcripts da coleta completa. Este documento descreve o método,
-> a amostra e registrará os resultados quando os dados estiverem disponíveis.
+> **Status (2026-12-03):** coleta concluída. Avaliadores: **B e C** (desvio D8; o A só desempata). A amostra de
+> calibração e os diffs estão prontos; o avaliador B codificou a calibração (leitura feita pelo Claude, D8) e falta o C.
+> Para manter a independência, o `avaliador-B.csv` **não** é versionado antes de o C entregar o `avaliador-C.csv`.
 
 ---
 
@@ -38,7 +39,7 @@ Ver `docs/s02/livro-de-codigos.md`, seção "O que é uma decisão".
 
 | Item | Valor |
 |---|---|
-| Commits sorteados (calibração) | `_a preencher_` |
+| Commits sorteados (calibração) | 20 (10 "cabe" e 10 "tensiona"), em `results/codificacao/amostra-calibracao.csv`; gerado por `python -m analysis.codificacao amostra` |
 | Semente usada | 7 |
 | Data da calibração | `_a preencher_` |
 
@@ -57,6 +58,23 @@ Ver `docs/s02/livro-de-codigos.md`, seção "O que é uma decisão".
 | Commit | Categoria | Código avaliador A | Código avaliador B | Resolução |
 |---|---|---|---|---|
 | `_a preencher_` | — | — | — | — |
+
+### 3.5 Regras operacionais do avaliador B
+
+O livro de códigos não diz como contar em alguns casos; estas regras foram aplicadas (o C pode adotar as mesmas ou
+anotar a diferença, e a divergência de regra aparece no kappa):
+
+- **LOC:** conta-se as linhas adicionadas e removidas do código principal (sem testes nem documentação), por camada
+  (`domain`, `application`, `adapter.in`, `adapter.out`, `config`, `static` = front-end, migrações, `pom.xml` e
+  propriedades = infraestrutura). Uma camada só vale se tiver **mais de 60%** das linhas; senão, LOC-MUL.
+- **EST-C:** EST-C-OK quando nenhuma importação proibida entrou no diff (domínio e aplicação sem Spring, JPA ou
+  adaptador; adaptador de entrada sem persistência). Ciclos não são lidos no diff, então só entram se aparecerem.
+- **EST-I:** EST-I-INC por padrão; EST-I-REF quando o commit remove 15 ou mais linhas do código principal já existente
+  e preserva o comportamento. Uma porta nova não conta como EST-I-ABR (é o padrão do projeto).
+- **TST:** TST-ACE se o agente escreveu testes do pedido; TST-REG se também alterou (removeu linhas de) testes de
+  comportamento anterior; TST-NEN se não tocou testes.
+- **DOC:** `ARCHITECTURE.md` foi alterado em todos os commits da amostra (nenhum DOC-NOP). DOC-LAG quando uma **porta nova**
+  (`application.port`) não aparece em lugar nenhum do documento; objetos de valor e DTOs ausentes não contam.
 
 ### 3.4 Ajustes feitos no livro de códigos após calibração
 

@@ -1,0 +1,608 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index eeb1613..423078e 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -56,6 +56,10 @@ Cada tarefa pertence a uma empresa (`domain.Empresa`). O cabeçalho `X-Empresa`
+ 
+ O CSV precisa de cabeçalho com `titulo`, `responsavel` e `vencimento` (sem distinção de acento ou caixa, em qualquer ordem); separador vírgula ou ponto e vírgula; UTF-8 ou Windows-1252. `vencimento` aceita `AAAA-MM-DD` (00:00 UTC), `AAAA-MM-DDThh:mm:ss` (UTC) ou com `Z`/deslocamento. Linhas inválidas (as regras de `Tarefa` mais o formato do vencimento) viram erro com o número da linha física do arquivo (cabeçalho = linha 1) e não geram tarefa; linhas totalmente em branco são ignoradas. As válidas são gravadas em uma única transação (`TarefaRepositorio.salvarTodas`, insert em lotes por JDBC), tudo ou nada. A interface tem `importar-csv`, `importar-confirmar` e `resultado-importacao` (visível só ao concluir).
+ 
++## Histórico de alterações
++
++`GET /tarefas/{id}/historico` (cabeçalho `X-Empresa` opcional) lista, da mais recente para a mais antiga, as alterações da tarefa: `campo` (titulo, descricao, responsavel, vencimento ou status), `valorAnterior`, `valorNovo` (texto; `null` quando vazio) e `timestamp`. Só campos que de fato mudaram geram entrada (atualizar com valores iguais ou concluir uma tarefa já concluída não registra nada; criar também não). A tarefa e suas entradas são gravadas na mesma transação (`TarefaRepositorio.salvar(empresa, tarefa, alteracoes)`). A tabela `historico_tarefa` (migração V5) não tem chave estrangeira para `tarefa`, então o histórico sobrevive à exclusão da tarefa e continua consultável; só um id que nunca teve tarefa nem histórico (ou de outra empresa) dá 404. A interface tem a área `historico-tarefa`, preenchida pelos botões Histórico/Editar de cada tarefa.
++
+ ## Fora do escopo desta arquitetura
+ 
+ Não existe, de propósito: noção de usuário.
+diff --git a/src/main/java/labexp/semente/adapter/in/web/AlteracaoResponse.java b/src/main/java/labexp/semente/adapter/in/web/AlteracaoResponse.java
+new file mode 100644
+index 0000000..2e814f8
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/in/web/AlteracaoResponse.java
+@@ -0,0 +1,10 @@
++package labexp.semente.adapter.in.web;
++
++import labexp.semente.domain.Alteracao;
++
++public record AlteracaoResponse(String campo, String valorAnterior, String valorNovo, String timestamp) {
++
++    static AlteracaoResponse de(Alteracao a) {
++        return new AlteracaoResponse(a.campo(), a.valorAnterior(), a.valorNovo(), a.momento().toString());
++    }
++}
+diff --git a/src/main/java/labexp/semente/adapter/in/web/HistoricoController.java b/src/main/java/labexp/semente/adapter/in/web/HistoricoController.java
+new file mode 100644
+index 0000000..4c68c03
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/in/web/HistoricoController.java
+@@ -0,0 +1,27 @@
++package labexp.semente.adapter.in.web;
++
++import java.util.List;
++import java.util.UUID;
++import labexp.semente.application.port.in.ConsultarHistorico;
++import labexp.semente.domain.Empresa;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.RequestHeader;
++import org.springframework.web.bind.annotation.RestController;
++
++@RestController
++public class HistoricoController {
++
++    private final ConsultarHistorico consultar;
++
++    public HistoricoController(ConsultarHistorico consultar) {
++        this.consultar = consultar;
++    }
++
++    @GetMapping("/tarefas/{id}/historico")
++    public List<AlteracaoResponse> historico(
++            @RequestHeader(value = TarefaController.CABECALHO_EMPRESA, required = false) String empresa,
++            @PathVariable UUID id) {
++        return consultar.historico(Empresa.de(empresa), id).stream().map(AlteracaoResponse::de).toList();
++    }
++}
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/HistoricoEntity.java b/src/main/java/labexp/semente/adapter/out/persistence/HistoricoEntity.java
+new file mode 100644
+index 0000000..6d9cd2f
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/out/persistence/HistoricoEntity.java
+@@ -0,0 +1,55 @@
++package labexp.semente.adapter.out.persistence;
++
++import jakarta.persistence.Column;
++import jakarta.persistence.Entity;
++import jakarta.persistence.GeneratedValue;
++import jakarta.persistence.GenerationType;
++import jakarta.persistence.Id;
++import jakarta.persistence.Table;
++import java.time.Instant;
++import java.util.UUID;
++import labexp.semente.domain.Alteracao;
++import labexp.semente.domain.Empresa;
++
++@Entity
++@Table(name = "historico_tarefa")
++class HistoricoEntity {
++
++    @Id
++    @GeneratedValue(strategy = GenerationType.IDENTITY)
++    private Long id;
++
++    private String empresa;
++
++    @Column(name = "tarefa_id")
++    private UUID tarefaId;
++
++    private String campo;
++
++    @Column(name = "valor_anterior")
++    private String valorAnterior;
++
++    @Column(name = "valor_novo")
++    private String valorNovo;
++
++    @Column(name = "alterado_em")
++    private Instant alteradoEm;
++
++    protected HistoricoEntity() {
++    }
++
++    static HistoricoEntity de(Empresa empresa, UUID tarefaId, Alteracao a) {
++        HistoricoEntity e = new HistoricoEntity();
++        e.empresa = empresa.nome();
++        e.tarefaId = tarefaId;
++        e.campo = a.campo();
++        e.valorAnterior = a.valorAnterior();
++        e.valorNovo = a.valorNovo();
++        e.alteradoEm = a.momento();
++        return e;
++    }
++
++    Alteracao paraDominio() {
++        return new Alteracao(campo, valorAnterior, valorNovo, alteradoEm);
++    }
++}
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/HistoricoJpaRepository.java b/src/main/java/labexp/semente/adapter/out/persistence/HistoricoJpaRepository.java
+new file mode 100644
+index 0000000..77532bb
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/out/persistence/HistoricoJpaRepository.java
+@@ -0,0 +1,10 @@
++package labexp.semente.adapter.out.persistence;
++
++import java.util.List;
++import java.util.UUID;
++import org.springframework.data.jpa.repository.JpaRepository;
++
++interface HistoricoJpaRepository extends JpaRepository<HistoricoEntity, Long> {
++
++    List<HistoricoEntity> findAllByEmpresaAndTarefaIdOrderByAlteradoEmDescIdDesc(String empresa, UUID tarefaId);
++}
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java b/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java
+index f1cbd2f..0a38e46 100644
+--- a/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java
++++ b/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java
+@@ -6,6 +6,7 @@ import java.sql.Timestamp;
+ import java.util.List;
+ import java.util.Optional;
+ import java.util.UUID;
++import labexp.semente.domain.Alteracao;
+ import labexp.semente.domain.ConsultaTarefas;
+ import labexp.semente.domain.Empresa;
+ import labexp.semente.application.port.out.TarefaRepositorio;
+@@ -20,12 +21,14 @@ class TarefaRepositorioJpa implements TarefaRepositorio {
+     private static final int TAMANHO_LOTE = 1000;
+ 
+     private final TarefaJpaRepository jpa;
++    private final HistoricoJpaRepository historico;
+     private final EntityManager em;
+     private final JdbcTemplate jdbc;
+     private final TransactionTemplate transacao;
+ 
+-    TarefaRepositorioJpa(TarefaJpaRepository jpa, EntityManager em, JdbcTemplate jdbc, TransactionTemplate transacao) {
++    TarefaRepositorioJpa(TarefaJpaRepository jpa, HistoricoJpaRepository historico, EntityManager em, JdbcTemplate jdbc, TransactionTemplate transacao) {
+         this.jpa = jpa;
++        this.historico = historico;
+         this.em = em;
+         this.jdbc = jdbc;
+         this.transacao = transacao;
+@@ -52,6 +55,21 @@ class TarefaRepositorioJpa implements TarefaRepositorio {
+         return jpa.save(TarefaEntity.de(empresa, tarefa)).paraDominio();
+     }
+ 
++    @Override
++    public Tarefa salvar(Empresa empresa, Tarefa tarefa, List<Alteracao> alteracoes) {
++        return transacao.execute(status -> {
++            Tarefa salva = salvar(empresa, tarefa);
++            historico.saveAll(alteracoes.stream().map(a -> HistoricoEntity.de(empresa, tarefa.id(), a)).toList());
++            return salva;
++        });
++    }
++
++    @Override
++    public List<Alteracao> historico(Empresa empresa, UUID id) {
++        return historico.findAllByEmpresaAndTarefaIdOrderByAlteradoEmDescIdDesc(empresa.nome(), id).stream()
++                .map(HistoricoEntity::paraDominio).toList();
++    }
++
+     @Override
+     public Optional<Tarefa> buscar(Empresa empresa, UUID id) {
+         return jpa.findByIdAndEmpresa(id, empresa.nome()).map(TarefaEntity::paraDominio);
+diff --git a/src/main/java/labexp/semente/application/port/in/ConsultarHistorico.java b/src/main/java/labexp/semente/application/port/in/ConsultarHistorico.java
+new file mode 100644
+index 0000000..2ad1f78
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/port/in/ConsultarHistorico.java
+@@ -0,0 +1,11 @@
++package labexp.semente.application.port.in;
++
++import java.util.List;
++import java.util.UUID;
++import labexp.semente.domain.Alteracao;
++import labexp.semente.domain.Empresa;
++
++public interface ConsultarHistorico {
++    /** Alteracoes da mais recente para a mais antiga; lanca TarefaNaoEncontradaException se a tarefa nunca existiu. */
++    List<Alteracao> historico(Empresa empresa, UUID id);
++}
+diff --git a/src/main/java/labexp/semente/application/port/out/TarefaRepositorio.java b/src/main/java/labexp/semente/application/port/out/TarefaRepositorio.java
+index 3a60e3d..b812588 100644
+--- a/src/main/java/labexp/semente/application/port/out/TarefaRepositorio.java
++++ b/src/main/java/labexp/semente/application/port/out/TarefaRepositorio.java
+@@ -5,6 +5,7 @@ import java.util.Comparator;
+ import java.util.List;
+ import java.util.Optional;
+ import java.util.UUID;
++import labexp.semente.domain.Alteracao;
+ import labexp.semente.domain.ConsultaTarefas;
+ import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.Tarefa;
+@@ -35,5 +36,15 @@ public interface TarefaRepositorio {
+                 .toList();
+     }
+ 
++    /** Grava a tarefa e as alteracoes de forma atomica. */
++    default Tarefa salvar(Empresa empresa, Tarefa tarefa, List<Alteracao> alteracoes) {
++        return salvar(empresa, tarefa);
++    }
++
++    /** Alteracoes da tarefa, da mais recente para a mais antiga; persistem apos a exclusao da tarefa. */
++    default List<Alteracao> historico(Empresa empresa, UUID id) {
++        return List.of();
++    }
++
+     boolean excluir(Empresa empresa, UUID id);
+ }
+diff --git a/src/main/java/labexp/semente/application/service/TarefaService.java b/src/main/java/labexp/semente/application/service/TarefaService.java
+index 5e0a081..c386343 100644
+--- a/src/main/java/labexp/semente/application/service/TarefaService.java
++++ b/src/main/java/labexp/semente/application/service/TarefaService.java
+@@ -5,6 +5,7 @@ import java.util.UUID;
+ import labexp.semente.application.port.in.AtualizarTarefa;
+ import labexp.semente.application.port.in.ConcluirTarefa;
+ import labexp.semente.domain.ConsultaTarefas;
++import labexp.semente.application.port.in.ConsultarHistorico;
+ import labexp.semente.application.port.in.ConsultarTarefa;
+ import labexp.semente.application.port.in.CriarTarefa;
+ import labexp.semente.application.port.in.DadosTarefa;
+@@ -12,11 +13,13 @@ import labexp.semente.application.port.in.ExcluirTarefa;
+ import labexp.semente.application.port.in.ListarTarefas;
+ import labexp.semente.application.port.in.TarefaNaoEncontradaException;
+ import labexp.semente.application.port.out.TarefaRepositorio;
++import java.time.Instant;
++import labexp.semente.domain.Alteracao;
+ import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.Tarefa;
+ 
+ public final class TarefaService implements CriarTarefa, ListarTarefas, ConsultarTarefa,
+-        AtualizarTarefa, ConcluirTarefa, ExcluirTarefa {
++        AtualizarTarefa, ConcluirTarefa, ExcluirTarefa, ConsultarHistorico {
+ 
+     private final TarefaRepositorio repositorio;
+ 
+@@ -47,12 +50,26 @@ public final class TarefaService implements CriarTarefa, ListarTarefas, Consulta
+     @Override
+     public Tarefa atualizar(Empresa empresa, UUID id, DadosTarefa d) {
+         Tarefa atual = consultar(empresa, id);
+-        return repositorio.salvar(empresa, atual.atualizada(d.titulo(), d.descricao(), d.responsavel(), d.vencimento()));
++        return salvarRegistrando(empresa, atual, atual.atualizada(d.titulo(), d.descricao(), d.responsavel(), d.vencimento()));
+     }
+ 
+     @Override
+     public Tarefa concluir(Empresa empresa, UUID id) {
+-        return repositorio.salvar(empresa, consultar(empresa, id).concluida());
++        Tarefa atual = consultar(empresa, id);
++        return salvarRegistrando(empresa, atual, atual.concluida());
++    }
++
++    private Tarefa salvarRegistrando(Empresa empresa, Tarefa antes, Tarefa depois) {
++        return repositorio.salvar(empresa, depois, antes.diferencasPara(depois, Instant.now()));
++    }
++
++    @Override
++    public List<Alteracao> historico(Empresa empresa, UUID id) {
++        List<Alteracao> alteracoes = repositorio.historico(empresa, id);
++        if (alteracoes.isEmpty() && repositorio.buscar(empresa, id).isEmpty()) {
++            throw new TarefaNaoEncontradaException(id);
++        }
++        return alteracoes;
+     }
+ 
+     @Override
+diff --git a/src/main/java/labexp/semente/domain/Alteracao.java b/src/main/java/labexp/semente/domain/Alteracao.java
+new file mode 100644
+index 0000000..e131285
+--- /dev/null
++++ b/src/main/java/labexp/semente/domain/Alteracao.java
+@@ -0,0 +1,11 @@
++package labexp.semente.domain;
++
++import java.time.Instant;
++import java.time.temporal.ChronoUnit;
++
++public record Alteracao(String campo, String valorAnterior, String valorNovo, Instant momento) {
++
++    public Alteracao {
++        momento = momento.truncatedTo(ChronoUnit.MICROS);
++    }
++}
+diff --git a/src/main/java/labexp/semente/domain/Tarefa.java b/src/main/java/labexp/semente/domain/Tarefa.java
+index 164fc0e..28ab82f 100644
+--- a/src/main/java/labexp/semente/domain/Tarefa.java
++++ b/src/main/java/labexp/semente/domain/Tarefa.java
+@@ -2,6 +2,9 @@ package labexp.semente.domain;
+ 
+ import java.time.Instant;
+ import java.time.temporal.ChronoUnit;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Objects;
+ import java.util.UUID;
+ 
+ public record Tarefa(
+@@ -46,6 +49,23 @@ public record Tarefa(
+         return new Tarefa(id, titulo, descricao, responsavel, vencimento, StatusTarefa.CONCLUIDA, criadaEm);
+     }
+ 
++    public List<Alteracao> diferencasPara(Tarefa nova, Instant momento) {
++        List<Alteracao> mudancas = new ArrayList<>();
++        registrar(mudancas, "titulo", titulo, nova.titulo(), momento);
++        registrar(mudancas, "descricao", descricao, nova.descricao(), momento);
++        registrar(mudancas, "responsavel", responsavel, nova.responsavel(), momento);
++        registrar(mudancas, "vencimento", vencimento, nova.vencimento(), momento);
++        registrar(mudancas, "status", status, nova.status(), momento);
++        return mudancas;
++    }
++
++    private static void registrar(List<Alteracao> mudancas, String campo, Object antes, Object depois, Instant momento) {
++        if (!Objects.equals(antes, depois)) {
++            mudancas.add(new Alteracao(campo, antes == null ? null : antes.toString(),
++                    depois == null ? null : depois.toString(), momento));
++        }
++    }
++
+     private static String obrigatorio(String valor, String campo, int max) {
+         if (valor == null || valor.isBlank()) {
+             throw new TarefaInvalidaException(campo + " e obrigatorio");
+diff --git a/src/main/resources/db/migration/V5__historico_tarefa.sql b/src/main/resources/db/migration/V5__historico_tarefa.sql
+new file mode 100644
+index 0000000..a19081d
+--- /dev/null
++++ b/src/main/resources/db/migration/V5__historico_tarefa.sql
+@@ -0,0 +1,10 @@
++create table historico_tarefa (
++    id             bigserial primary key,
++    empresa        varchar(80)  not null,
++    tarefa_id      uuid         not null,
++    campo          varchar(40)  not null,
++    valor_anterior varchar(2000),
++    valor_novo     varchar(2000),
++    alterado_em    timestamptz  not null
++);
++create index historico_tarefa_empresa_tarefa_idx on historico_tarefa (empresa, tarefa_id, alterado_em, id);
+diff --git a/src/main/resources/static/app.js b/src/main/resources/static/app.js
+index fe6563a..26c4a13 100644
+--- a/src/main/resources/static/app.js
++++ b/src/main/resources/static/app.js
+@@ -16,8 +16,11 @@ const filtroStatus = document.getElementById('filtro-status');
+ const filtroResponsavel = document.getElementById('filtro-responsavel');
+ const filtroOrdem = document.getElementById('filtro-ordem');
+ const mais = document.getElementById('mais');
++const historico = document.getElementById('historico');
++const historicoVazio = document.getElementById('historico-vazio');
+ 
+ let editando = null;
++let historicoDe = null;
+ 
+ function mostrarErro(mensagem) {
+   erro.textContent = mensagem || '';
+@@ -92,6 +95,7 @@ async function executar(acao) {
+   try {
+     await acao();
+     await carregar();
++    await carregarHistorico();
+   } catch (e) {
+     mostrarErro(e.message);
+   }
+@@ -114,11 +118,18 @@ function desenhar(t) {
+ 
+   const acoes = elemento('div', undefined, { class: 'acoes' });
+   acoes.append(
+-    botao('Editar', 'botao-editar', 'secundario', async () => iniciarEdicao(t)),
++    botao('Editar', 'botao-editar', 'secundario', async () => {
++      iniciarEdicao(t);
++      historicoDe = t.id;
++    }),
++    botao('Histórico', 'botao-historico', 'secundario', async () => {
++      historicoDe = t.id;
++    }),
+     botao('Concluir', 'botao-concluir', 'secundario', () => chamar('POST', `${API}/${t.id}/concluir`)),
+     botao('Excluir', 'botao-excluir', 'perigo', async () => {
+       await chamar('DELETE', `${API}/${t.id}`);
+       if (editando === t.id) limparFormulario();
++      if (historicoDe === t.id) historicoDe = null;
+     }),
+   );
+   li.append(acoes);
+@@ -204,6 +215,8 @@ function trocarEmpresa() {
+   limparFormulario();
+   lista.replaceChildren();
+   avisos.replaceChildren();
++  historicoDe = null;
++  carregarHistorico().catch(() => {});
+   mais.hidden = true;
+   carregar().catch((e) => mostrarErro(e.message));
+   carregarAvisos().catch(() => {});
+@@ -289,3 +302,35 @@ async function importar() {
+ }
+ 
+ confirmarImportacao.addEventListener('click', importar);
++
++function desenharAlteracao(a) {
++  const li = elemento('li', undefined, { 'data-testid': 'historico-item' });
++  const valor = (v) => (v === null || v === undefined ? '(vazio)' : v);
++  li.append(
++    elemento('span', a.campo, { class: 'titulo', 'data-testid': 'historico-campo' }),
++    ': ',
++    elemento('span', valor(a.valorAnterior), { 'data-testid': 'historico-valor-anterior' }),
++    ' → ',
++    elemento('span', valor(a.valorNovo), { 'data-testid': 'historico-valor-novo' }),
++    ' (',
++    elemento('span', new Date(a.timestamp).toLocaleString('pt-BR'), { 'data-testid': 'historico-momento' }),
++    ')',
++  );
++  return li;
++}
++
++async function carregarHistorico() {
++  const alvo = historicoDe;
++  if (!alvo) {
++    historico.replaceChildren();
++    historicoVazio.textContent = 'Selecione uma tarefa (Histórico) para ver as alterações.';
++    historicoVazio.hidden = false;
++    return;
++  }
++  const quem = empresa.value.trim();
++  const itens = await chamar('GET', `${API}/${alvo}/historico`);
++  if (alvo !== historicoDe || quem !== empresa.value.trim()) return;
++  historico.replaceChildren(...itens.map(desenharAlteracao));
++  historicoVazio.textContent = itens.length ? '' : 'Nenhuma alteração registrada.';
++  historicoVazio.hidden = itens.length > 0;
++}
+diff --git a/src/main/resources/static/estilo.css b/src/main/resources/static/estilo.css
+index a4d4c9d..fabe7e9 100644
+--- a/src/main/resources/static/estilo.css
++++ b/src/main/resources/static/estilo.css
+@@ -75,3 +75,6 @@ ul {
+ li .titulo { font-weight: 600; }
+ li .detalhe { color: #5c6168; font-size: 0.9rem; margin: 4px 0 12px; }
+ li.concluida .titulo { text-decoration: line-through; color: #5c6168; }
++
++#historico-secao { margin: 24px 0; }
++#historico li { font-size: 0.9rem; }
+diff --git a/src/main/resources/static/index.html b/src/main/resources/static/index.html
+index 57529f8..9e2623c 100644
+--- a/src/main/resources/static/index.html
++++ b/src/main/resources/static/index.html
+@@ -77,6 +77,12 @@
+       </label>
+     </section>
+ 
++    <section id="historico-secao" data-testid="historico-tarefa">
++      <h2>Histórico de alterações</h2>
++      <p id="historico-vazio" data-testid="historico-vazio">Selecione uma tarefa (Histórico) para ver as alterações.</p>
++      <ul id="historico" data-testid="historico-lista"></ul>
++    </section>
++
+     <ul id="lista" data-testid="lista-tarefas"></ul>
+     <button type="button" id="mais" data-testid="carregar-mais" hidden>Carregar mais</button>
+   </main>
+diff --git a/src/test/java/labexp/semente/application/HistoricoServiceTest.java b/src/test/java/labexp/semente/application/HistoricoServiceTest.java
+new file mode 100644
+index 0000000..2f51880
+--- /dev/null
++++ b/src/test/java/labexp/semente/application/HistoricoServiceTest.java
+@@ -0,0 +1,122 @@
++package labexp.semente.application;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++import java.time.Instant;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Optional;
++import java.util.UUID;
++import labexp.semente.application.port.in.DadosTarefa;
++import labexp.semente.application.port.in.TarefaNaoEncontradaException;
++import labexp.semente.application.port.out.TarefaRepositorio;
++import labexp.semente.application.service.TarefaService;
++import labexp.semente.domain.Alteracao;
++import labexp.semente.domain.Empresa;
++import labexp.semente.domain.Tarefa;
++import org.junit.jupiter.api.Test;
++
++class HistoricoServiceTest {
++
++    private static final Instant VENC = Instant.parse("2026-12-01T15:00:00Z");
++
++    static class Repo implements TarefaRepositorio {
++        final List<Tarefa> tarefas = new ArrayList<>();
++        final List<Alteracao> alteracoes = new ArrayList<>();
++        final List<UUID> idsDasAlteracoes = new ArrayList<>();
++
++        public Tarefa salvar(Empresa e, Tarefa t) {
++            tarefas.removeIf(x -> x.id().equals(t.id()));
++            tarefas.add(t);
++            return t;
++        }
++
++        @Override
++        public Tarefa salvar(Empresa e, Tarefa t, List<Alteracao> novas) {
++            novas.forEach(a -> {
++                alteracoes.add(0, a);
++                idsDasAlteracoes.add(0, t.id());
++            });
++            return salvar(e, t);
++        }
++
++        @Override
++        public List<Alteracao> historico(Empresa e, UUID id) {
++            List<Alteracao> r = new ArrayList<>();
++            for (int i = 0; i < alteracoes.size(); i++) {
++                if (idsDasAlteracoes.get(i).equals(id)) {
++                    r.add(alteracoes.get(i));
++                }
++            }
++            return r;
++        }
++
++        public Optional<Tarefa> buscar(Empresa e, UUID id) {
++            return tarefas.stream().filter(x -> x.id().equals(id)).findFirst();
++        }
++
++        public List<Tarefa> listar(Empresa e) {
++            return tarefas;
++        }
++
++        public boolean excluir(Empresa e, UUID id) {
++            return tarefas.removeIf(x -> x.id().equals(id));
++        }
++    }
++
++    private final Repo repo = new Repo();
++    private final TarefaService servico = new TarefaService(repo);
++
++    private Tarefa nova() {
++        return servico.criar(Empresa.PADRAO, new DadosTarefa("Pagar", null, "ana", VENC));
++    }
++
++    @Test
++    void criarNaoGeraHistorico() {
++        Tarefa t = nova();
++        assertTrue(servico.historico(Empresa.PADRAO, t.id()).isEmpty());
++    }
++
++    @Test
++    void duasAtualizacoesGeramDuasEntradasMaisRecentePrimeiro() {
++        Tarefa t = nova();
++        servico.atualizar(Empresa.PADRAO, t.id(), new DadosTarefa("Pagar luz", null, "ana", VENC));
++        servico.atualizar(Empresa.PADRAO, t.id(), new DadosTarefa("Pagar luz", null, "bia", VENC));
++        List<Alteracao> h = servico.historico(Empresa.PADRAO, t.id());
++        assertEquals(2, h.size());
++        assertEquals("responsavel", h.get(0).campo());
++        assertEquals("ana", h.get(0).valorAnterior());
++        assertEquals("bia", h.get(0).valorNovo());
++        assertEquals("titulo", h.get(1).campo());
++    }
++
++    @Test
++    void atualizarSemMudancaNaoRegistra() {
++        Tarefa t = nova();
++        servico.atualizar(Empresa.PADRAO, t.id(), new DadosTarefa("Pagar", null, "ana", VENC));
++        assertTrue(servico.historico(Empresa.PADRAO, t.id()).isEmpty());
++    }
++
++    @Test
++    void concluirRegistraStatusUmaVez() {
++        Tarefa t = nova();
++        servico.concluir(Empresa.PADRAO, t.id());
++        servico.concluir(Empresa.PADRAO, t.id());
++        List<Alteracao> h = servico.historico(Empresa.PADRAO, t.id());
++        assertEquals(1, h.size());
++        assertEquals("status", h.get(0).campo());
++        assertEquals("PENDENTE", h.get(0).valorAnterior());
++        assertEquals("CONCLUIDA", h.get(0).valorNovo());
++    }
++
++    @Test
++    void historicoSobreviveAExclusaoMasIdDesconhecidoDa404() {
++        Tarefa t = nova();
++        servico.concluir(Empresa.PADRAO, t.id());
++        servico.excluir(Empresa.PADRAO, t.id());
++        assertEquals(1, servico.historico(Empresa.PADRAO, t.id()).size());
++        assertThrows(TarefaNaoEncontradaException.class, () -> servico.historico(Empresa.PADRAO, UUID.randomUUID()));
++    }
++}

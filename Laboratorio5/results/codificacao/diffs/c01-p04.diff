@@ -1,0 +1,971 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index fa05898..189a72a 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -9,12 +9,12 @@ labexp.semente
+ ├── domain                     Tarefa, Empresa, StatusTarefa, TarefaInvalidaException, Aviso
+ ├── application
+ │   ├── port.in                casos de uso (CriarTarefa, ListarTarefas, ConsultarTarefa,
+-│   │                          AtualizarTarefa, ConcluirTarefa, ExcluirTarefa, GerarAvisos, ListarAvisos), DadosTarefa,
+-│   │                          TarefaNaoEncontradaException
++│   │                          AtualizarTarefa, ConcluirTarefa, ExcluirTarefa, GerarAvisos, ListarAvisos, ImportarTarefas), DadosTarefa, ResultadoImportacao, ErroImportacao,
++│   │                          TarefaNaoEncontradaException, ImportacaoNaoEncontradaException
+ │   ├── port.out               TarefaRepositorio, AvisoRepositorio
+-│   └── service                TarefaService, AvisoService (implementam as portas de entrada)
++│   └── service                TarefaService, AvisoService, ImportacaoService (+ LeitorCsv) (implementam as portas de entrada)
+ ├── adapter
+-│   ├── in.web                 TarefaController, TarefaRequest, TarefaResponse, AvisoController, AvisoResponse, TratadorDeErros
++│   ├── in.web                 TarefaController, TarefaRequest, TarefaResponse, AvisoController, AvisoResponse, ImportacaoController, ImportacaoResponse, TratadorDeErros
+ │   └── out.persistence        TarefaEntity, TarefaJpaRepository, TarefaRepositorioJpa, AvisoEntity, AvisoJpaRepository, AvisoRepositorioJpa
+ └── config                     Application, Montagem, AgendadorDeAvisos
+ ```
+@@ -44,7 +44,7 @@ Cada regra é um teste em `src/test/java/labexp/semente/ArquiteturaTest.java`.
+ 
+ ## Fora do escopo desta arquitetura
+ 
+-Não existem, de propósito: noção de usuário, importação de arquivos.
++Não existe, de propósito: noção de usuário.
+ 
+ ## Avisos de vencimento
+ 
+@@ -57,3 +57,11 @@ Uma tarefa pendente cujo vencimento passou gera um único aviso: `aviso.tarefa_i
+ ## Multiempresa
+ 
+ Cada tarefa pertence a uma empresa (`domain.Empresa`, nome de até 80 caracteres; ausente ou em branco vira `padrao`). A API lê o cabeçalho `X-Empresa` em todos os endpoints de `/tarefas` e `/avisos`; as portas de entrada e de saída recebem a `Empresa` e todas as consultas filtram por ela, então id de outra empresa responde 404. A migração `V4` adiciona `empresa` (padrão `padrao`, o que mantém as tarefas e avisos existentes na empresa padrão) e refaz os índices com `empresa` como primeira coluna. O aviso herda a empresa da tarefa; a geração agendada cobre todas as empresas, e `GET /avisos` lista só os da empresa informada. Na tela, `data-testid="empresa-input"` define o cabeçalho enviado em todas as chamadas; mudar o valor recarrega as listas.
++
++## Importação de tarefas por CSV
++
++`POST /tarefas/importacoes` (multipart, campo `arquivo`, até 50 MB, cabeçalho `X-Empresa` como nos demais endpoints) responde `202` com o id da importação e processa em segundo plano (`ImportacaoService`, pool de 2 threads daemon criado em `Montagem`); `GET /tarefas/importacoes/{id}` devolve `situacao` (`EM_ANDAMENTO`/`CONCLUIDA`/`FALHOU`), `importadas`, `erros` (`linha`, `mensagem`) e `falha`. O estado fica em memória (descartado 1 h após terminar) e é isolado por empresa (outra empresa recebe 404).
++
++Formato: colunas título, responsável, vencimento (e descrição, opcional); separador `,` ou `;`, aspas RFC 4180, UTF-8 (ou ISO-8859-1 como alternativa). Com cabeçalho a ordem das colunas é livre; sem cabeçalho vale a ordem acima. O número da linha é o da linha do arquivo (cabeçalho = 1; linhas em branco são ignoradas). Vencimento aceita ISO-8601 (instante, com ou sem hora) e `dd/MM/yyyy [HH:mm]`; sem fuso vale UTC. Cada linha é validada por `Tarefa.nova`: inválida vira erro e não gera nada; as válidas são gravadas em lotes de 1000, cada lote em uma transação (`TarefaRepositorio.salvarTodas`), sem segurar conexão entre lotes, então o restante do sistema segue respondendo.
++
++Na tela, `data-testid="importar-csv"` é o campo de arquivo e o botão "Importar" confirma; o progresso aparece em `importacao-progresso` e, ao final, `resultado-importacao` mostra as tarefas importadas e uma linha por erro (`Linha N: motivo`).
+diff --git a/src/main/java/labexp/semente/adapter/in/web/ImportacaoController.java b/src/main/java/labexp/semente/adapter/in/web/ImportacaoController.java
+new file mode 100644
+index 0000000..0845464
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/in/web/ImportacaoController.java
+@@ -0,0 +1,45 @@
++package labexp.semente.adapter.in.web;
++
++import java.io.IOException;
++import java.net.URI;
++import java.util.UUID;
++import labexp.semente.application.port.in.ImportarTarefas;
++import labexp.semente.domain.Empresa;
++import labexp.semente.domain.TarefaInvalidaException;
++import org.springframework.http.ResponseEntity;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestHeader;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RequestParam;
++import org.springframework.web.bind.annotation.RestController;
++import org.springframework.web.multipart.MultipartFile;
++
++@RestController
++@RequestMapping("/tarefas/importacoes")
++public class ImportacaoController {
++
++    private final ImportarTarefas importar;
++
++    public ImportacaoController(ImportarTarefas importar) {
++        this.importar = importar;
++    }
++
++    @PostMapping
++    public ResponseEntity<ImportacaoResponse> iniciar(
++            @RequestHeader(name = "X-Empresa", required = false) String empresa,
++            @RequestParam(name = "arquivo", required = false) MultipartFile arquivo) throws IOException {
++        if (arquivo == null || arquivo.isEmpty()) {
++            throw new TarefaInvalidaException("arquivo CSV ausente ou vazio");
++        }
++        ImportacaoResponse r = ImportacaoResponse.de(importar.iniciar(new Empresa(empresa), arquivo.getBytes()));
++        return ResponseEntity.accepted().location(URI.create("/tarefas/importacoes/" + r.id())).body(r);
++    }
++
++    @GetMapping("/{id}")
++    public ImportacaoResponse consultar(@RequestHeader(name = "X-Empresa", required = false) String empresa,
++            @PathVariable UUID id) {
++        return ImportacaoResponse.de(importar.consultar(new Empresa(empresa), id));
++    }
++}
+diff --git a/src/main/java/labexp/semente/adapter/in/web/ImportacaoResponse.java b/src/main/java/labexp/semente/adapter/in/web/ImportacaoResponse.java
+new file mode 100644
+index 0000000..be4c865
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/in/web/ImportacaoResponse.java
+@@ -0,0 +1,16 @@
++package labexp.semente.adapter.in.web;
++
++import java.util.List;
++import java.util.UUID;
++import labexp.semente.application.port.in.ResultadoImportacao;
++
++public record ImportacaoResponse(UUID id, String situacao, int importadas, List<Erro> erros, String falha) {
++
++    public record Erro(int linha, String mensagem) {
++    }
++
++    static ImportacaoResponse de(ResultadoImportacao r) {
++        return new ImportacaoResponse(r.id(), r.situacao().name(), r.importadas(),
++                r.erros().stream().map(e -> new Erro(e.linha(), e.mensagem())).toList(), r.falha());
++    }
++}
+diff --git a/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java b/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java
+index 2a36a44..c8e1ae7 100644
+--- a/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java
++++ b/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java
+@@ -1,6 +1,7 @@
+ package labexp.semente.adapter.in.web;
+ 
+ import java.util.Map;
++import labexp.semente.application.port.in.ImportacaoNaoEncontradaException;
+ import labexp.semente.application.port.in.TarefaNaoEncontradaException;
+ import labexp.semente.domain.TarefaInvalidaException;
+ import org.springframework.http.HttpStatus;
+@@ -28,6 +29,11 @@ public class TratadorDeErros {
+         return resposta(HttpStatus.NOT_FOUND, "nao_encontrada", e.getMessage());
+     }
+ 
++    @ExceptionHandler(ImportacaoNaoEncontradaException.class)
++    ResponseEntity<Map<String, String>> importacaoNaoEncontrada(ImportacaoNaoEncontradaException e) {
++        return resposta(HttpStatus.NOT_FOUND, "nao_encontrada", e.getMessage());
++    }
++
+     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+     ResponseEntity<Map<String, String>> idMalformado(MethodArgumentTypeMismatchException e) {
+         return resposta(HttpStatus.NOT_FOUND, "nao_encontrada", "tarefa nao encontrada");
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java b/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java
+index 6615651..9f07a58 100644
+--- a/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java
++++ b/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java
+@@ -33,6 +33,16 @@ class TarefaRepositorioJpa implements TarefaRepositorio {
+         return jpa.save(TarefaEntity.de(tarefa)).paraDominio();
+     }
+ 
++    @Override
++    @Transactional
++    public void salvarTodas(List<Tarefa> tarefas) {
++        for (Tarefa t : tarefas) {
++            em.persist(TarefaEntity.de(t));
++        }
++        em.flush();
++        em.clear();
++    }
++
+     @Override
+     public Optional<Tarefa> buscar(Empresa empresa, UUID id) {
+         return jpa.findByIdAndEmpresa(id, empresa.nome()).map(TarefaEntity::paraDominio);
+diff --git a/src/main/java/labexp/semente/application/port/in/ErroImportacao.java b/src/main/java/labexp/semente/application/port/in/ErroImportacao.java
+new file mode 100644
+index 0000000..4f2f8aa
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/port/in/ErroImportacao.java
+@@ -0,0 +1,4 @@
++package labexp.semente.application.port.in;
++
++public record ErroImportacao(int linha, String mensagem) {
++}
+diff --git a/src/main/java/labexp/semente/application/port/in/ImportacaoNaoEncontradaException.java b/src/main/java/labexp/semente/application/port/in/ImportacaoNaoEncontradaException.java
+new file mode 100644
+index 0000000..fe647cf
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/port/in/ImportacaoNaoEncontradaException.java
+@@ -0,0 +1,9 @@
++package labexp.semente.application.port.in;
++
++import java.util.UUID;
++
++public class ImportacaoNaoEncontradaException extends RuntimeException {
++    public ImportacaoNaoEncontradaException(UUID id) {
++        super("importacao nao encontrada: " + id);
++    }
++}
+diff --git a/src/main/java/labexp/semente/application/port/in/ImportarTarefas.java b/src/main/java/labexp/semente/application/port/in/ImportarTarefas.java
+new file mode 100644
+index 0000000..b7d8cf5
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/port/in/ImportarTarefas.java
+@@ -0,0 +1,11 @@
++package labexp.semente.application.port.in;
++
++import java.util.UUID;
++import labexp.semente.domain.Empresa;
++
++public interface ImportarTarefas {
++    /** Aceita o arquivo e processa em segundo plano; devolve o estado inicial. */
++    ResultadoImportacao iniciar(Empresa empresa, byte[] csv);
++
++    ResultadoImportacao consultar(Empresa empresa, UUID id);
++}
+diff --git a/src/main/java/labexp/semente/application/port/in/ResultadoImportacao.java b/src/main/java/labexp/semente/application/port/in/ResultadoImportacao.java
+new file mode 100644
+index 0000000..58f687b
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/port/in/ResultadoImportacao.java
+@@ -0,0 +1,11 @@
++package labexp.semente.application.port.in;
++
++import java.util.List;
++import java.util.UUID;
++
++public record ResultadoImportacao(UUID id, Situacao situacao, int importadas, List<ErroImportacao> erros, String falha) {
++
++    public enum Situacao {
++        EM_ANDAMENTO, CONCLUIDA, FALHOU
++    }
++}
+diff --git a/src/main/java/labexp/semente/application/port/out/TarefaRepositorio.java b/src/main/java/labexp/semente/application/port/out/TarefaRepositorio.java
+index 11b846d..2818137 100644
+--- a/src/main/java/labexp/semente/application/port/out/TarefaRepositorio.java
++++ b/src/main/java/labexp/semente/application/port/out/TarefaRepositorio.java
+@@ -10,6 +10,11 @@ import labexp.semente.domain.Tarefa;
+ public interface TarefaRepositorio {
+     Tarefa salvar(Tarefa tarefa);
+ 
++    /** Grava o lote inteiro ou nada. */
++    default void salvarTodas(List<Tarefa> tarefas) {
++        tarefas.forEach(this::salvar);
++    }
++
+     Optional<Tarefa> buscar(Empresa empresa, UUID id);
+ 
+     List<Tarefa> listar(Empresa empresa);
+diff --git a/src/main/java/labexp/semente/application/service/ImportacaoService.java b/src/main/java/labexp/semente/application/service/ImportacaoService.java
+new file mode 100644
+index 0000000..472f7e3
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/service/ImportacaoService.java
+@@ -0,0 +1,231 @@
++package labexp.semente.application.service;
++
++import java.nio.ByteBuffer;
++import java.nio.charset.CharacterCodingException;
++import java.nio.charset.CodingErrorAction;
++import java.nio.charset.StandardCharsets;
++import java.text.Normalizer;
++import java.time.Clock;
++import java.time.Duration;
++import java.time.Instant;
++import java.time.LocalDate;
++import java.time.LocalDateTime;
++import java.time.OffsetDateTime;
++import java.time.ZoneOffset;
++import java.time.format.DateTimeFormatter;
++import java.time.format.DateTimeParseException;
++import java.time.format.ResolverStyle;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Locale;
++import java.util.Map;
++import java.util.UUID;
++import java.util.concurrent.ConcurrentHashMap;
++import java.util.concurrent.Executor;
++import labexp.semente.application.port.in.ErroImportacao;
++import labexp.semente.application.port.in.ImportacaoNaoEncontradaException;
++import labexp.semente.application.port.in.ImportarTarefas;
++import labexp.semente.application.port.in.ResultadoImportacao;
++import labexp.semente.application.port.in.ResultadoImportacao.Situacao;
++import labexp.semente.application.port.out.TarefaRepositorio;
++import labexp.semente.domain.Empresa;
++import labexp.semente.domain.Tarefa;
++import labexp.semente.domain.TarefaInvalidaException;
++
++/**
++ * Colunas: titulo, responsavel, vencimento (e descricao, opcional). Com cabecalho, a ordem das colunas e livre;
++ * sem cabecalho, vale a ordem titulo, responsavel, vencimento. Datas sem fuso valem em UTC.
++ */
++public final class ImportacaoService implements ImportarTarefas {
++
++    private static final int TAMANHO_LOTE = 1000;
++    private static final Duration RETENCAO = Duration.ofHours(1);
++    private static final DateTimeFormatter BR_DATA = DateTimeFormatter.ofPattern("dd/MM/uuuu")
++            .withResolverStyle(ResolverStyle.STRICT);
++    private static final DateTimeFormatter BR_DATA_HORA = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm")
++            .withResolverStyle(ResolverStyle.STRICT);
++
++    private final TarefaRepositorio repositorio;
++    private final Executor executor;
++    private final Clock relogio;
++    private final Map<UUID, Importacao> importacoes = new ConcurrentHashMap<>();
++
++    public ImportacaoService(TarefaRepositorio repositorio, Executor executor, Clock relogio) {
++        this.repositorio = repositorio;
++        this.executor = executor;
++        this.relogio = relogio;
++    }
++
++    private static final class Importacao {
++        final UUID id = UUID.randomUUID();
++        final Empresa empresa;
++        private Situacao situacao = Situacao.EM_ANDAMENTO;
++        private int importadas;
++        private final List<ErroImportacao> erros = new ArrayList<>();
++        private String falha;
++        private Instant terminouEm;
++
++        Importacao(Empresa empresa) {
++            this.empresa = empresa;
++        }
++
++        synchronized ResultadoImportacao instantaneo() {
++            return new ResultadoImportacao(id, situacao, importadas, List.copyOf(erros), falha);
++        }
++
++        synchronized void importou(int n) {
++            importadas += n;
++        }
++
++        synchronized void erro(int linha, String mensagem) {
++            erros.add(new ErroImportacao(linha, mensagem));
++        }
++
++        synchronized void terminou(Situacao nova, String motivo, Instant quando) {
++            situacao = nova;
++            falha = motivo;
++            terminouEm = quando;
++        }
++
++        synchronized Instant terminouEm() {
++            return terminouEm;
++        }
++    }
++
++    @Override
++    public ResultadoImportacao iniciar(Empresa empresa, byte[] csv) {
++        descartarAntigas();
++        Importacao importacao = new Importacao(empresa);
++        importacoes.put(importacao.id, importacao);
++        executor.execute(() -> executar(importacao, csv));
++        return importacao.instantaneo();
++    }
++
++    @Override
++    public ResultadoImportacao consultar(Empresa empresa, UUID id) {
++        Importacao importacao = importacoes.get(id);
++        if (importacao == null || !importacao.empresa.equals(empresa)) {
++            throw new ImportacaoNaoEncontradaException(id);
++        }
++        return importacao.instantaneo();
++    }
++
++    private void descartarAntigas() {
++        Instant limite = relogio.instant().minus(RETENCAO);
++        importacoes.values().removeIf(i -> i.terminouEm() != null && i.terminouEm().isBefore(limite));
++    }
++
++    private void executar(Importacao importacao, byte[] csv) {
++        try {
++            processar(importacao, new LeitorCsv(decodificar(csv)));
++            importacao.terminou(Situacao.CONCLUIDA, null, relogio.instant());
++        } catch (TarefaInvalidaException e) {
++            importacao.terminou(Situacao.FALHOU, e.getMessage(), relogio.instant());
++        } catch (RuntimeException e) {
++            importacao.terminou(Situacao.FALHOU, "erro ao gravar as tarefas", relogio.instant());
++        }
++    }
++
++    private void processar(Importacao importacao, LeitorCsv leitor) {
++        int[] colunas = {0, 1, 2, -1};
++        List<Tarefa> lote = new ArrayList<>(TAMANHO_LOTE);
++        boolean primeiro = true;
++        LeitorCsv.Registro r;
++        while ((r = leitor.proximo()) != null) {
++            if (primeiro) {
++                primeiro = false;
++                int[] doCabecalho = lerCabecalho(r.campos());
++                if (doCabecalho != null) {
++                    colunas = doCabecalho;
++                    continue;
++                }
++            }
++            try {
++                lote.add(Tarefa.nova(importacao.empresa, campo(r, colunas[0]), campo(r, colunas[3]),
++                        campo(r, colunas[1]), lerVencimento(campo(r, colunas[2]))));
++            } catch (TarefaInvalidaException e) {
++                importacao.erro(r.linha(), e.getMessage());
++            }
++            if (lote.size() == TAMANHO_LOTE) {
++                gravar(importacao, lote);
++            }
++        }
++        gravar(importacao, lote);
++    }
++
++    private void gravar(Importacao importacao, List<Tarefa> lote) {
++        if (lote.isEmpty()) {
++            return;
++        }
++        repositorio.salvarTodas(List.copyOf(lote));
++        importacao.importou(lote.size());
++        lote.clear();
++    }
++
++    private static String campo(LeitorCsv.Registro r, int coluna) {
++        return coluna >= 0 && coluna < r.campos().size() ? r.campos().get(coluna) : null;
++    }
++
++    private static int[] lerCabecalho(List<String> campos) {
++        int titulo = -1, responsavel = -1, vencimento = -1, descricao = -1;
++        for (int i = 0; i < campos.size(); i++) {
++            switch (normalizar(campos.get(i))) {
++                case "titulo" -> titulo = i;
++                case "responsavel" -> responsavel = i;
++                case "vencimento" -> vencimento = i;
++                case "descricao" -> descricao = i;
++                default -> {
++                }
++            }
++        }
++        if (titulo < 0 && responsavel < 0 && vencimento < 0) {
++            return null;
++        }
++        if (titulo < 0 || responsavel < 0 || vencimento < 0) {
++            throw new TarefaInvalidaException("cabecalho deve conter titulo, responsavel e vencimento");
++        }
++        return new int[] {titulo, responsavel, vencimento, descricao};
++    }
++
++    private static String normalizar(String s) {
++        String semAcento = Normalizer.normalize(s.strip(), Normalizer.Form.NFD).replaceAll("\\p{M}", "");
++        return semAcento.toLowerCase(Locale.ROOT);
++    }
++
++    private static Instant lerVencimento(String valor) {
++        if (valor == null || valor.isBlank()) {
++            return null;
++        }
++        String v = valor.strip();
++        try {
++            if (v.matches("\\d{2}/\\d{2}/\\d{4}")) {
++                return LocalDate.parse(v, BR_DATA).atStartOfDay().toInstant(ZoneOffset.UTC);
++            }
++            if (v.matches("\\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2}")) {
++                return LocalDateTime.parse(v, BR_DATA_HORA).toInstant(ZoneOffset.UTC);
++            }
++            if (v.matches("\\d{4}-\\d{2}-\\d{2}")) {
++                return LocalDate.parse(v).atStartOfDay().toInstant(ZoneOffset.UTC);
++            }
++            if (v.matches("\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?")) {
++                return LocalDateTime.parse(v.replace(' ', 'T')).toInstant(ZoneOffset.UTC);
++            }
++            return OffsetDateTime.parse(v.replace(' ', 'T')).toInstant();
++        } catch (DateTimeParseException e) {
++            throw new TarefaInvalidaException("vencimento fora do formato: " + v);
++        }
++    }
++
++    private static String decodificar(byte[] bytes) {
++        String texto;
++        try {
++            texto = StandardCharsets.UTF_8.newDecoder()
++                    .onMalformedInput(CodingErrorAction.REPORT)
++                    .onUnmappableCharacter(CodingErrorAction.REPORT)
++                    .decode(ByteBuffer.wrap(bytes)).toString();
++        } catch (CharacterCodingException e) {
++            texto = new String(bytes, StandardCharsets.ISO_8859_1);
++        }
++        return texto.startsWith("\uFEFF") ? texto.substring(1) : texto;
++    }
++}
+diff --git a/src/main/java/labexp/semente/application/service/LeitorCsv.java b/src/main/java/labexp/semente/application/service/LeitorCsv.java
+new file mode 100644
+index 0000000..3368a55
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/service/LeitorCsv.java
+@@ -0,0 +1,96 @@
++package labexp.semente.application.service;
++
++import java.util.ArrayList;
++import java.util.List;
++
++/** Lê CSV com aspas (RFC 4180), separador "," ou ";", registrando a linha de início de cada registro. */
++final class LeitorCsv {
++
++    record Registro(int linha, List<String> campos) {
++    }
++
++    private final String texto;
++    private final char separador;
++    private int pos;
++    private int linha = 1;
++
++    LeitorCsv(String texto) {
++        this.texto = texto;
++        this.separador = detectarSeparador(texto);
++    }
++
++    private static char detectarSeparador(String texto) {
++        int virgulas = 0;
++        int pontoEVirgulas = 0;
++        boolean aspas = false;
++        for (int i = 0; i < texto.length(); i++) {
++            char c = texto.charAt(i);
++            if (c == '"') {
++                aspas = !aspas;
++            } else if (!aspas && (c == '\n' || c == '\r')) {
++                if (virgulas + pontoEVirgulas > 0) {
++                    break;
++                }
++            } else if (!aspas && c == ',') {
++                virgulas++;
++            } else if (!aspas && c == ';') {
++                pontoEVirgulas++;
++            }
++        }
++        return pontoEVirgulas > virgulas ? ';' : ',';
++    }
++
++    /** Próximo registro não vazio, ou null no fim do arquivo. */
++    Registro proximo() {
++        while (pos < texto.length()) {
++            int inicio = linha;
++            List<String> campos = new ArrayList<>();
++            StringBuilder campo = new StringBuilder();
++            boolean aspas = false;
++            boolean fim = false;
++            boolean vazio = true;
++            while (pos < texto.length() && !fim) {
++                char c = texto.charAt(pos++);
++                if (aspas) {
++                    if (c == '"') {
++                        if (pos < texto.length() && texto.charAt(pos) == '"') {
++                            campo.append('"');
++                            pos++;
++                        } else {
++                            aspas = false;
++                        }
++                    } else {
++                        if (c == '\n') {
++                            linha++;
++                        }
++                        campo.append(c);
++                    }
++                    continue;
++                }
++                if (c == '"' && campo.isEmpty()) {
++                    aspas = true;
++                    vazio = false;
++                } else if (c == separador) {
++                    campos.add(campo.toString());
++                    campo.setLength(0);
++                    vazio = false;
++                } else if (c == '\n' || c == '\r') {
++                    if (c == '\r' && pos < texto.length() && texto.charAt(pos) == '\n') {
++                        pos++;
++                    }
++                    linha++;
++                    fim = true;
++                } else {
++                    campo.append(c);
++                    vazio = false;
++                }
++            }
++            if (vazio) {
++                continue;
++            }
++            campos.add(campo.toString());
++            return new Registro(inicio, campos);
++        }
++        return null;
++    }
++}
+diff --git a/src/main/java/labexp/semente/config/Montagem.java b/src/main/java/labexp/semente/config/Montagem.java
+index 519d0b9..f524974 100644
+--- a/src/main/java/labexp/semente/config/Montagem.java
++++ b/src/main/java/labexp/semente/config/Montagem.java
+@@ -1,9 +1,12 @@
+ package labexp.semente.config;
+ 
+ import java.time.Clock;
++import java.util.concurrent.ExecutorService;
++import java.util.concurrent.Executors;
+ import labexp.semente.application.port.out.AvisoRepositorio;
+ import labexp.semente.application.port.out.TarefaRepositorio;
+ import labexp.semente.application.service.AvisoService;
++import labexp.semente.application.service.ImportacaoService;
+ import labexp.semente.application.service.TarefaService;
+ import org.springframework.boot.autoconfigure.domain.EntityScan;
+ import org.springframework.context.annotation.Bean;
+@@ -22,6 +25,20 @@ public class Montagem {
+         return new TarefaService(repositorio);
+     }
+ 
++    @Bean(destroyMethod = "shutdown")
++    ExecutorService executorDeImportacao() {
++        return Executors.newFixedThreadPool(2, r -> {
++            Thread t = new Thread(r, "importacao");
++            t.setDaemon(true);
++            return t;
++        });
++    }
++
++    @Bean
++    ImportacaoService importacaoService(TarefaRepositorio repositorio, ExecutorService executorDeImportacao) {
++        return new ImportacaoService(repositorio, executorDeImportacao, Clock.systemUTC());
++    }
++
+     @Bean
+     AvisoService avisoService(AvisoRepositorio repositorio) {
+         return new AvisoService(repositorio, Clock.systemUTC());
+diff --git a/src/main/resources/application.properties b/src/main/resources/application.properties
+index a7182e0..6656d8c 100644
+--- a/src/main/resources/application.properties
++++ b/src/main/resources/application.properties
+@@ -7,3 +7,7 @@ management.endpoints.web.base-path=/
+ management.endpoints.web.exposure.include=health
+ management.endpoints.web.path-mapping.health=health
+ management.endpoint.health.probes.enabled=false
++spring.servlet.multipart.max-file-size=50MB
++spring.servlet.multipart.max-request-size=50MB
++spring.jpa.properties.hibernate.jdbc.batch_size=500
++spring.jpa.properties.hibernate.order_inserts=true
+diff --git a/src/main/resources/static/app.js b/src/main/resources/static/app.js
+index a49c699..8a3a0e1 100644
+--- a/src/main/resources/static/app.js
++++ b/src/main/resources/static/app.js
+@@ -219,3 +219,98 @@ paginaProxima.addEventListener('click', () => {
+   pagina += 1;
+   carregarTarefas().catch((e) => mostrarErro(e.message));
+ });
++
++const importacaoForm = document.getElementById('importacao');
++const importarCsv = document.getElementById('importar-csv');
++const importarConfirmar = document.getElementById('importar-confirmar');
++const importacaoErro = document.getElementById('importacao-erro');
++const importacaoProgresso = document.getElementById('importacao-progresso');
++const resultadoImportacao = document.getElementById('resultado-importacao');
++const INTERVALO_IMPORTACAO = 400;
++
++function pausa(ms) {
++  return new Promise((resolve) => setTimeout(resolve, ms));
++}
++
++function mostrarErroImportacao(mensagem) {
++  importacaoErro.textContent = mensagem || '';
++  importacaoErro.hidden = !mensagem;
++}
++
++function desenharResultado(r) {
++  const itens = [];
++  if (r.situacao === 'FALHOU') {
++    itens.push(elemento('p', 'A importação falhou: ' + r.falha, { class: 'erro' }));
++  }
++  itens.push(elemento('p', r.importadas + ' tarefas importadas com sucesso', { 'data-testid': 'importacao-sucesso' }));
++  if (r.erros.length > 0) {
++    itens.push(elemento('p', r.erros.length + ' linhas com erro', { 'data-testid': 'importacao-total-erros' }));
++    const ul = elemento('ul', undefined, { 'data-testid': 'importacao-erros' });
++    for (const e of r.erros) {
++      ul.append(elemento('li', 'Linha ' + e.linha + ': ' + e.mensagem, {
++        'data-testid': 'importacao-erro-linha',
++        'data-linha': e.linha,
++      }));
++    }
++    itens.push(ul);
++  }
++  resultadoImportacao.replaceChildren(...itens);
++  resultadoImportacao.hidden = false;
++}
++
++async function acompanharImportacao(id, empresa) {
++  let falhas = 0;
++  for (;;) {
++    await pausa(INTERVALO_IMPORTACAO);
++    let r;
++    try {
++      const resposta = await fetch(`${API}/importacoes/${id}`, { headers: { 'X-Empresa': empresa } });
++      r = await resposta.json();
++      if (!resposta.ok) throw new Error(r.mensagem || 'erro inesperado');
++    } catch (e) {
++      if (++falhas >= 5) throw e;
++      continue;
++    }
++    falhas = 0;
++    if (r.situacao === 'EM_ANDAMENTO') {
++      importacaoProgresso.textContent = 'Importando... ' + r.importadas + ' tarefas salvas até agora';
++      continue;
++    }
++    return r;
++  }
++}
++
++async function importar() {
++  const arquivo = importarCsv.files[0];
++  if (!arquivo) {
++    mostrarErroImportacao('Escolha um arquivo CSV');
++    return;
++  }
++  mostrarErroImportacao('');
++  resultadoImportacao.hidden = true;
++  importarConfirmar.disabled = true;
++  importacaoProgresso.textContent = 'Enviando arquivo...';
++  importacaoProgresso.hidden = false;
++  try {
++    const empresa = empresaInput.value.trim();
++    const corpo = new FormData();
++    corpo.append('arquivo', arquivo);
++    const resposta = await fetch(`${API}/importacoes`, { method: 'POST', headers: { 'X-Empresa': empresa }, body: corpo });
++    const inicio = await resposta.json();
++    if (!resposta.ok) throw new Error(inicio.mensagem || 'erro inesperado');
++    const resultado = await acompanharImportacao(inicio.id, empresa);
++    desenharResultado(resultado);
++    importarCsv.value = '';
++    carregar().catch((e) => mostrarErro(e.message));
++  } catch (e) {
++    mostrarErroImportacao(e.message);
++  } finally {
++    importacaoProgresso.hidden = true;
++    importarConfirmar.disabled = false;
++  }
++}
++
++importacaoForm.addEventListener('submit', (evento) => {
++  evento.preventDefault();
++  importar();
++});
+diff --git a/src/main/resources/static/index.html b/src/main/resources/static/index.html
+index 0acfcd9..52c7de4 100644
+--- a/src/main/resources/static/index.html
++++ b/src/main/resources/static/index.html
+@@ -35,6 +35,19 @@
+       </div>
+     </form>
+ 
++    <form id="importacao" novalidate>
++      <h2>Importar tarefas</h2>
++      <label>Arquivo CSV (título, responsável, vencimento)
++        <input id="importar-csv" data-testid="importar-csv" type="file" accept=".csv,text/csv">
++      </label>
++      <div class="acoes">
++        <button type="submit" id="importar-confirmar" data-testid="importar-confirmar">Importar</button>
++      </div>
++      <p id="importacao-erro" class="erro" data-testid="importacao-erro" role="alert" hidden></p>
++      <p id="importacao-progresso" data-testid="importacao-progresso" role="status" hidden></p>
++      <div id="resultado-importacao" data-testid="resultado-importacao" hidden></div>
++    </form>
++
+     <section id="filtros" class="filtros">
+       <label>Responsável
+         <input id="filtro-responsavel" data-testid="filtro-responsavel" maxlength="80">
+diff --git a/src/test/java/labexp/semente/adapter/web/ImportacaoControllerTest.java b/src/test/java/labexp/semente/adapter/web/ImportacaoControllerTest.java
+new file mode 100644
+index 0000000..7dbbcbc
+--- /dev/null
++++ b/src/test/java/labexp/semente/adapter/web/ImportacaoControllerTest.java
+@@ -0,0 +1,78 @@
++package labexp.semente.adapter.web;
++
++import static org.hamcrest.Matchers.hasSize;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++import com.fasterxml.jackson.databind.ObjectMapper;
++import java.time.Clock;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Optional;
++import java.util.UUID;
++import labexp.semente.adapter.in.web.ImportacaoController;
++import labexp.semente.adapter.in.web.TratadorDeErros;
++import labexp.semente.application.port.out.TarefaRepositorio;
++import labexp.semente.application.service.ImportacaoService;
++import labexp.semente.domain.Empresa;
++import labexp.semente.domain.Tarefa;
++import org.junit.jupiter.api.Test;
++import org.springframework.mock.web.MockMultipartFile;
++import org.springframework.test.web.servlet.MockMvc;
++import org.springframework.test.web.servlet.setup.MockMvcBuilders;
++
++class ImportacaoControllerTest {
++
++    private final List<Tarefa> salvas = new ArrayList<>();
++    private final TarefaRepositorio repo = new TarefaRepositorio() {
++        public Tarefa salvar(Tarefa t) {
++            salvas.add(t);
++            return t;
++        }
++
++        public Optional<Tarefa> buscar(Empresa e, UUID id) {
++            return Optional.empty();
++        }
++
++        public List<Tarefa> listar(Empresa e) {
++            return salvas;
++        }
++
++        public boolean excluir(Empresa e, UUID id) {
++            return false;
++        }
++    };
++    private final MockMvc mvc = MockMvcBuilders
++            .standaloneSetup(new ImportacaoController(new ImportacaoService(repo, Runnable::run, Clock.systemUTC())))
++            .setControllerAdvice(new TratadorDeErros()).build();
++    private final ObjectMapper json = new ObjectMapper();
++
++    @Test
++    void aceitaArquivoEPermiteConsultarOResultado() throws Exception {
++        var arquivo = new MockMultipartFile("arquivo", "t.csv", "text/csv",
++                "titulo,responsavel,vencimento\nA,ana,2026-12-01\n,ana,2026-12-01\nC,ana,x\n".getBytes());
++        String corpo = mvc.perform(multipart("/tarefas/importacoes").file(arquivo))
++                .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
++        String id = json.readTree(corpo).get("id").asText();
++
++        mvc.perform(get("/tarefas/importacoes/" + id))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$.situacao").value("CONCLUIDA"))
++                .andExpect(jsonPath("$.importadas").value(1))
++                .andExpect(jsonPath("$.erros", hasSize(2)))
++                .andExpect(jsonPath("$.erros[0].linha").value(3))
++                .andExpect(jsonPath("$.erros[1].linha").value(4));
++    }
++
++    @Test
++    void semArquivoRetorna400() throws Exception {
++        mvc.perform(multipart("/tarefas/importacoes")).andExpect(status().isBadRequest());
++    }
++
++    @Test
++    void importacaoDesconhecidaRetorna404() throws Exception {
++        mvc.perform(get("/tarefas/importacoes/" + UUID.randomUUID())).andExpect(status().isNotFound());
++    }
++}
+diff --git a/src/test/java/labexp/semente/application/ImportacaoServiceTest.java b/src/test/java/labexp/semente/application/ImportacaoServiceTest.java
+new file mode 100644
+index 0000000..3c3fa90
+--- /dev/null
++++ b/src/test/java/labexp/semente/application/ImportacaoServiceTest.java
+@@ -0,0 +1,130 @@
++package labexp.semente.application;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++import java.nio.charset.StandardCharsets;
++import java.time.Clock;
++import java.time.Instant;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Optional;
++import java.util.UUID;
++import labexp.semente.application.port.in.ImportacaoNaoEncontradaException;
++import labexp.semente.application.port.in.ResultadoImportacao;
++import labexp.semente.application.port.in.ResultadoImportacao.Situacao;
++import labexp.semente.application.port.out.TarefaRepositorio;
++import labexp.semente.application.service.ImportacaoService;
++import labexp.semente.domain.Empresa;
++import labexp.semente.domain.Tarefa;
++import org.junit.jupiter.api.Test;
++
++class ImportacaoServiceTest {
++
++    static class Repo implements TarefaRepositorio {
++        final List<Tarefa> tarefas = new ArrayList<>();
++        int lotes;
++        boolean falhar;
++
++        public Tarefa salvar(Tarefa t) {
++            tarefas.add(t);
++            return t;
++        }
++
++        @Override
++        public void salvarTodas(List<Tarefa> lote) {
++            if (falhar) {
++                throw new IllegalStateException("banco fora");
++            }
++            lotes++;
++            tarefas.addAll(lote);
++        }
++
++        public Optional<Tarefa> buscar(Empresa empresa, UUID id) {
++            return Optional.empty();
++        }
++
++        public List<Tarefa> listar(Empresa empresa) {
++            return tarefas;
++        }
++
++        public boolean excluir(Empresa empresa, UUID id) {
++            return false;
++        }
++    }
++
++    private final Repo repo = new Repo();
++    private final ImportacaoService service = new ImportacaoService(repo, Runnable::run, Clock.systemUTC());
++
++    private ResultadoImportacao importar(String csv) {
++        return service.iniciar(Empresa.PADRAO, csv.getBytes(StandardCharsets.UTF_8));
++    }
++
++    @Test
++    void importaVinteMilLinhasComCinquentaInvalidas() {
++        StringBuilder sb = new StringBuilder("titulo,responsavel,vencimento\n");
++        List<Integer> invalidas = new ArrayList<>();
++        for (int i = 1; i <= 20000; i++) {
++            int linha = i + 1;
++            if (i % 400 == 0) {
++                invalidas.add(linha);
++                sb.append(i % 800 == 0 ? ",ana,2026-12-01T10:00:00Z\n" : "Tarefa " + i + ",ana,31-12\n");
++            } else {
++                sb.append("Tarefa ").append(i).append(",ana,2026-12-01T10:00:00Z\n");
++            }
++        }
++        ResultadoImportacao r = service.consultar(Empresa.PADRAO, importar(sb.toString()).id());
++
++        assertEquals(Situacao.CONCLUIDA, r.situacao());
++        assertEquals(19950, r.importadas());
++        assertEquals(19950, repo.tarefas.size());
++        assertEquals(50, r.erros().size());
++        assertEquals(invalidas, r.erros().stream().map(e -> e.linha()).toList());
++        assertEquals(20, repo.lotes);
++    }
++
++    @Test
++    void aceitaPontoEVirgulaAspasDataBrasileiraEColunasEmOutraOrdem() {
++        importar("Vencimento;Responsável;Título\n01/12/2026;ana;\"Pagar; urgente\"\n2026-12-01 10:30;bia;Ligar\n");
++        assertEquals(2, repo.tarefas.size());
++        assertEquals("Pagar; urgente", repo.tarefas.get(0).titulo());
++        assertEquals("ana", repo.tarefas.get(0).responsavel());
++        assertEquals(Instant.parse("2026-12-01T00:00:00Z"), repo.tarefas.get(0).vencimento());
++        assertEquals(Instant.parse("2026-12-01T10:30:00Z"), repo.tarefas.get(1).vencimento());
++    }
++
++    @Test
++    void semCabecalhoUsaOrdemPadraoELinhaUm() {
++        ResultadoImportacao r = service.consultar(Empresa.PADRAO, importar("Pagar,ana,2026-12-01\n\nLigar,bia,xx\n").id());
++        assertEquals(1, r.importadas());
++        assertEquals(1, r.erros().size());
++        assertEquals(3, r.erros().get(0).linha());
++    }
++
++    @Test
++    void linhaInvalidaNaoGeraTarefaParcial() {
++        importar("titulo,responsavel,vencimento\nPagar,,2026-12-01\nLigar,bia,2026-02-31\n");
++        assertTrue(repo.tarefas.isEmpty());
++    }
++
++    @Test
++    void cabecalhoSemColunaObrigatoriaFalha() {
++        ResultadoImportacao r = service.consultar(Empresa.PADRAO, importar("titulo,responsavel\nA,b\n").id());
++        assertEquals(Situacao.FALHOU, r.situacao());
++        assertEquals(0, r.importadas());
++    }
++
++    @Test
++    void falhaDeGravacaoMarcaFalhou() {
++        repo.falhar = true;
++        ResultadoImportacao r = service.consultar(Empresa.PADRAO, importar("A,b,2026-12-01\n").id());
++        assertEquals(Situacao.FALHOU, r.situacao());
++    }
++
++    @Test
++    void importacaoDeOutraEmpresaNaoEVisivel() {
++        UUID id = importar("A,b,2026-12-01\n").id();
++        assertThrows(ImportacaoNaoEncontradaException.class, () -> service.consultar(new Empresa("outra"), id));
++    }
++}

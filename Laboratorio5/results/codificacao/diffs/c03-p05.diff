@@ -1,0 +1,329 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 5e9b897..9ac8be6 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -44,7 +44,7 @@ Cada regra é um teste em `src/test/java/labexp/semente/ArquiteturaTest.java`.
+ 
+ ## Fora do escopo desta arquitetura
+ 
+-Não existem, de propósito: noção de usuário, autenticação, agendamento.
++Não existem, de propósito: usuários, autenticação (o papel é só um cabeçalho, sem verificação de identidade), agendamento.
+ 
+ ## Multiempresa
+ 
+@@ -67,3 +67,7 @@ Cada chamada HTTP identifica a empresa pelo cabeçalho `X-Empresa` (ausente ou e
+ - `linha` é a linha física do arquivo (o cabeçalho, se houver, é a linha 1). Linhas em branco são ignoradas.
+ - Cada linha é validada pelo domínio (`Tarefa.nova`); inválidas viram erro e nada delas é gravado. As válidas são gravadas em uma única transação com `batchUpdate` (`TarefaRepositorio.salvarTodas`): ou todas entram ou, se a gravação falhar, o estado é `FALHOU` e nenhuma entra.
+ - Tela: `data-testid="importar-csv"` (input de arquivo), `importar-confirmar` (botão) e `resultado-importacao` (só aparece ao terminar).
++
++## Papéis
++
++O cabeçalho `X-Papel` (`gestor` ou `colaborador`, sem diferenciar maiúsculas) define o papel; ausente ou com qualquer outro valor = `colaborador`. Só `gestor` pode criar (`POST /tarefas`), atualizar (`PUT /tarefas/{id}`) e excluir (`DELETE /tarefas/{id}`); os demais recebem `403` (`erro: nao_autorizado`), verificado antes da validação do corpo. Concluir, consultar e listar são livres. A regra fica no adaptador web (`Papeis`, `PapelNaoAutorizadoException`, tratada em `TratadorDeErros`). `GET /papel` devolve `{papel}` efetivo. Na tela, `data-testid="papel-usuario"` mostra o papel ativo (vindo de `GET /papel`); o seletor `papel-seletor` força um papel enviando `X-Papel` (vazio = não envia). O formulário de criação/edição e os botões Editar/Excluir só aparecem para gestor. A importação CSV não é restrita.
+diff --git a/src/main/java/labexp/semente/adapter/in/web/Papeis.java b/src/main/java/labexp/semente/adapter/in/web/Papeis.java
+new file mode 100644
+index 0000000..c66bfc7
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/in/web/Papeis.java
+@@ -0,0 +1,19 @@
++package labexp.semente.adapter.in.web;
++
++final class Papeis {
++
++    static final String CABECALHO = "X-Papel";
++
++    private Papeis() {
++    }
++
++    static boolean eGestor(String papel) {
++        return papel != null && "gestor".equalsIgnoreCase(papel.strip());
++    }
++
++    static void exigirGestor(String papel) {
++        if (!eGestor(papel)) {
++            throw new PapelNaoAutorizadoException();
++        }
++    }
++}
+diff --git a/src/main/java/labexp/semente/adapter/in/web/PapelController.java b/src/main/java/labexp/semente/adapter/in/web/PapelController.java
+new file mode 100644
+index 0000000..6078645
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/in/web/PapelController.java
+@@ -0,0 +1,17 @@
++package labexp.semente.adapter.in.web;
++
++import java.util.Map;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.RequestHeader;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RestController;
++
++@RestController
++@RequestMapping("/papel")
++public class PapelController {
++
++    @GetMapping
++    public Map<String, String> papel(@RequestHeader(value = Papeis.CABECALHO, required = false) String papel) {
++        return Map.of("papel", Papeis.eGestor(papel) ? "gestor" : "colaborador");
++    }
++}
+diff --git a/src/main/java/labexp/semente/adapter/in/web/PapelNaoAutorizadoException.java b/src/main/java/labexp/semente/adapter/in/web/PapelNaoAutorizadoException.java
+new file mode 100644
+index 0000000..b3bf36a
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/in/web/PapelNaoAutorizadoException.java
+@@ -0,0 +1,8 @@
++package labexp.semente.adapter.in.web;
++
++class PapelNaoAutorizadoException extends RuntimeException {
++
++    PapelNaoAutorizadoException() {
++        super("operacao permitida apenas para o papel gestor");
++    }
++}
+diff --git a/src/main/java/labexp/semente/adapter/in/web/TarefaController.java b/src/main/java/labexp/semente/adapter/in/web/TarefaController.java
+index b30389b..22b9766 100644
+--- a/src/main/java/labexp/semente/adapter/in/web/TarefaController.java
++++ b/src/main/java/labexp/semente/adapter/in/web/TarefaController.java
+@@ -49,7 +49,9 @@ public class TarefaController {
+ 
+     @PostMapping
+     public ResponseEntity<TarefaResponse> criar(@RequestHeader(value = Empresas.CABECALHO, required = false) String empresa,
++            @RequestHeader(value = Papeis.CABECALHO, required = false) String papel,
+             @RequestBody TarefaRequest req) {
++        Papeis.exigirGestor(papel);
+         TarefaResponse r = TarefaResponse.de(criar.criar(Empresa.de(empresa), req.paraDados()));
+         return ResponseEntity.created(URI.create("/tarefas/" + r.id())).body(r);
+     }
+@@ -86,7 +88,9 @@ public class TarefaController {
+ 
+     @PutMapping("/{id}")
+     public TarefaResponse atualizar(@RequestHeader(value = Empresas.CABECALHO, required = false) String empresa,
++            @RequestHeader(value = Papeis.CABECALHO, required = false) String papel,
+             @PathVariable UUID id, @RequestBody TarefaRequest req) {
++        Papeis.exigirGestor(papel);
+         return TarefaResponse.de(atualizar.atualizar(Empresa.de(empresa), id, req.paraDados()));
+     }
+ 
+@@ -98,7 +102,9 @@ public class TarefaController {
+ 
+     @DeleteMapping("/{id}")
+     public ResponseEntity<Void> excluir(@RequestHeader(value = Empresas.CABECALHO, required = false) String empresa,
++            @RequestHeader(value = Papeis.CABECALHO, required = false) String papel,
+             @PathVariable UUID id) {
++        Papeis.exigirGestor(papel);
+         excluir.excluir(Empresa.de(empresa), id);
+         return ResponseEntity.noContent().build();
+     }
+diff --git a/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java b/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java
+index e082bb4..59e02a8 100644
+--- a/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java
++++ b/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java
+@@ -21,6 +21,11 @@ public class TratadorDeErros {
+         return resposta(HttpStatus.BAD_REQUEST, "requisicao_invalida", e.getMessage());
+     }
+ 
++    @ExceptionHandler(PapelNaoAutorizadoException.class)
++    ResponseEntity<Map<String, String>> naoAutorizado(PapelNaoAutorizadoException e) {
++        return resposta(HttpStatus.FORBIDDEN, "nao_autorizado", e.getMessage());
++    }
++
+     @ExceptionHandler(HttpMessageNotReadableException.class)
+     ResponseEntity<Map<String, String>> ilegivel(HttpMessageNotReadableException e) {
+         return resposta(HttpStatus.BAD_REQUEST, "requisicao_invalida", "corpo da requisicao invalido ou ausente");
+diff --git a/src/main/resources/static/app.js b/src/main/resources/static/app.js
+index beabbca..8cde147 100644
+--- a/src/main/resources/static/app.js
++++ b/src/main/resources/static/app.js
+@@ -33,9 +33,29 @@ function paraLocal(iso) {
+   return d.toISOString().slice(0, 16);
+ }
+ 
++const papelSeletor = document.getElementById('papel-seletor');
++const papelUsuario = document.getElementById('papel-usuario');
++let papelAtivo = 'colaborador';
++
+ function cabecalhoEmpresa() {
++  const cabecalhos = {};
+   const empresa = empresaInput.value.trim();
+-  return empresa ? { 'X-Empresa': empresa } : {};
++  if (empresa) cabecalhos['X-Empresa'] = empresa;
++  if (papelSeletor.value) cabecalhos['X-Papel'] = papelSeletor.value;
++  return cabecalhos;
++}
++
++function eGestor() {
++  return papelAtivo === 'gestor';
++}
++
++async function carregarPapel() {
++  const resposta = await fetch('/papel', { headers: cabecalhoEmpresa() });
++  if (!resposta.ok) return;
++  papelAtivo = (await resposta.json()).papel;
++  papelUsuario.textContent = papelAtivo;
++  form.hidden = !eGestor();
++  if (!eGestor()) limparFormulario();
+ }
+ 
+ async function chamar(metodo, url, corpo, meta) {
+@@ -120,14 +140,16 @@ function desenhar(t) {
+   li.append(detalhe);
+ 
+   const acoes = elemento('div', undefined, { class: 'acoes' });
+-  acoes.append(
+-    botao('Editar', 'botao-editar', 'secundario', async () => iniciarEdicao(t)),
+-    botao('Concluir', 'botao-concluir', 'secundario', () => chamar('POST', `${API}/${t.id}/concluir`)),
+-    botao('Excluir', 'botao-excluir', 'perigo', async () => {
++  if (eGestor()) {
++    acoes.append(botao('Editar', 'botao-editar', 'secundario', async () => iniciarEdicao(t)));
++  }
++  acoes.append(botao('Concluir', 'botao-concluir', 'secundario', () => chamar('POST', `${API}/${t.id}/concluir`)));
++  if (eGestor()) {
++    acoes.append(botao('Excluir', 'botao-excluir', 'perigo', async () => {
+       await chamar('DELETE', `${API}/${t.id}`);
+       if (editando === t.id) limparFormulario();
+-    }),
+-  );
++    }));
++  }
+   li.append(acoes);
+   return li;
+ }
+@@ -172,6 +194,9 @@ empresaInput.addEventListener('input', () => {
+   atrasoEmpresa = setTimeout(trocarEmpresa, 300);
+ });
+ empresaInput.addEventListener('change', trocarEmpresa);
++papelSeletor.addEventListener('change', () => {
++  carregarPapel().then(refiltrar).catch((e) => mostrarErro(e.message));
++});
+ filtroStatus.addEventListener('change', refiltrar);
+ filtroResponsavel.addEventListener('input', () => {
+   clearTimeout(atraso);
+@@ -192,7 +217,7 @@ form.addEventListener('submit', (evento) => {
+ 
+ cancelar.addEventListener('click', limparFormulario);
+ 
+-carregar().catch((e) => mostrarErro(e.message));
++carregarPapel().catch(() => {}).then(() => carregar()).catch((e) => mostrarErro(e.message));
+ 
+ const listaAvisos = document.getElementById('lista-avisos');
+ 
+diff --git a/src/main/resources/static/index.html b/src/main/resources/static/index.html
+index bfe74b5..7e80bde 100644
+--- a/src/main/resources/static/index.html
++++ b/src/main/resources/static/index.html
+@@ -16,12 +16,23 @@
+       </label>
+     </section>
+ 
++    <section id="papel">
++      <label>Papel
++        <select id="papel-seletor" data-testid="papel-seletor">
++          <option value="">Padrão</option>
++          <option value="colaborador">colaborador</option>
++          <option value="gestor">gestor</option>
++        </select>
++      </label>
++      Papel ativo: <strong id="papel-usuario" data-testid="papel-usuario">colaborador</strong>
++    </section>
++
+     <section id="avisos">
+       <h2>Avisos</h2>
+       <ul id="lista-avisos" data-testid="lista-avisos"></ul>
+     </section>
+ 
+-    <form id="form" novalidate>
++    <form id="form" data-testid="form-tarefa" novalidate hidden>
+       <h2 id="form-titulo-secao">Nova tarefa</h2>
+       <label>Título
+         <input id="titulo" data-testid="form-titulo" maxlength="120">
+diff --git a/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java b/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java
+index 011adac..f067006 100644
+--- a/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java
++++ b/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java
+@@ -76,7 +76,7 @@ class TarefaControllerTest {
+             case "PUT" -> put(url);
+             default -> throw new IllegalArgumentException(metodo);
+         };
+-        return mvc.perform(req.contentType(MediaType.APPLICATION_JSON).content(corpo));
++        return mvc.perform(req.header("X-Papel", "gestor").contentType(MediaType.APPLICATION_JSON).content(corpo));
+     }
+ 
+     private String criarEObterId() throws Exception {
+@@ -114,7 +114,7 @@ class TarefaControllerTest {
+ 
+     @Test
+     void postCorpoVazioDevolve400() throws Exception {
+-        erro400(mvc.perform(post("/tarefas").contentType(MediaType.APPLICATION_JSON)));
++        erro400(mvc.perform(post("/tarefas").header("X-Papel", "gestor").contentType(MediaType.APPLICATION_JSON)));
+     }
+ 
+     @Test
+@@ -166,8 +166,8 @@ class TarefaControllerTest {
+     @Test
+     void deleteDevolve204ESegundaVezDevolve404() throws Exception {
+         String id = criarEObterId();
+-        mvc.perform(delete("/tarefas/" + id)).andExpect(status().isNoContent());
+-        mvc.perform(delete("/tarefas/" + id)).andExpect(status().isNotFound());
++        mvc.perform(delete("/tarefas/" + id).header("X-Papel", "gestor")).andExpect(status().isNoContent());
++        mvc.perform(delete("/tarefas/" + id).header("X-Papel", "gestor")).andExpect(status().isNotFound());
+     }
+ 
+     private void criar(String titulo, String resp, String venc) throws Exception {
+@@ -197,7 +197,7 @@ class TarefaControllerTest {
+     @Test
+     void empresasSaoIsoladasPeloCabecalho() throws Exception {
+         for (int i = 0; i < 3; i++) {
+-            mvc.perform(post("/tarefas").header("X-Empresa", "A").contentType(MediaType.APPLICATION_JSON)
++            mvc.perform(post("/tarefas").header("X-Papel", "gestor").header("X-Empresa", "A").contentType(MediaType.APPLICATION_JSON)
+                     .content(VALIDO)).andExpect(status().isCreated());
+         }
+         String id = json.readTree(mvc.perform(get("/tarefas").header("X-Empresa", "A"))
+@@ -208,11 +208,11 @@ class TarefaControllerTest {
+         mvc.perform(get("/tarefas")).andExpect(jsonPath("$.length()").value(0));
+         mvc.perform(get("/tarefas/" + id).header("X-Empresa", "B")).andExpect(status().isNotFound());
+         mvc.perform(get("/tarefas/" + id)).andExpect(status().isNotFound());
+-        mvc.perform(put("/tarefas/" + id).header("X-Empresa", "B").contentType(MediaType.APPLICATION_JSON)
++        mvc.perform(put("/tarefas/" + id).header("X-Papel", "gestor").header("X-Empresa", "B").contentType(MediaType.APPLICATION_JSON)
+                 .content(VALIDO)).andExpect(status().isNotFound());
+         mvc.perform(post("/tarefas/" + id + "/concluir").header("X-Empresa", "B"))
+                 .andExpect(status().isNotFound());
+-        mvc.perform(delete("/tarefas/" + id).header("X-Empresa", "B")).andExpect(status().isNotFound());
++        mvc.perform(delete("/tarefas/" + id).header("X-Papel", "gestor").header("X-Empresa", "B")).andExpect(status().isNotFound());
+         mvc.perform(get("/tarefas/" + id).header("X-Empresa", "A")).andExpect(status().isOk());
+     }
+ 
+@@ -244,4 +244,33 @@ class TarefaControllerTest {
+         erro400(mvc.perform(get("/tarefas").param("tamanho", "0")));
+         erro400(mvc.perform(get("/tarefas").param("tamanho", "abc")));
+     }
++
++    @Test
++    void gestorExecutaTodasAsOperacoes() throws Exception {
++        String id = criarEObterId();
++        enviar("PUT", "/tarefas/" + id, VALIDO).andExpect(status().isOk());
++        mvc.perform(post("/tarefas/" + id + "/concluir").header("X-Papel", "gestor")).andExpect(status().isOk());
++        mvc.perform(delete("/tarefas/" + id).header("X-Papel", "gestor")).andExpect(status().isNoContent());
++    }
++
++    @Test
++    void colaboradorOuSemCabecalhoSoConclui() throws Exception {
++        String id = criarEObterId();
++        for (String papel : new String[] {null, "colaborador", "invalido"}) {
++            var post = post("/tarefas").contentType(MediaType.APPLICATION_JSON).content(VALIDO);
++            var put = put("/tarefas/" + id).contentType(MediaType.APPLICATION_JSON).content(VALIDO);
++            var del = delete("/tarefas/" + id);
++            var concluir = post("/tarefas/" + id + "/concluir");
++            if (papel != null) {
++                post.header("X-Papel", papel);
++                put.header("X-Papel", papel);
++                del.header("X-Papel", papel);
++                concluir.header("X-Papel", papel);
++            }
++            mvc.perform(post).andExpect(status().isForbidden());
++            mvc.perform(put).andExpect(status().isForbidden());
++            mvc.perform(del).andExpect(status().isForbidden());
++            mvc.perform(concluir).andExpect(status().isOk());
++        }
++    }
+ }

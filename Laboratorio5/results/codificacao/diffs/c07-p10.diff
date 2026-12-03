@@ -1,0 +1,372 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 6e4e9f0..f366df5 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -137,3 +137,11 @@ tarefa não está concluída; não reenvia o que já foi `enviada`) e responde `
+ 
+ `StubNotificacaoController` implementa o stub `POST /notificacoes` dentro da própria aplicação (1ª, 3ª, 5ª requisição → 200;
+ 2ª, 4ª, 6ª → 503, contador por instância); o `docker-compose.yml` aponta `NOTIFICACAO_URL` para ele.
++
++## Perfis de banco
++
++O perfil padrão usa PostgreSQL (`DATABASE_URL`). O perfil `h2` (`SPRING_PROFILES_ACTIVE=h2`, `application-h2.properties`) usa H2 em
++memória em modo PostgreSQL, sem variáveis de ambiente; as migrações Flyway são as mesmas (o tipo `timestamptz` é um domínio criado
++via `spring.flyway.init-sqls`). Todo SQL de `adapter.out.persistence` é portável (sem `on conflict`, `any(?)` nem arrays): a
++unicidade é garantida pela chave primária e `DuplicateKeyException` é tratada no adaptador. `PersistenciaH2Test` exercita a pilha
++completa nesse perfil.
+diff --git a/pom.xml b/pom.xml
+index f55677a..83467ea 100644
+--- a/pom.xml
++++ b/pom.xml
+@@ -37,6 +37,11 @@
+       <artifactId>postgresql</artifactId>
+       <scope>runtime</scope>
+     </dependency>
++    <dependency>
++      <groupId>com.h2database</groupId>
++      <artifactId>h2</artifactId>
++      <scope>runtime</scope>
++    </dependency>
+     <dependency>
+       <groupId>org.flywaydb</groupId>
+       <artifactId>flyway-core</artifactId>
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/AvisoJpaRepository.java b/src/main/java/labexp/semente/adapter/out/persistence/AvisoJpaRepository.java
+index 87dc4d8..09483dd 100644
+--- a/src/main/java/labexp/semente/adapter/out/persistence/AvisoJpaRepository.java
++++ b/src/main/java/labexp/semente/adapter/out/persistence/AvisoJpaRepository.java
+@@ -29,10 +29,8 @@ interface AvisoJpaRepository extends JpaRepository<AvisoEntity, UUID> {
+ 
+     @Transactional
+     @Modifying
+-    @Query(value = """
+-            insert into aviso (tarefa_id, titulo, gerado_em) values (:tarefaId, :titulo, :geradoEm)
+-            on conflict (tarefa_id) do nothing
+-            """, nativeQuery = true)
+-    int inserirSeAusente(@Param("tarefaId") UUID tarefaId, @Param("titulo") String titulo,
++    @Query(value = "insert into aviso (tarefa_id, titulo, gerado_em) values (:tarefaId, :titulo, :geradoEm)",
++            nativeQuery = true)
++    int inserir(@Param("tarefaId") UUID tarefaId, @Param("titulo") String titulo,
+             @Param("geradoEm") Instant geradoEm);
+ }
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/AvisoRepositorioJpa.java b/src/main/java/labexp/semente/adapter/out/persistence/AvisoRepositorioJpa.java
+index 8c16b7b..069f84b 100644
+--- a/src/main/java/labexp/semente/adapter/out/persistence/AvisoRepositorioJpa.java
++++ b/src/main/java/labexp/semente/adapter/out/persistence/AvisoRepositorioJpa.java
+@@ -5,6 +5,7 @@ import java.util.List;
+ import labexp.semente.application.port.out.AvisoRepositorio;
+ import labexp.semente.domain.Aviso;
+ import labexp.semente.domain.Tarefa;
++import org.springframework.dao.DataIntegrityViolationException;
+ import org.springframework.stereotype.Component;
+ 
+ @Component
+@@ -23,7 +24,14 @@ class AvisoRepositorioJpa implements AvisoRepositorio {
+ 
+     @Override
+     public boolean registrar(Aviso aviso) {
+-        return jpa.inserirSeAusente(aviso.tarefaId(), aviso.titulo(), aviso.geradoEm()) > 0;
++        if (jpa.existsById(aviso.tarefaId())) {
++            return false;
++        }
++        try {
++            return jpa.inserir(aviso.tarefaId(), aviso.titulo(), aviso.geradoEm()) > 0;
++        } catch (DataIntegrityViolationException e) {
++            return false;
++        }
+     }
+ 
+     @Override
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/RegistroIdempotenciaJdbc.java b/src/main/java/labexp/semente/adapter/out/persistence/RegistroIdempotenciaJdbc.java
+index fb6298f..a3ba942 100644
+--- a/src/main/java/labexp/semente/adapter/out/persistence/RegistroIdempotenciaJdbc.java
++++ b/src/main/java/labexp/semente/adapter/out/persistence/RegistroIdempotenciaJdbc.java
+@@ -7,6 +7,7 @@ import java.util.function.Supplier;
+ import labexp.semente.application.port.out.RegistroIdempotencia;
+ import labexp.semente.domain.StatusTarefa;
+ import labexp.semente.domain.Tarefa;
++import org.springframework.dao.DuplicateKeyException;
+ import org.springframework.jdbc.core.JdbcTemplate;
+ import org.springframework.stereotype.Component;
+ import org.springframework.transaction.PlatformTransactionManager;
+@@ -25,19 +26,26 @@ class RegistroIdempotenciaJdbc implements RegistroIdempotencia {
+ 
+     @Override
+     public Resultado registrar(String empresa, String chave, String impressao, Supplier<Tarefa> criacao) {
+-        return transacao.execute(s -> {
+-            // Uma repeticao concorrente espera aqui, pela chave primaria, o commit (ou rollback) da primeira.
+-            int inseridas = jdbc.update("insert into idempotencia_tarefa (empresa, chave, impressao) "
+-                    + "values (?, ?, ?) on conflict do nothing", empresa, chave, impressao);
+-            if (inseridas == 1) {
++        try {
++            return transacao.execute(s -> {
++                // Uma repeticao concorrente espera aqui, pela chave primaria, o commit (ou rollback) da primeira.
++                jdbc.update("insert into idempotencia_tarefa (empresa, chave, impressao) values (?, ?, ?)",
++                        empresa, chave, impressao);
+                 Tarefa t = criacao.get();
+                 jdbc.update("update idempotencia_tarefa set tarefa_id = ?, titulo = ?, descricao = ?, "
+                         + "responsavel = ?, vencimento = ?, status = ?, criada_em = ? where empresa = ? and chave = ?",
+                         t.id(), t.titulo(), t.descricao(), t.responsavel(), Timestamp.from(t.vencimento()),
+                         t.status().name(), Timestamp.from(t.criadaEm()), empresa, chave);
+                 return new Resultado(t, false);
+-            }
+-            return jdbc.queryForObject("select impressao, tarefa_id, titulo, descricao, responsavel, vencimento, "
++            });
++        } catch (DuplicateKeyException e) {
++            // A insercao falha antes de criar a tarefa; a leitura corre fora da transacao abortada.
++            return lerExistente(empresa, chave, impressao);
++        }
++    }
++
++    private Resultado lerExistente(String empresa, String chave, String impressao) {
++        return jdbc.queryForObject("select impressao, tarefa_id, titulo, descricao, responsavel, vencimento, "
+                     + "status, criada_em from idempotencia_tarefa where empresa = ? and chave = ?", (rs, n) -> {
+                         if (!impressao.equals(rs.getString("impressao"))) {
+                             return new Resultado(null, true);
+@@ -48,6 +56,5 @@ class RegistroIdempotenciaJdbc implements RegistroIdempotencia {
+                                 StatusTarefa.valueOf(rs.getString("status")),
+                                 rs.getObject("criada_em", OffsetDateTime.class).toInstant()), false);
+                     }, empresa, chave);
+-        });
+     }
+ }
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/RegistroNotificacaoJdbc.java b/src/main/java/labexp/semente/adapter/out/persistence/RegistroNotificacaoJdbc.java
+index b37bdb6..e6f78c8 100644
+--- a/src/main/java/labexp/semente/adapter/out/persistence/RegistroNotificacaoJdbc.java
++++ b/src/main/java/labexp/semente/adapter/out/persistence/RegistroNotificacaoJdbc.java
+@@ -1,17 +1,24 @@
+ package labexp.semente.adapter.out.persistence;
+ 
++import java.util.ArrayList;
+ import java.util.Collection;
+ import java.util.HashMap;
++import java.util.List;
+ import java.util.Map;
+ import java.util.UUID;
+ import labexp.semente.application.port.out.RegistroNotificacao;
+ import labexp.semente.domain.StatusNotificacao;
++import org.springframework.dao.DuplicateKeyException;
+ import org.springframework.jdbc.core.JdbcTemplate;
+ import org.springframework.stereotype.Component;
+ 
+ @Component
+ class RegistroNotificacaoJdbc implements RegistroNotificacao {
+ 
++    private static final int LOTE = 500;
++    private static final String ATUALIZAR = "update notificacao_tarefa set status = ?, tentativas = tentativas + 1, "
++            + "atualizada_em = current_timestamp where tarefa_id = ?";
++
+     private final JdbcTemplate jdbc;
+ 
+     RegistroNotificacaoJdbc(JdbcTemplate jdbc) {
+@@ -20,28 +27,32 @@ class RegistroNotificacaoJdbc implements RegistroNotificacao {
+ 
+     @Override
+     public void registrar(String empresa, UUID tarefaId, StatusNotificacao status) {
+-        jdbc.update("insert into notificacao_tarefa (tarefa_id, empresa, status, tentativas, atualizada_em) "
+-                + "values (?, ?, ?, 1, now()) on conflict (tarefa_id) do update set status = excluded.status, "
+-                + "tentativas = notificacao_tarefa.tentativas + 1, atualizada_em = now()",
+-                tarefaId, empresa, status.name());
++        if (jdbc.update(ATUALIZAR, status.name(), tarefaId) > 0) {
++            return;
++        }
++        try {
++            jdbc.update("insert into notificacao_tarefa (tarefa_id, empresa, status, tentativas, atualizada_em) "
++                    + "values (?, ?, ?, 1, current_timestamp)", tarefaId, empresa, status.name());
++        } catch (DuplicateKeyException e) {
++            jdbc.update(ATUALIZAR, status.name(), tarefaId);
++        }
+     }
+ 
+     @Override
+     public Map<UUID, StatusNotificacao> buscar(String empresa, Collection<UUID> tarefaIds) {
+         Map<UUID, StatusNotificacao> r = new HashMap<>();
+-        if (tarefaIds.isEmpty()) {
+-            return r;
++        List<UUID> ids = new ArrayList<>(tarefaIds);
++        for (int i = 0; i < ids.size(); i += LOTE) {
++            List<UUID> lote = ids.subList(i, Math.min(i + LOTE, ids.size()));
++            List<Object> args = new ArrayList<>();
++            args.add(empresa);
++            args.addAll(lote);
++            String marcas = String.join(", ", java.util.Collections.nCopies(lote.size(), "?"));
++            jdbc.query("select tarefa_id, status from notificacao_tarefa where empresa = ? and tarefa_id in ("
++                    + marcas + ")", rs -> {
++                        r.put(rs.getObject("tarefa_id", UUID.class), StatusNotificacao.valueOf(rs.getString("status")));
++                    }, args.toArray());
+         }
+-        Object[] ids = tarefaIds.toArray();
+-        jdbc.query(con -> {
+-            var ps = con.prepareStatement("select tarefa_id, status from notificacao_tarefa "
+-                    + "where empresa = ? and tarefa_id = any (?)");
+-            ps.setString(1, empresa);
+-            ps.setArray(2, con.createArrayOf("uuid", ids));
+-            return ps;
+-        }, rs -> {
+-            r.put(rs.getObject("tarefa_id", UUID.class), StatusNotificacao.valueOf(rs.getString("status")));
+-        });
+         return r;
+     }
+ }
+diff --git a/src/main/resources/application-h2.properties b/src/main/resources/application-h2.properties
+new file mode 100644
+index 0000000..53e9ff0
+--- /dev/null
++++ b/src/main/resources/application-h2.properties
+@@ -0,0 +1,5 @@
++spring.datasource.url=jdbc:h2:mem:semente;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
++spring.datasource.driver-class-name=org.h2.Driver
++spring.datasource.username=sa
++spring.datasource.password=
++spring.flyway.init-sqls=create domain if not exists timestamptz as timestamp with time zone
+diff --git a/src/main/resources/application.properties b/src/main/resources/application.properties
+index 8c124f2..7edd192 100644
+--- a/src/main/resources/application.properties
++++ b/src/main/resources/application.properties
+@@ -9,6 +9,8 @@ management.endpoints.web.path-mapping.health=health
+ management.endpoint.health.probes.enabled=false
+ spring.servlet.multipart.max-file-size=20MB
+ spring.servlet.multipart.max-request-size=21MB
+-spring.datasource.hikari.data-source-properties.reWriteBatchedInserts=true
+ semente.notificacao.url=${NOTIFICACAO_URL:}
+ semente.notificacao.timeout-ms=500
++#---
++spring.config.activate.on-profile=!h2
++spring.datasource.hikari.data-source-properties.reWriteBatchedInserts=true
+diff --git a/src/test/java/labexp/semente/adapter/out/persistence/PersistenciaH2Test.java b/src/test/java/labexp/semente/adapter/out/persistence/PersistenciaH2Test.java
+new file mode 100644
+index 0000000..e8598ec
+--- /dev/null
++++ b/src/test/java/labexp/semente/adapter/out/persistence/PersistenciaH2Test.java
+@@ -0,0 +1,132 @@
++package labexp.semente.adapter.out.persistence;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++import com.fasterxml.jackson.databind.JsonNode;
++import com.fasterxml.jackson.databind.ObjectMapper;
++import java.util.UUID;
++import labexp.semente.application.port.out.AvisoRepositorio;
++import labexp.semente.domain.Aviso;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.http.MediaType;
++import org.springframework.mock.web.MockMultipartFile;
++import org.springframework.test.context.ActiveProfiles;
++import org.springframework.test.web.servlet.MockMvc;
++import org.springframework.test.web.servlet.MvcResult;
++
++@SpringBootTest(classes = labexp.semente.config.Application.class)
++@AutoConfigureMockMvc
++@ActiveProfiles("h2")
++class PersistenciaH2Test {
++
++    private static final String EMPRESA = "X-Empresa";
++    private static final String PAPEL = "X-Papel";
++    private static final String GESTOR = "GESTOR";
++
++    @Autowired
++    MockMvc mvc;
++    @Autowired
++    AvisoRepositorio avisos;
++
++    private final ObjectMapper json = new ObjectMapper();
++
++    private static String corpo(String titulo, String venc) {
++        return "{\"titulo\":\"" + titulo + "\",\"responsavel\":\"ana\",\"vencimento\":\"" + venc + "\"}";
++    }
++
++    private JsonNode criar(String empresa, String titulo, String venc, String chave) throws Exception {
++        var req = post("/tarefas").header(EMPRESA, empresa).header(PAPEL, GESTOR)
++                .contentType(MediaType.APPLICATION_JSON).content(corpo(titulo, venc));
++        if (chave != null) {
++            req.header("Idempotency-Key", chave);
++        }
++        MvcResult r = mvc.perform(req).andExpect(status().isCreated()).andReturn();
++        return json.readTree(r.getResponse().getContentAsString());
++    }
++
++    @Test
++    void ciclo_completo_de_tarefa() throws Exception {
++        JsonNode t = criar("h2a", "Pagar", "2030-01-01T10:00:00Z", null);
++        String id = t.get("id").asText();
++
++        mvc.perform(get("/tarefas/" + id).header(EMPRESA, "h2a")).andExpect(status().isOk())
++                .andExpect(jsonPath("$.titulo").value("Pagar"));
++        mvc.perform(get("/tarefas").header(EMPRESA, "h2a").param("status", "PENDENTE")
++                .param("ordem", "vencimento").param("direcao", "desc"))
++                .andExpect(status().isOk()).andExpect(header().string("X-Total-Count", "1"));
++        mvc.perform(put("/tarefas/" + id).header(EMPRESA, "h2a").header(PAPEL, GESTOR)
++                .contentType(MediaType.APPLICATION_JSON).content(corpo("Pagar ja", "2030-01-02T10:00:00Z")))
++                .andExpect(status().isOk()).andExpect(jsonPath("$.titulo").value("Pagar ja"));
++        mvc.perform(get("/tarefas/" + id + "/historico").header(EMPRESA, "h2a")).andExpect(status().isOk())
++                .andExpect(jsonPath("$[0].campo").exists());
++        mvc.perform(post("/tarefas/" + id + "/concluir").header(EMPRESA, "h2a").header(PAPEL, GESTOR))
++                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONCLUIDA"));
++        mvc.perform(get("/relatorio/tarefas").header(EMPRESA, "h2a")).andExpect(status().isOk())
++                .andExpect(jsonPath("$.concluidas").value(1));
++        mvc.perform(get("/tarefas/notificacoes").header(EMPRESA, "h2a").param("ids", id))
++                .andExpect(status().isOk());
++        mvc.perform(delete("/tarefas/" + id).header(EMPRESA, "h2a").header(PAPEL, GESTOR))
++                .andExpect(status().isNoContent());
++        mvc.perform(get("/tarefas/" + id).header(EMPRESA, "h2a")).andExpect(status().isNotFound());
++        mvc.perform(delete("/tarefas/" + id).header(EMPRESA, "h2a").header(PAPEL, GESTOR))
++                .andExpect(status().isNotFound());
++    }
++
++    @Test
++    void isolamento_entre_empresas() throws Exception {
++        String id = criar("h2b", "Privada", "2030-01-01T10:00:00Z", null).get("id").asText();
++        mvc.perform(get("/tarefas/" + id).header(EMPRESA, "h2c")).andExpect(status().isNotFound());
++    }
++
++    @Test
++    void idempotencia_devolve_a_mesma_tarefa() throws Exception {
++        String a = criar("h2d", "Unica", "2030-01-01T10:00:00Z", "k1").get("id").asText();
++        String b = criar("h2d", "Unica", "2030-01-01T10:00:00Z", "k1").get("id").asText();
++        assertEquals(a, b);
++        mvc.perform(post("/tarefas").header(EMPRESA, "h2d").header(PAPEL, GESTOR).header("Idempotency-Key", "k1")
++                .contentType(MediaType.APPLICATION_JSON).content(corpo("Outra", "2030-01-01T10:00:00Z")))
++                .andExpect(status().isUnprocessableEntity());
++    }
++
++    @Test
++    void aviso_e_registrado_uma_unica_vez() throws Exception {
++        String id = criar("h2e", "Vencida", "2020-01-01T10:00:00Z", null).get("id").asText();
++        Aviso aviso = new Aviso(UUID.fromString(id), "Vencida", java.time.Instant.now());
++        boolean primeira = avisos.registrar(aviso);
++        boolean segunda = avisos.registrar(aviso);
++        assertTrue(primeira);
++        assertEquals(false, segunda);
++        mvc.perform(get("/avisos").header(EMPRESA, "h2e")).andExpect(status().isOk())
++                .andExpect(jsonPath("$[0].tarefaId").value(id));
++    }
++
++    @Test
++    void importacao_csv() throws Exception {
++        var arquivo = new MockMultipartFile("arquivo", "t.csv", "text/csv",
++                "titulo,responsavel,vencimento\nA,ana,2030-01-01T10:00:00Z\nB,bia,2030-01-02T10:00:00Z\n".getBytes());
++        MvcResult r = mvc.perform(multipart("/tarefas/importacoes").file(arquivo).header(EMPRESA, "h2f"))
++                .andExpect(status().isAccepted()).andReturn();
++        String loc = r.getResponse().getHeader("Location");
++        for (int i = 0; i < 50; i++) {
++            JsonNode n = json.readTree(mvc.perform(get(loc).header(EMPRESA, "h2f")).andReturn().getResponse()
++                    .getContentAsString());
++            if (!n.toString().contains("EM_ANDAMENTO") && !n.toString().contains("PROCESSANDO")) {
++                break;
++            }
++            Thread.sleep(100);
++        }
++        mvc.perform(get("/tarefas").header(EMPRESA, "h2f")).andExpect(header().string("X-Total-Count", "2"));
++    }
++}

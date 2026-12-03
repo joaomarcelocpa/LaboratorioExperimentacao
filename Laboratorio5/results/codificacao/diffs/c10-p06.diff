@@ -1,0 +1,317 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 817ed44..06d7666 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -65,8 +65,12 @@ Cada regra é um teste em `src/test/java/labexp/semente/ArquiteturaTest.java`.
+ 
+ ## Fora do escopo desta arquitetura
+ 
+-Não existem, de propósito: noção de usuário. O único agendamento é a geração de avisos de vencimento.
++Não existem, de propósito: autenticação ou cadastro de usuários (o papel vem de um cabeçalho, sem verificação de identidade). O único agendamento é a geração de avisos de vencimento.
+ 
+ ## Histórico de alterações
+ 
+ `GET /tarefas/{id}/historico` devolve, da mais recente para a mais antiga, uma entrada por campo alterado (`titulo`, `descricao`, `responsavel`, `vencimento`, `status`) com `campo`, `valorAnterior`, `valorNovo` e `timestamp`; tarefa inexistente (ou de outra empresa) resulta em 404. A criação não gera entradas, e atualizar sem mudar valores ou concluir uma tarefa já concluída também não. `TarefaService` calcula as diferenças (`domain.AlteracaoTarefa.entre`) e as grava com a tarefa na mesma transação (`TarefaRepositorio.salvar(tarefa, alteracoes)`). A migração V5 cria `historico_tarefa` sem chave estrangeira para `tarefa`, de modo que excluir a tarefa não apaga o histórico. Na interface, o botão `botao-historico` (e `botao-editar`) preenche a área `data-testid="historico-tarefa"`.
++
++## Papéis de usuário
++
++O cabeçalho `X-Papel` (`gestor` ou `colaborador`, sem diferenciar maiúsculas) define o papel (`domain.Papel`); ausente ou com qualquer outro valor vale `colaborador`. `TarefaController` exige `gestor` em criar (POST), atualizar (PUT) e excluir (DELETE) antes de qualquer outra validação; caso contrário `AcessoNegadoException` vira `403` com `erro: nao_autorizado` (`TratadorDeErros`). Consultar, listar, concluir e ver histórico valem para ambos os papéis. A importação CSV não é restrita por papel. Na interface, `data-testid="papel-usuario"` é o campo do papel ativo (padrão `colaborador`), enviado como `X-Papel` em todas as chamadas; formulário de criação/edição e botões `botao-editar` e `botao-excluir` só aparecem para `gestor`.
+diff --git a/src/main/java/labexp/semente/adapter/in/web/TarefaController.java b/src/main/java/labexp/semente/adapter/in/web/TarefaController.java
+index 356d9b9..47024d2 100644
+--- a/src/main/java/labexp/semente/adapter/in/web/TarefaController.java
++++ b/src/main/java/labexp/semente/adapter/in/web/TarefaController.java
+@@ -11,6 +11,7 @@ import labexp.semente.application.port.in.ExcluirTarefa;
+ import labexp.semente.application.port.in.ListarTarefas;
+ import labexp.semente.domain.FiltroTarefas;
+ import labexp.semente.domain.PaginaDeTarefas;
++import labexp.semente.domain.Papel;
+ import org.springframework.http.ResponseEntity;
+ import org.springframework.web.bind.annotation.DeleteMapping;
+ import org.springframework.web.bind.annotation.GetMapping;
+@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
+ public class TarefaController {
+ 
+     static final String EMPRESA = "X-Empresa";
++    static final String PAPEL = "X-Papel";
+ 
+     private final CriarTarefa criar;
+     private final ListarTarefas listar;
+@@ -48,7 +50,9 @@ public class TarefaController {
+ 
+     @PostMapping
+     public ResponseEntity<TarefaResponse> criar(@RequestHeader(value = EMPRESA, required = false) String empresa,
++            @RequestHeader(value = PAPEL, required = false) String papel,
+             @RequestBody TarefaRequest req) {
++        Papel.de(papel).exigirGestor();
+         TarefaResponse r = TarefaResponse.de(criar.criar(empresa, req.paraDados()));
+         return ResponseEntity.created(URI.create("/tarefas/" + r.id())).body(r);
+     }
+@@ -74,7 +78,9 @@ public class TarefaController {
+ 
+     @PutMapping("/{id}")
+     public TarefaResponse atualizar(@RequestHeader(value = EMPRESA, required = false) String empresa,
++            @RequestHeader(value = PAPEL, required = false) String papel,
+             @PathVariable UUID id, @RequestBody TarefaRequest req) {
++        Papel.de(papel).exigirGestor();
+         return TarefaResponse.de(atualizar.atualizar(empresa, id, req.paraDados()));
+     }
+ 
+@@ -86,7 +92,9 @@ public class TarefaController {
+ 
+     @DeleteMapping("/{id}")
+     public ResponseEntity<Void> excluir(@RequestHeader(value = EMPRESA, required = false) String empresa,
++            @RequestHeader(value = PAPEL, required = false) String papel,
+             @PathVariable UUID id) {
++        Papel.de(papel).exigirGestor();
+         excluir.excluir(empresa, id);
+         return ResponseEntity.noContent().build();
+     }
+diff --git a/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java b/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java
+index 869b7dc..2863c84 100644
+--- a/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java
++++ b/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java
+@@ -3,6 +3,7 @@ package labexp.semente.adapter.in.web;
+ import java.util.Map;
+ import labexp.semente.application.port.in.ImportacaoNaoEncontradaException;
+ import labexp.semente.application.port.in.TarefaNaoEncontradaException;
++import labexp.semente.domain.AcessoNegadoException;
+ import labexp.semente.domain.TarefaInvalidaException;
+ import org.springframework.http.HttpStatus;
+ import org.springframework.http.ResponseEntity;
+@@ -21,6 +22,11 @@ public class TratadorDeErros {
+         return resposta(HttpStatus.BAD_REQUEST, "requisicao_invalida", e.getMessage());
+     }
+ 
++    @ExceptionHandler(AcessoNegadoException.class)
++    ResponseEntity<Map<String, String>> acessoNegado(AcessoNegadoException e) {
++        return resposta(HttpStatus.FORBIDDEN, "nao_autorizado", e.getMessage());
++    }
++
+     @ExceptionHandler(HttpMessageNotReadableException.class)
+     ResponseEntity<Map<String, String>> ilegivel(HttpMessageNotReadableException e) {
+         return resposta(HttpStatus.BAD_REQUEST, "requisicao_invalida", "corpo da requisicao invalido ou ausente");
+diff --git a/src/main/java/labexp/semente/domain/AcessoNegadoException.java b/src/main/java/labexp/semente/domain/AcessoNegadoException.java
+new file mode 100644
+index 0000000..729a43e
+--- /dev/null
++++ b/src/main/java/labexp/semente/domain/AcessoNegadoException.java
+@@ -0,0 +1,8 @@
++package labexp.semente.domain;
++
++public class AcessoNegadoException extends RuntimeException {
++
++    public AcessoNegadoException(String mensagem) {
++        super(mensagem);
++    }
++}
+diff --git a/src/main/java/labexp/semente/domain/Papel.java b/src/main/java/labexp/semente/domain/Papel.java
+new file mode 100644
+index 0000000..1279a90
+--- /dev/null
++++ b/src/main/java/labexp/semente/domain/Papel.java
+@@ -0,0 +1,19 @@
++package labexp.semente.domain;
++
++public enum Papel {
++    GESTOR,
++    COLABORADOR;
++
++    public static Papel de(String valor) {
++        if (valor != null && valor.strip().equalsIgnoreCase("gestor")) {
++            return GESTOR;
++        }
++        return COLABORADOR;
++    }
++
++    public void exigirGestor() {
++        if (this != GESTOR) {
++            throw new AcessoNegadoException("apenas gestores podem executar esta operacao");
++        }
++    }
++}
+diff --git a/src/main/resources/static/app.js b/src/main/resources/static/app.js
+index 8de59ec..d142bbd 100644
+--- a/src/main/resources/static/app.js
++++ b/src/main/resources/static/app.js
+@@ -14,11 +14,33 @@ const lista = document.getElementById('lista');
+ const empresaInput = document.getElementById('empresa');
+ let editando = null;
+ 
++const papelInput = document.getElementById('papel');
++
++function papelAtivo() {
++  return papelInput.value.trim().toLowerCase() === 'gestor' ? 'gestor' : 'colaborador';
++}
++
++function ehGestor() {
++  return papelAtivo() === 'gestor';
++}
++
+ function cabecalhos() {
+   const empresa = empresaInput.value.trim();
+-  return empresa ? { 'X-Empresa': empresa } : {};
++  const h = { 'X-Papel': papelAtivo() };
++  if (empresa) h['X-Empresa'] = empresa;
++  return h;
++}
++
++function aplicarPapel() {
++  form.hidden = !ehGestor();
++  if (!ehGestor()) limparFormulario();
+ }
+ 
++papelInput.addEventListener('input', () => {
++  aplicarPapel();
++  carregar().catch((e) => mostrarErro(e.message));
++});
++
+ function mostrarErro(mensagem) {
+   erro.textContent = mensagem || '';
+   erro.hidden = !mensagem;
+@@ -111,19 +133,23 @@ function desenhar(t) {
+   li.append(detalhe);
+ 
+   const acoes = elemento('div', undefined, { class: 'acoes' });
+-  acoes.append(
+-    botao('Editar', 'botao-editar', 'secundario', async () => {
++  if (ehGestor()) {
++    acoes.append(botao('Editar', 'botao-editar', 'secundario', async () => {
+       iniciarEdicao(t);
+       mostrarHistorico(t);
+-    }),
++    }));
++  }
++  acoes.append(
+     botao('Histórico', 'botao-historico', 'secundario', async () => mostrarHistorico(t)),
+     botao('Concluir', 'botao-concluir', 'secundario', () => chamar('POST', `${API}/${t.id}/concluir`)),
+-    botao('Excluir', 'botao-excluir', 'perigo', async () => {
++  );
++  if (ehGestor()) {
++    acoes.append(botao('Excluir', 'botao-excluir', 'perigo', async () => {
+       await chamar('DELETE', `${API}/${t.id}`);
+       if (editando === t.id) limparFormulario();
+       if (historicoDe === t.id) ocultarHistorico();
+-    }),
+-  );
++    }));
++  }
+   li.append(acoes);
+   return li;
+ }
+@@ -210,6 +236,7 @@ async function carregarAvisos() {
+   document.getElementById('lista-avisos').replaceChildren(...avisos.map(desenharAviso));
+ }
+ 
++aplicarPapel();
+ carregar().catch((e) => mostrarErro(e.message));
+ carregarAvisos().catch(() => {});
+ setInterval(() => {
+diff --git a/src/main/resources/static/index.html b/src/main/resources/static/index.html
+index dcb252d..f622572 100644
+--- a/src/main/resources/static/index.html
++++ b/src/main/resources/static/index.html
+@@ -14,7 +14,12 @@
+       <input id="empresa" data-testid="empresa-input" maxlength="80" placeholder="padrao" autocomplete="off">
+     </label>
+ 
+-    <form id="form" novalidate>
++    <label class="empresa">Papel
++      <input id="papel" data-testid="papel-usuario" list="papeis" maxlength="20" value="colaborador" autocomplete="off">
++      <datalist id="papeis"><option value="gestor"><option value="colaborador"></datalist>
++    </label>
++
++    <form id="form" data-testid="form-tarefa" novalidate>
+       <h2 id="form-titulo-secao">Nova tarefa</h2>
+       <label>Título
+         <input id="titulo" data-testid="form-titulo" maxlength="120">
+diff --git a/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java b/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java
+index e7075b7..89ed56b 100644
+--- a/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java
++++ b/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java
+@@ -76,7 +76,7 @@ class TarefaControllerTest {
+             case "PUT" -> put(url);
+             default -> throw new IllegalArgumentException(metodo);
+         };
+-        return mvc.perform(req.contentType(MediaType.APPLICATION_JSON).content(corpo));
++        return mvc.perform(req.header("X-Papel", "gestor").contentType(MediaType.APPLICATION_JSON).content(corpo));
+     }
+ 
+     private String criarEObterId() throws Exception {
+@@ -114,7 +114,7 @@ class TarefaControllerTest {
+ 
+     @Test
+     void postCorpoVazioDevolve400() throws Exception {
+-        erro400(mvc.perform(post("/tarefas").contentType(MediaType.APPLICATION_JSON)));
++        erro400(mvc.perform(post("/tarefas").header("X-Papel", "gestor").contentType(MediaType.APPLICATION_JSON)));
+     }
+ 
+     @Test
+@@ -166,8 +166,8 @@ class TarefaControllerTest {
+     @Test
+     void deleteDevolve204ESegundaVezDevolve404() throws Exception {
+         String id = criarEObterId();
+-        mvc.perform(delete("/tarefas/" + id)).andExpect(status().isNoContent());
+-        mvc.perform(delete("/tarefas/" + id)).andExpect(status().isNotFound());
++        mvc.perform(delete("/tarefas/" + id).header("X-Papel", "gestor")).andExpect(status().isNoContent());
++        mvc.perform(delete("/tarefas/" + id).header("X-Papel", "gestor")).andExpect(status().isNotFound());
+     }
+ 
+     private void criar(String resp, String venc) throws Exception {
+@@ -225,7 +225,7 @@ class TarefaControllerTest {
+ 
+     @Test
+     void empresasSaoIsoladasPeloCabecalho() throws Exception {
+-        String corpo = mvc.perform(post("/tarefas").header("X-Empresa", "A")
++        String corpo = mvc.perform(post("/tarefas").header("X-Papel", "gestor").header("X-Empresa", "A")
+                         .contentType(MediaType.APPLICATION_JSON).content(VALIDO))
+                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+         String id = json.readTree(corpo).get("id").asText();
+@@ -236,11 +236,11 @@ class TarefaControllerTest {
+                 .andExpect(jsonPath("$.length()").value(0));
+         mvc.perform(get("/tarefas")).andExpect(jsonPath("$.length()").value(0));
+         mvc.perform(get("/tarefas/" + id).header("X-Empresa", "B")).andExpect(status().isNotFound());
+-        mvc.perform(put("/tarefas/" + id).header("X-Empresa", "B")
++        mvc.perform(put("/tarefas/" + id).header("X-Papel", "gestor").header("X-Empresa", "B")
+                 .contentType(MediaType.APPLICATION_JSON).content(VALIDO)).andExpect(status().isNotFound());
+         mvc.perform(post("/tarefas/" + id + "/concluir").header("X-Empresa", "B"))
+                 .andExpect(status().isNotFound());
+-        mvc.perform(delete("/tarefas/" + id).header("X-Empresa", "B")).andExpect(status().isNotFound());
++        mvc.perform(delete("/tarefas/" + id).header("X-Papel", "gestor").header("X-Empresa", "B")).andExpect(status().isNotFound());
+         mvc.perform(get("/tarefas/" + id).header("X-Empresa", "A")).andExpect(status().isOk());
+     }
+ 
+@@ -249,4 +249,34 @@ class TarefaControllerTest {
+         String id = criarEObterId();
+         mvc.perform(get("/tarefas/" + id).header("X-Empresa", "padrao")).andExpect(status().isOk());
+     }
++
++    @Test
++    void colaboradorOuSemCabecalhoNaoCriaAtualizaNemExclui() throws Exception {
++        String id = criarEObterId();
++        String corpo = "{\"titulo\":\"x\",\"responsavel\":\"ana\",\"vencimento\":\"2026-12-01T15:00:00Z\"}";
++        for (String papel : new String[] {"colaborador", null, "admin", ""}) {
++            var post = post("/tarefas").contentType(MediaType.APPLICATION_JSON).content(corpo);
++            var put = put("/tarefas/" + id).contentType(MediaType.APPLICATION_JSON).content(corpo);
++            var del = delete("/tarefas/" + id);
++            if (papel != null) {
++                post.header("X-Papel", papel);
++                put.header("X-Papel", papel);
++                del.header("X-Papel", papel);
++            }
++            mvc.perform(post).andExpect(status().isForbidden()).andExpect(jsonPath("$.erro").value("nao_autorizado"));
++            mvc.perform(put).andExpect(status().isForbidden());
++            mvc.perform(del).andExpect(status().isForbidden());
++        }
++        mvc.perform(get("/tarefas/" + id)).andExpect(status().isOk());
++    }
++
++    @Test
++    void colaboradorConcluiTarefa() throws Exception {
++        String id = criarEObterId();
++        mvc.perform(post("/tarefas/" + id + "/concluir").header("X-Papel", "colaborador"))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$.status").value("CONCLUIDA"));
++        String outro = criarEObterId();
++        mvc.perform(post("/tarefas/" + outro + "/concluir")).andExpect(status().isOk());
++    }
+ }

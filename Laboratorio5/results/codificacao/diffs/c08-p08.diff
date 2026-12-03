@@ -1,0 +1,455 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 5b7492e..859a146 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -69,3 +69,7 @@ O cabeçalho `X-Papel` (`gestor` ou `colaborador`, sem distinção de maiúscula
+ ## Histórico de alterações
+ 
+ `GET /tarefas/{id}/historico` lista, da mais recente para a mais antiga, as alterações da tarefa: uma entrada por campo que mudou (`titulo`, `descricao`, `responsavel`, `vencimento`, `status`) com `campo`, `valorAnterior`, `valorNovo` e `timestamp` (valores como texto; `null` quando vazio). Criar não gera entrada; atualização sem mudança de valor também não. O diff é calculado no domínio (`Tarefa.alteracoesDesde`) e gravado por `TarefaRepositorioJpa.salvar` na mesma transação que a tarefa (tabela `historico_tarefa`, `V4__historico_tarefa.sql`, sem chave estrangeira). O histórico não é apagado com a exclusão da tarefa: ele continua consultável; só é 404 a tarefa que nunca existiu (sem tarefa e sem histórico) ou de outra empresa. Leitura livre para qualquer papel. Na tela, `data-testid="historico-tarefa"` mostra o histórico da tarefa escolhida (botão `botao-historico`, ou ao editar/concluir).
++
++## Idempotência na criação
++
++`POST /tarefas` aceita o cabeçalho opcional `Idempotency-Key` (máx. 255 caracteres, escopo por empresa). Primeira chamada com a chave cria a tarefa e grava o resultado; repetições com o mesmo payload devolvem 201 com o corpo original (mesmo `id`) sem criar outra tarefa. Mesma chave com payload diferente (título, descrição, responsável ou vencimento) devolve 422 (`erro: conflito_idempotencia`). Sem o cabeçalho, ou em branco, nada muda. Porta de saída `IdempotenciaRepositorio.criarUmaVez`, implementada em `TarefaRepositorioJpa` na tabela `idempotencia` (`V5__idempotencia.sql`, chave primária `(empresa, chave)`): `insert ... on conflict do nothing` na mesma transação que grava a tarefa, o que torna envios concorrentes seguros. Payload inválido (400) não consome a chave. `TarefaService` construído só com o repositório usa uma implementação em memória (testes). Na tela, `data-testid="idempotency-key"` vem preenchido com uma chave gerada, enviada na criação e renovada após cada sucesso.
+diff --git a/src/main/java/labexp/semente/adapter/in/web/TarefaController.java b/src/main/java/labexp/semente/adapter/in/web/TarefaController.java
+index e00d3e0..c827285 100644
+--- a/src/main/java/labexp/semente/adapter/in/web/TarefaController.java
++++ b/src/main/java/labexp/semente/adapter/in/web/TarefaController.java
+@@ -52,9 +52,11 @@ public class TarefaController {
+ 
+     @PostMapping
+     public ResponseEntity<TarefaResponse> criar(@RequestHeader(name = "X-Empresa", required = false) String empresa,
+-            @RequestHeader(name = "X-Papel", required = false) String papel, @RequestBody TarefaRequest req) {
++            @RequestHeader(name = "X-Papel", required = false) String papel,
++            @RequestHeader(name = "Idempotency-Key", required = false) String chave,
++            @RequestBody TarefaRequest req) {
+         Papel.de(papel).exigirGestor();
+-        TarefaResponse r = TarefaResponse.de(criar.criar(Empresa.de(empresa), req.paraDados()));
++        TarefaResponse r = TarefaResponse.de(criar.criar(Empresa.de(empresa), chave, req.paraDados()));
+         return ResponseEntity.created(URI.create("/tarefas/" + r.id())).body(r);
+     }
+ 
+diff --git a/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java b/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java
+index 5c52171..1ec7cb2 100644
+--- a/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java
++++ b/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java
+@@ -3,6 +3,7 @@ package labexp.semente.adapter.in.web;
+ import java.util.Map;
+ import labexp.semente.application.port.in.ImportacaoNaoEncontradaException;
+ import labexp.semente.application.port.in.TarefaNaoEncontradaException;
++import labexp.semente.domain.ConflitoIdempotenciaException;
+ import labexp.semente.domain.TarefaInvalidaException;
+ import org.springframework.http.HttpStatus;
+ import org.springframework.http.ResponseEntity;
+@@ -21,6 +22,11 @@ public class TratadorDeErros {
+         return resposta(HttpStatus.BAD_REQUEST, "requisicao_invalida", e.getMessage());
+     }
+ 
++    @ExceptionHandler(ConflitoIdempotenciaException.class)
++    ResponseEntity<Map<String, String>> conflitoIdempotencia(ConflitoIdempotenciaException e) {
++        return resposta(HttpStatus.UNPROCESSABLE_ENTITY, "conflito_idempotencia", e.getMessage());
++    }
++
+     @ExceptionHandler(HttpMessageNotReadableException.class)
+     ResponseEntity<Map<String, String>> ilegivel(HttpMessageNotReadableException e) {
+         return resposta(HttpStatus.BAD_REQUEST, "requisicao_invalida", "corpo da requisicao invalido ou ausente");
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java b/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java
+index f306b61..2c00af4 100644
+--- a/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java
++++ b/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java
+@@ -9,12 +9,15 @@ import java.util.List;
+ import java.util.Optional;
+ import java.util.UUID;
+ import labexp.semente.application.port.out.HistoricoRepositorio;
++import labexp.semente.application.port.out.IdempotenciaRepositorio;
+ import labexp.semente.application.port.out.TarefaRepositorio;
+ import labexp.semente.domain.AlteracaoTarefa;
++import labexp.semente.domain.ConflitoIdempotenciaException;
+ import labexp.semente.domain.ConsultaTarefas;
+ import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.OrdemTarefas;
+ import labexp.semente.domain.Pagina;
++import labexp.semente.domain.StatusTarefa;
+ import labexp.semente.domain.Tarefa;
+ import org.springframework.data.domain.Page;
+ import org.springframework.data.domain.PageRequest;
+@@ -25,7 +28,11 @@ import org.springframework.stereotype.Component;
+ import org.springframework.transaction.annotation.Transactional;
+ 
+ @Component
+-class TarefaRepositorioJpa implements TarefaRepositorio, HistoricoRepositorio {
++class TarefaRepositorioJpa implements TarefaRepositorio, HistoricoRepositorio, IdempotenciaRepositorio {
++
++    private static final String INSERT_IDEMPOTENCIA = "insert into idempotencia "
++            + "(empresa, chave, impressao, tarefa_id, titulo, descricao, responsavel, vencimento, criada_em) "
++            + "values (?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict (empresa, chave) do nothing";
+ 
+     private static final String INSERT = "insert into tarefa "
+             + "(id, empresa, titulo, descricao, responsavel, vencimento, status, criada_em) "
+@@ -66,6 +73,28 @@ class TarefaRepositorioJpa implements TarefaRepositorio, HistoricoRepositorio {
+         return salva;
+     }
+ 
++    @Override
++    @Transactional
++    public Tarefa criarUmaVez(Empresa empresa, String chave, String impressao, Tarefa nova) {
++        int inseridos = jdbc.update(INSERT_IDEMPOTENCIA, empresa.nome(), chave, impressao, nova.id(), nova.titulo(),
++                nova.descricao(), nova.responsavel(), nova.vencimento().atOffset(ZoneOffset.UTC),
++                nova.criadaEm().atOffset(ZoneOffset.UTC));
++        if (inseridos == 1) {
++            return salvar(empresa, nova);
++        }
++        return jdbc.query("select impressao, tarefa_id, titulo, descricao, responsavel, vencimento, criada_em "
++                + "from idempotencia where empresa = ? and chave = ?", rs -> {
++                    rs.next();
++                    if (!impressao.equals(rs.getString("impressao"))) {
++                        throw new ConflitoIdempotenciaException();
++                    }
++                    return new Tarefa(rs.getObject("tarefa_id", UUID.class), rs.getString("titulo"),
++                            rs.getString("descricao"), rs.getString("responsavel"),
++                            rs.getObject("vencimento", OffsetDateTime.class).toInstant(), StatusTarefa.PENDENTE,
++                            rs.getObject("criada_em", OffsetDateTime.class).toInstant());
++                }, empresa.nome(), chave);
++    }
++
+     private void registrar(Empresa empresa, UUID id, List<AlteracaoTarefa> alteracoes) {
+         for (AlteracaoTarefa a : alteracoes) {
+             jdbc.update(INSERT_HISTORICO, id, empresa.nome(), a.campo(), a.valorAnterior(), a.valorNovo(),
+diff --git a/src/main/java/labexp/semente/application/port/in/CriarTarefa.java b/src/main/java/labexp/semente/application/port/in/CriarTarefa.java
+index b0b9c72..8ae1fb8 100644
+--- a/src/main/java/labexp/semente/application/port/in/CriarTarefa.java
++++ b/src/main/java/labexp/semente/application/port/in/CriarTarefa.java
+@@ -5,4 +5,9 @@ import labexp.semente.domain.Tarefa;
+ 
+ public interface CriarTarefa {
+     Tarefa criar(Empresa empresa, DadosTarefa dados);
++
++    /** Com {@code chaveIdempotencia} nula ou em branco, equivale a {@link #criar(Empresa, DadosTarefa)}. */
++    default Tarefa criar(Empresa empresa, String chaveIdempotencia, DadosTarefa dados) {
++        return criar(empresa, dados);
++    }
+ }
+diff --git a/src/main/java/labexp/semente/application/port/out/IdempotenciaRepositorio.java b/src/main/java/labexp/semente/application/port/out/IdempotenciaRepositorio.java
+new file mode 100644
+index 0000000..41c5159
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/port/out/IdempotenciaRepositorio.java
+@@ -0,0 +1,13 @@
++package labexp.semente.application.port.out;
++
++import labexp.semente.domain.Empresa;
++import labexp.semente.domain.Tarefa;
++
++public interface IdempotenciaRepositorio {
++    /**
++     * Grava {@code nova} e associa a chave, de forma atomica, se a chave (por empresa) ainda nao existe;
++     * senao devolve a tarefa originalmente criada. Lanca ConflitoIdempotenciaException se a chave existe
++     * com outra impressao.
++     */
++    Tarefa criarUmaVez(Empresa empresa, String chave, String impressao, Tarefa nova);
++}
+diff --git a/src/main/java/labexp/semente/application/service/IdempotenciaEmMemoria.java b/src/main/java/labexp/semente/application/service/IdempotenciaEmMemoria.java
+new file mode 100644
+index 0000000..24ff8a2
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/service/IdempotenciaEmMemoria.java
+@@ -0,0 +1,37 @@
++package labexp.semente.application.service;
++
++import java.util.HashMap;
++import java.util.Map;
++import labexp.semente.application.port.out.IdempotenciaRepositorio;
++import labexp.semente.application.port.out.TarefaRepositorio;
++import labexp.semente.domain.ConflitoIdempotenciaException;
++import labexp.semente.domain.Empresa;
++import labexp.semente.domain.Tarefa;
++
++final class IdempotenciaEmMemoria implements IdempotenciaRepositorio {
++
++    private record Registro(String impressao, Tarefa original) {
++    }
++
++    private final TarefaRepositorio repositorio;
++    private final Map<String, Registro> registros = new HashMap<>();
++
++    IdempotenciaEmMemoria(TarefaRepositorio repositorio) {
++        this.repositorio = repositorio;
++    }
++
++    @Override
++    public synchronized Tarefa criarUmaVez(Empresa empresa, String chave, String impressao, Tarefa nova) {
++        String id = empresa.nome().length() + ":" + empresa.nome() + chave;
++        Registro existente = registros.get(id);
++        if (existente == null) {
++            Tarefa salva = repositorio.salvar(empresa, nova);
++            registros.put(id, new Registro(impressao, salva));
++            return salva;
++        }
++        if (!existente.impressao().equals(impressao)) {
++            throw new ConflitoIdempotenciaException();
++        }
++        return existente.original();
++    }
++}
+diff --git a/src/main/java/labexp/semente/application/service/TarefaService.java b/src/main/java/labexp/semente/application/service/TarefaService.java
+index de5ac2c..f455684 100644
+--- a/src/main/java/labexp/semente/application/service/TarefaService.java
++++ b/src/main/java/labexp/semente/application/service/TarefaService.java
+@@ -1,8 +1,12 @@
+ package labexp.semente.application.service;
+ 
++import java.nio.charset.StandardCharsets;
++import java.security.MessageDigest;
++import java.security.NoSuchAlgorithmException;
+ import java.time.Clock;
+ import java.util.ArrayList;
+ import java.util.Comparator;
++import java.util.HexFormat;
+ import java.util.List;
+ import java.util.Map;
+ import java.util.TreeMap;
+@@ -17,6 +21,7 @@ import labexp.semente.application.port.in.ExcluirTarefa;
+ import labexp.semente.application.port.in.ListarAvisos;
+ import labexp.semente.application.port.in.ListarTarefas;
+ import labexp.semente.application.port.in.TarefaNaoEncontradaException;
++import labexp.semente.application.port.out.IdempotenciaRepositorio;
+ import labexp.semente.application.port.out.TarefaRepositorio;
+ import labexp.semente.domain.Aviso;
+ import labexp.semente.domain.ConsultaTarefas;
+@@ -26,20 +31,33 @@ import labexp.semente.domain.Pagina;
+ import labexp.semente.domain.RelatorioTarefas;
+ import labexp.semente.domain.StatusTarefa;
+ import labexp.semente.domain.Tarefa;
++import labexp.semente.domain.TarefaInvalidaException;
+ 
+ public final class TarefaService implements CriarTarefa, ListarTarefas, ConsultarTarefa,
+         AtualizarTarefa, ConcluirTarefa, ExcluirTarefa, ListarAvisos, ConsultarRelatorio {
+ 
++    private static final int TAMANHO_MAXIMO_CHAVE = 255;
++
+     private final TarefaRepositorio repositorio;
+     private final Clock relogio;
++    private final IdempotenciaRepositorio idempotencia;
+ 
+     public TarefaService(TarefaRepositorio repositorio) {
+         this(repositorio, Clock.systemUTC());
+     }
+ 
+     public TarefaService(TarefaRepositorio repositorio, Clock relogio) {
++        this(repositorio, relogio, new IdempotenciaEmMemoria(repositorio));
++    }
++
++    public TarefaService(TarefaRepositorio repositorio, IdempotenciaRepositorio idempotencia) {
++        this(repositorio, Clock.systemUTC(), idempotencia);
++    }
++
++    private TarefaService(TarefaRepositorio repositorio, Clock relogio, IdempotenciaRepositorio idempotencia) {
+         this.repositorio = repositorio;
+         this.relogio = relogio;
++        this.idempotencia = idempotencia;
+     }
+ 
+     @Override
+@@ -47,6 +65,33 @@ public final class TarefaService implements CriarTarefa, ListarTarefas, Consulta
+         return repositorio.salvar(empresa, Tarefa.nova(d.titulo(), d.descricao(), d.responsavel(), d.vencimento()));
+     }
+ 
++    @Override
++    public Tarefa criar(Empresa empresa, String chaveIdempotencia, DadosTarefa d) {
++        if (chaveIdempotencia == null || chaveIdempotencia.isBlank()) {
++            return criar(empresa, d);
++        }
++        String chave = chaveIdempotencia.strip();
++        if (chave.length() > TAMANHO_MAXIMO_CHAVE) {
++            throw new TarefaInvalidaException("Idempotency-Key excede " + TAMANHO_MAXIMO_CHAVE + " caracteres");
++        }
++        Tarefa nova = Tarefa.nova(d.titulo(), d.descricao(), d.responsavel(), d.vencimento());
++        return idempotencia.criarUmaVez(empresa, chave, impressao(d), nova);
++    }
++
++    private static String impressao(DadosTarefa d) {
++        StringBuilder canonico = new StringBuilder();
++        for (Object campo : new Object[] {d.titulo(), d.descricao(), d.responsavel(), d.vencimento()}) {
++            String texto = String.valueOf(campo);
++            canonico.append(texto.length()).append(':').append(texto);
++        }
++        try {
++            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
++                    .digest(canonico.toString().getBytes(StandardCharsets.UTF_8)));
++        } catch (NoSuchAlgorithmException e) {
++            throw new IllegalStateException(e);
++        }
++    }
++
+     @Override
+     public Pagina<Tarefa> listar(Empresa empresa, ConsultaTarefas consulta) {
+         return repositorio.listar(empresa, consulta);
+diff --git a/src/main/java/labexp/semente/config/Montagem.java b/src/main/java/labexp/semente/config/Montagem.java
+index e0ac73a..f8f6b84 100644
+--- a/src/main/java/labexp/semente/config/Montagem.java
++++ b/src/main/java/labexp/semente/config/Montagem.java
+@@ -3,6 +3,7 @@ package labexp.semente.config;
+ import java.util.concurrent.ExecutorService;
+ import java.util.concurrent.Executors;
+ import labexp.semente.application.port.out.HistoricoRepositorio;
++import labexp.semente.application.port.out.IdempotenciaRepositorio;
+ import labexp.semente.application.port.out.TarefaRepositorio;
+ import labexp.semente.application.service.HistoricoService;
+ import labexp.semente.application.service.ImportacaoService;
+@@ -18,8 +19,8 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+ public class Montagem {
+ 
+     @Bean
+-    TarefaService tarefaService(TarefaRepositorio repositorio) {
+-        return new TarefaService(repositorio);
++    TarefaService tarefaService(TarefaRepositorio repositorio, IdempotenciaRepositorio idempotencia) {
++        return new TarefaService(repositorio, idempotencia);
+     }
+ 
+     @Bean
+diff --git a/src/main/java/labexp/semente/domain/ConflitoIdempotenciaException.java b/src/main/java/labexp/semente/domain/ConflitoIdempotenciaException.java
+new file mode 100644
+index 0000000..7d31120
+--- /dev/null
++++ b/src/main/java/labexp/semente/domain/ConflitoIdempotenciaException.java
+@@ -0,0 +1,7 @@
++package labexp.semente.domain;
++
++public class ConflitoIdempotenciaException extends RuntimeException {
++    public ConflitoIdempotenciaException() {
++        super("Idempotency-Key ja usada com outro conteudo");
++    }
++}
+diff --git a/src/main/resources/db/migration/V5__idempotencia.sql b/src/main/resources/db/migration/V5__idempotencia.sql
+new file mode 100644
+index 0000000..ca67775
+--- /dev/null
++++ b/src/main/resources/db/migration/V5__idempotencia.sql
+@@ -0,0 +1,12 @@
++create table idempotencia (
++    empresa     varchar(80)  not null,
++    chave       varchar(255) not null,
++    impressao   varchar(64)  not null,
++    tarefa_id   uuid         not null,
++    titulo      varchar(120) not null,
++    descricao   varchar(2000),
++    responsavel varchar(80)  not null,
++    vencimento  timestamptz  not null,
++    criada_em   timestamptz  not null,
++    primary key (empresa, chave)
++);
+diff --git a/src/main/resources/static/app.js b/src/main/resources/static/app.js
+index 8200e5c..9aa5e8b 100644
+--- a/src/main/resources/static/app.js
++++ b/src/main/resources/static/app.js
+@@ -36,8 +36,17 @@ function paraLocal(iso) {
+   return d.toISOString().slice(0, 16);
+ }
+ 
+-async function chamar(metodo, url, corpo) {
+-  const opcoes = { method: metodo, headers: cabecalhos() };
++const chaveInput = document.getElementById('idempotency-key');
++
++function novaChave() {
++  chaveInput.value = window.crypto && crypto.randomUUID
++    ? crypto.randomUUID()
++    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
++}
++novaChave();
++
++async function chamar(metodo, url, corpo, extra) {
++  const opcoes = { method: metodo, headers: cabecalhos(extra) };
+   if (corpo) {
+     opcoes.headers['Content-Type'] = 'application/json';
+     opcoes.body = JSON.stringify(corpo);
+@@ -61,7 +70,9 @@ function lerFormulario() {
+ 
+ function limparFormulario() {
+   editando = null;
++  const chave = chaveInput.value;
+   form.reset();
++  chaveInput.value = chave;
+   secao.textContent = 'Nova tarefa';
+   cancelar.hidden = true;
+   mostrarErro('');
+@@ -186,7 +197,11 @@ form.addEventListener('submit', (evento) => {
+   executar(async () => {
+     const corpo = lerFormulario();
+     if (editando) await chamar('PUT', `${API}/${editando}`, corpo);
+-    else await chamar('POST', API, corpo);
++    else {
++      const chave = chaveInput.value.trim();
++      await chamar('POST', API, corpo, chave ? { 'Idempotency-Key': chave } : undefined);
++      novaChave();
++    }
+     limparFormulario();
+   });
+ });
+diff --git a/src/main/resources/static/index.html b/src/main/resources/static/index.html
+index d62f760..8bd81b6 100644
+--- a/src/main/resources/static/index.html
++++ b/src/main/resources/static/index.html
+@@ -32,6 +32,9 @@
+       <label>Vencimento
+         <input id="vencimento" data-testid="form-vencimento" type="datetime-local">
+       </label>
++      <label>Chave de idempotência
++        <input id="idempotency-key" data-testid="idempotency-key" maxlength="255" autocomplete="off">
++      </label>
+       <p id="erro" class="erro" data-testid="form-erro" role="alert" hidden></p>
+       <div class="acoes">
+         <button type="submit" data-testid="form-salvar">Salvar</button>
+diff --git a/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java b/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java
+index 1e8f79a..9326f61 100644
+--- a/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java
++++ b/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java
+@@ -65,6 +65,50 @@ class TarefaControllerTest {
+                 .andExpect(jsonPath("$.mensagem", notNullValue()));
+     }
+ 
++    private ResultActions criarComChave(String chave, String corpo) throws Exception {
++        return mvc.perform(post("/tarefas").header("X-Papel", "gestor").header("Idempotency-Key", chave)
++                .contentType(MediaType.APPLICATION_JSON).content(corpo));
++    }
++
++    @Test
++    void mesmaChaveDevolveMesmaRespostaSemDuplicar() throws Exception {
++        String a = criarComChave("k1", VALIDO).andExpect(status().isCreated())
++                .andReturn().getResponse().getContentAsString();
++        String b = criarComChave("k1", VALIDO).andExpect(status().isCreated())
++                .andReturn().getResponse().getContentAsString();
++        org.junit.jupiter.api.Assertions.assertEquals(a, b);
++        mvc.perform(get("/tarefas")).andExpect(header().string("X-Total-Count", "1"))
++                .andExpect(jsonPath("$.length()").value(1));
++    }
++
++    @Test
++    void mesmaChaveComPayloadDiferenteDevolve422() throws Exception {
++        criarComChave("k2", VALIDO).andExpect(status().isCreated());
++        criarComChave("k2", VALIDO.replace("Pagar", "Outra")).andExpect(status().isUnprocessableEntity())
++                .andExpect(jsonPath("$.erro").value("conflito_idempotencia"));
++        mvc.perform(get("/tarefas")).andExpect(header().string("X-Total-Count", "1"));
++    }
++
++    @Test
++    void semChaveCriaUmaTarefaACadaEnvio() throws Exception {
++        enviar("POST", "/tarefas", VALIDO).andExpect(status().isCreated());
++        enviar("POST", "/tarefas", VALIDO).andExpect(status().isCreated());
++        mvc.perform(get("/tarefas")).andExpect(header().string("X-Total-Count", "2"));
++    }
++
++    @Test
++    void chavesDiferentesCriamTarefasDiferentes() throws Exception {
++        criarComChave("a", VALIDO).andExpect(status().isCreated());
++        criarComChave("b", VALIDO).andExpect(status().isCreated());
++        mvc.perform(get("/tarefas")).andExpect(header().string("X-Total-Count", "2"));
++    }
++
++    @Test
++    void chaveComPayloadInvalidoDevolve400ENaoReservaAChave() throws Exception {
++        criarComChave("k3", VALIDO.replace("Pagar", " ")).andExpect(status().isBadRequest());
++        criarComChave("k3", VALIDO).andExpect(status().isCreated());
++    }
++
+     @Test
+     void postValidoDevolve201ComLocation() throws Exception {
+         var r = enviar("POST", "/tarefas", VALIDO)

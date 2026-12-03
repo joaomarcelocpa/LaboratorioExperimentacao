@@ -1,0 +1,451 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 7709d65..a67a892 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -44,4 +44,8 @@ Cada regra é um teste em `src/test/java/labexp/semente/ArquiteturaTest.java`.
+ 
+ ## Fora do escopo desta arquitetura
+ 
+-Não existem, de propósito: filtros, paginação, noção de empresa ou usuário, agendamento, importação de arquivos.
++Não existem, de propósito: noção de empresa ou usuário, agendamento, importação de arquivos.
++
++## Consulta de tarefas
++
++`GET /tarefas?status=&responsavel=&pagina=&tamanho=` filtra por status (`PENDENTE`/`CONCLUIDA`) e responsável (igualdade exata), sempre ordenado por vencimento crescente (desempate por criação e id) e paginado (`pagina` a partir de 0; `tamanho` padrão 100, máximo 500). O total de resultados vem no cabeçalho `X-Total-Count`. Os índices da migração `V2` cobrem os filtros e a ordenação.
+diff --git a/src/main/java/labexp/semente/adapter/in/web/TarefaController.java b/src/main/java/labexp/semente/adapter/in/web/TarefaController.java
+index 68d04a7..8209298 100644
+--- a/src/main/java/labexp/semente/adapter/in/web/TarefaController.java
++++ b/src/main/java/labexp/semente/adapter/in/web/TarefaController.java
+@@ -6,9 +6,13 @@ import java.util.UUID;
+ import labexp.semente.application.port.in.AtualizarTarefa;
+ import labexp.semente.application.port.in.ConcluirTarefa;
+ import labexp.semente.application.port.in.ConsultarTarefa;
++import labexp.semente.domain.ConsultaTarefas;
+ import labexp.semente.application.port.in.CriarTarefa;
+ import labexp.semente.application.port.in.ExcluirTarefa;
+ import labexp.semente.application.port.in.ListarTarefas;
++import labexp.semente.domain.PaginaTarefas;
++import labexp.semente.domain.StatusTarefa;
++import labexp.semente.domain.TarefaInvalidaException;
+ import org.springframework.http.ResponseEntity;
+ import org.springframework.web.bind.annotation.DeleteMapping;
+ import org.springframework.web.bind.annotation.GetMapping;
+@@ -17,6 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping;
+ import org.springframework.web.bind.annotation.PutMapping;
+ import org.springframework.web.bind.annotation.RequestBody;
+ import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RequestParam;
+ import org.springframework.web.bind.annotation.RestController;
+ 
+ @RestController
+@@ -47,8 +52,26 @@ public class TarefaController {
+     }
+ 
+     @GetMapping
+-    public List<TarefaResponse> listar() {
+-        return listar.listar().stream().map(TarefaResponse::de).toList();
++    public ResponseEntity<List<TarefaResponse>> listar(
++            @RequestParam(required = false) String status,
++            @RequestParam(required = false) String responsavel,
++            @RequestParam(defaultValue = "0") int pagina,
++            @RequestParam(defaultValue = "" + ConsultaTarefas.TAMANHO_PADRAO) int tamanho) {
++        PaginaTarefas p = listar.listar(new ConsultaTarefas(parseStatus(status), responsavel, pagina, tamanho));
++        return ResponseEntity.ok()
++                .header("X-Total-Count", String.valueOf(p.total()))
++                .body(p.itens().stream().map(TarefaResponse::de).toList());
++    }
++
++    private static StatusTarefa parseStatus(String status) {
++        if (status == null || status.isBlank()) {
++            return null;
++        }
++        try {
++            return StatusTarefa.valueOf(status.strip().toUpperCase());
++        } catch (IllegalArgumentException e) {
++            throw new TarefaInvalidaException("status invalido: use PENDENTE ou CONCLUIDA");
++        }
+     }
+ 
+     @GetMapping("/{id}")
+diff --git a/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java b/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java
+index 2a36a44..53890f2 100644
+--- a/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java
++++ b/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java
+@@ -30,6 +30,9 @@ public class TratadorDeErros {
+ 
+     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+     ResponseEntity<Map<String, String>> idMalformado(MethodArgumentTypeMismatchException e) {
++        if (!"id".equals(e.getName())) {
++            return resposta(HttpStatus.BAD_REQUEST, "requisicao_invalida", "parametro invalido: " + e.getName());
++        }
+         return resposta(HttpStatus.NOT_FOUND, "nao_encontrada", "tarefa nao encontrada");
+     }
+ 
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/TarefaJpaRepository.java b/src/main/java/labexp/semente/adapter/out/persistence/TarefaJpaRepository.java
+index 2da22ea..55579a9 100644
+--- a/src/main/java/labexp/semente/adapter/out/persistence/TarefaJpaRepository.java
++++ b/src/main/java/labexp/semente/adapter/out/persistence/TarefaJpaRepository.java
+@@ -3,8 +3,9 @@ package labexp.semente.adapter.out.persistence;
+ import java.util.List;
+ import java.util.UUID;
+ import org.springframework.data.jpa.repository.JpaRepository;
++import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+ 
+-interface TarefaJpaRepository extends JpaRepository<TarefaEntity, UUID> {
++interface TarefaJpaRepository extends JpaRepository<TarefaEntity, UUID>, JpaSpecificationExecutor<TarefaEntity> {
+ 
+     List<TarefaEntity> findAllByOrderByCriadaEmAscIdAsc();
+ }
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java b/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java
+index a6d3f9a..36297f6 100644
+--- a/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java
++++ b/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java
+@@ -3,8 +3,14 @@ package labexp.semente.adapter.out.persistence;
+ import java.util.List;
+ import java.util.Optional;
+ import java.util.UUID;
++import labexp.semente.domain.ConsultaTarefas;
++import labexp.semente.domain.PaginaTarefas;
+ import labexp.semente.application.port.out.TarefaRepositorio;
+ import labexp.semente.domain.Tarefa;
++import org.springframework.data.domain.Page;
++import org.springframework.data.domain.PageRequest;
++import org.springframework.data.domain.Sort;
++import org.springframework.data.jpa.domain.Specification;
+ import org.springframework.stereotype.Component;
+ 
+ @Component
+@@ -31,6 +37,21 @@ class TarefaRepositorioJpa implements TarefaRepositorio {
+         return jpa.findAllByOrderByCriadaEmAscIdAsc().stream().map(TarefaEntity::paraDominio).toList();
+     }
+ 
++    @Override
++    public PaginaTarefas consultar(ConsultaTarefas c) {
++        Specification<TarefaEntity> filtro = Specification.where(null);
++        if (c.status() != null) {
++            filtro = filtro.and((r, q, cb) -> cb.equal(r.get("status"), c.status()));
++        }
++        if (c.responsavel() != null) {
++            filtro = filtro.and((r, q, cb) -> cb.equal(r.get("responsavel"), c.responsavel()));
++        }
++        PageRequest pagina = PageRequest.of(c.pagina(), c.tamanho(), Sort.by("vencimento", "criadaEm", "id"));
++        Page<TarefaEntity> p = jpa.findAll(filtro, pagina);
++        return new PaginaTarefas(p.getContent().stream().map(TarefaEntity::paraDominio).toList(),
++                p.getTotalElements());
++    }
++
+     @Override
+     public boolean excluir(UUID id) {
+         if (!jpa.existsById(id)) {
+diff --git a/src/main/java/labexp/semente/application/port/in/ListarTarefas.java b/src/main/java/labexp/semente/application/port/in/ListarTarefas.java
+index d58c27a..6cba87b 100644
+--- a/src/main/java/labexp/semente/application/port/in/ListarTarefas.java
++++ b/src/main/java/labexp/semente/application/port/in/ListarTarefas.java
+@@ -1,8 +1,12 @@
+ package labexp.semente.application.port.in;
+ 
+ import java.util.List;
++import labexp.semente.domain.ConsultaTarefas;
++import labexp.semente.domain.PaginaTarefas;
+ import labexp.semente.domain.Tarefa;
+ 
+ public interface ListarTarefas {
+     List<Tarefa> listar();
++
++    PaginaTarefas listar(ConsultaTarefas consulta);
+ }
+diff --git a/src/main/java/labexp/semente/application/port/out/TarefaRepositorio.java b/src/main/java/labexp/semente/application/port/out/TarefaRepositorio.java
+index e551dee..9beea74 100644
+--- a/src/main/java/labexp/semente/application/port/out/TarefaRepositorio.java
++++ b/src/main/java/labexp/semente/application/port/out/TarefaRepositorio.java
+@@ -1,8 +1,11 @@
+ package labexp.semente.application.port.out;
+ 
++import java.util.Comparator;
+ import java.util.List;
+ import java.util.Optional;
+ import java.util.UUID;
++import labexp.semente.domain.ConsultaTarefas;
++import labexp.semente.domain.PaginaTarefas;
+ import labexp.semente.domain.Tarefa;
+ 
+ public interface TarefaRepositorio {
+@@ -12,5 +15,19 @@ public interface TarefaRepositorio {
+ 
+     List<Tarefa> listar();
+ 
++    /** Ordena por vencimento crescente (desempate por criadaEm e id); implementações de banco devem sobrescrever. */
++    default PaginaTarefas consultar(ConsultaTarefas c) {
++        List<Tarefa> filtradas = listar().stream()
++                .filter(t -> c.status() == null || t.status() == c.status())
++                .filter(t -> c.responsavel() == null || t.responsavel().equals(c.responsavel()))
++                .sorted(Comparator.comparing(Tarefa::vencimento)
++                        .thenComparing(Tarefa::criadaEm, Comparator.nullsFirst(Comparator.naturalOrder()))
++                        .thenComparing(Tarefa::id))
++                .toList();
++        long de = Math.min(c.deslocamento(), filtradas.size());
++        long ate = Math.min(de + c.tamanho(), filtradas.size());
++        return new PaginaTarefas(filtradas.subList((int) de, (int) ate), filtradas.size());
++    }
++
+     boolean excluir(UUID id);
+ }
+diff --git a/src/main/java/labexp/semente/application/service/TarefaService.java b/src/main/java/labexp/semente/application/service/TarefaService.java
+index ae9c4a5..98d0eb8 100644
+--- a/src/main/java/labexp/semente/application/service/TarefaService.java
++++ b/src/main/java/labexp/semente/application/service/TarefaService.java
+@@ -5,10 +5,12 @@ import java.util.UUID;
+ import labexp.semente.application.port.in.AtualizarTarefa;
+ import labexp.semente.application.port.in.ConcluirTarefa;
+ import labexp.semente.application.port.in.ConsultarTarefa;
++import labexp.semente.domain.ConsultaTarefas;
+ import labexp.semente.application.port.in.CriarTarefa;
+ import labexp.semente.application.port.in.DadosTarefa;
+ import labexp.semente.application.port.in.ExcluirTarefa;
+ import labexp.semente.application.port.in.ListarTarefas;
++import labexp.semente.domain.PaginaTarefas;
+ import labexp.semente.application.port.in.TarefaNaoEncontradaException;
+ import labexp.semente.application.port.out.TarefaRepositorio;
+ import labexp.semente.domain.Tarefa;
+@@ -32,6 +34,11 @@ public final class TarefaService implements CriarTarefa, ListarTarefas, Consulta
+         return repositorio.listar();
+     }
+ 
++    @Override
++    public PaginaTarefas listar(ConsultaTarefas consulta) {
++        return repositorio.consultar(consulta);
++    }
++
+     @Override
+     public Tarefa consultar(UUID id) {
+         return repositorio.buscar(id).orElseThrow(() -> new TarefaNaoEncontradaException(id));
+diff --git a/src/main/java/labexp/semente/domain/ConsultaTarefas.java b/src/main/java/labexp/semente/domain/ConsultaTarefas.java
+new file mode 100644
+index 0000000..372e749
+--- /dev/null
++++ b/src/main/java/labexp/semente/domain/ConsultaTarefas.java
+@@ -0,0 +1,27 @@
++package labexp.semente.domain;
++
++
++public record ConsultaTarefas(StatusTarefa status, String responsavel, int pagina, int tamanho) {
++
++    public static final int TAMANHO_PADRAO = 100;
++    public static final int TAMANHO_MAXIMO = 500;
++
++    public ConsultaTarefas {
++        if (responsavel != null) {
++            responsavel = responsavel.strip();
++            if (responsavel.isEmpty()) {
++                responsavel = null;
++            }
++        }
++        if (pagina < 0) {
++            throw new TarefaInvalidaException("pagina deve ser maior ou igual a 0");
++        }
++        if (tamanho < 1 || tamanho > TAMANHO_MAXIMO) {
++            throw new TarefaInvalidaException("tamanho deve estar entre 1 e " + TAMANHO_MAXIMO);
++        }
++    }
++
++    public long deslocamento() {
++        return (long) pagina * tamanho;
++    }
++}
+diff --git a/src/main/java/labexp/semente/domain/PaginaTarefas.java b/src/main/java/labexp/semente/domain/PaginaTarefas.java
+new file mode 100644
+index 0000000..c68f900
+--- /dev/null
++++ b/src/main/java/labexp/semente/domain/PaginaTarefas.java
+@@ -0,0 +1,6 @@
++package labexp.semente.domain;
++
++import java.util.List;
++
++public record PaginaTarefas(List<Tarefa> itens, long total) {
++}
+diff --git a/src/main/resources/db/migration/V2__indices_consulta.sql b/src/main/resources/db/migration/V2__indices_consulta.sql
+new file mode 100644
+index 0000000..f37fe74
+--- /dev/null
++++ b/src/main/resources/db/migration/V2__indices_consulta.sql
+@@ -0,0 +1,4 @@
++create index tarefa_resp_status_venc on tarefa (responsavel, status, vencimento, criada_em, id);
++create index tarefa_resp_venc on tarefa (responsavel, vencimento, criada_em, id);
++create index tarefa_status_venc on tarefa (status, vencimento, criada_em, id);
++create index tarefa_venc on tarefa (vencimento, criada_em, id);
+diff --git a/src/main/resources/static/app.js b/src/main/resources/static/app.js
+index 24b6334..7ccdc7a 100644
+--- a/src/main/resources/static/app.js
++++ b/src/main/resources/static/app.js
+@@ -11,7 +11,15 @@ const cancelar = document.getElementById('cancelar');
+ const secao = document.getElementById('form-titulo-secao');
+ const lista = document.getElementById('lista');
+ 
++const filtroStatus = document.getElementById('filtro-status');
++const filtroResponsavel = document.getElementById('filtro-responsavel');
++const anterior = document.getElementById('anterior');
++const proxima = document.getElementById('proxima');
++const posicao = document.getElementById('posicao');
++const TAMANHO = 50;
++
+ let editando = null;
++let pagina = 0;
+ 
+ function mostrarErro(mensagem) {
+   erro.textContent = mensagem || '';
+@@ -24,7 +32,7 @@ function paraLocal(iso) {
+   return d.toISOString().slice(0, 16);
+ }
+ 
+-async function chamar(metodo, url, corpo) {
++async function chamar(metodo, url, corpo, meta) {
+   const opcoes = { method: metodo, headers: {} };
+   if (corpo) {
+     opcoes.headers['Content-Type'] = 'application/json';
+@@ -34,6 +42,7 @@ async function chamar(metodo, url, corpo) {
+   if (resposta.status === 204) return null;
+   const dados = await resposta.json();
+   if (!resposta.ok) throw new Error(dados.mensagem || 'erro inesperado');
++  if (meta) meta.total = Number(resposta.headers.get('X-Total-Count'));
+   return dados;
+ }
+ 
+@@ -118,10 +127,37 @@ function desenhar(t) {
+ }
+ 
+ async function carregar() {
+-  const tarefas = await chamar('GET', API);
++  const params = new URLSearchParams({ pagina, tamanho: TAMANHO });
++  if (filtroStatus.value) params.set('status', filtroStatus.value);
++  const resp = filtroResponsavel.value.trim();
++  if (resp) params.set('responsavel', resp);
++  const meta = {};
++  const tarefas = await chamar('GET', `${API}?${params}`, null, meta);
++  const ultima = Math.max(0, Math.ceil(meta.total / TAMANHO) - 1);
++  if (pagina > ultima) {
++    pagina = ultima;
++    return carregar();
++  }
+   lista.replaceChildren(...tarefas.map(desenhar));
++  anterior.disabled = pagina === 0;
++  proxima.disabled = pagina >= ultima;
++  posicao.textContent = `Página ${pagina + 1} de ${ultima + 1} (${meta.total} tarefas)`;
++}
++
++function refiltrar() {
++  pagina = 0;
++  carregar().catch((e) => mostrarErro(e.message));
+ }
+ 
++let atraso;
++filtroStatus.addEventListener('change', refiltrar);
++filtroResponsavel.addEventListener('input', () => {
++  clearTimeout(atraso);
++  atraso = setTimeout(refiltrar, 300);
++});
++anterior.addEventListener('click', () => { pagina--; executar(async () => {}); });
++proxima.addEventListener('click', () => { pagina++; executar(async () => {}); });
++
+ form.addEventListener('submit', (evento) => {
+   evento.preventDefault();
+   executar(async () => {
+diff --git a/src/main/resources/static/estilo.css b/src/main/resources/static/estilo.css
+index a4d4c9d..9ca5dcf 100644
+--- a/src/main/resources/static/estilo.css
++++ b/src/main/resources/static/estilo.css
+@@ -75,3 +75,8 @@ ul {
+ li .titulo { font-weight: 600; }
+ li .detalhe { color: #5c6168; font-size: 0.9rem; margin: 4px 0 12px; }
+ li.concluida .titulo { text-decoration: line-through; color: #5c6168; }
++
++#filtros { display: flex; gap: 12px; margin-bottom: 16px; }
++#filtros label { flex: 1; margin-bottom: 0; }
++select { display: block; width: 100%; margin-top: 4px; padding: 8px; font: inherit; }
++#paginacao { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 16px; }
+diff --git a/src/main/resources/static/index.html b/src/main/resources/static/index.html
+index a63b094..6d264fd 100644
+--- a/src/main/resources/static/index.html
++++ b/src/main/resources/static/index.html
+@@ -31,7 +31,26 @@
+       </div>
+     </form>
+ 
++    <section id="filtros">
++      <label>Status
++        <select id="filtro-status" data-testid="filtro-status">
++          <option value="">Todos</option>
++          <option value="PENDENTE">Pendente</option>
++          <option value="CONCLUIDA">Concluída</option>
++        </select>
++      </label>
++      <label>Responsável
++        <input id="filtro-responsavel" data-testid="filtro-responsavel" maxlength="80">
++      </label>
++    </section>
++
+     <ul id="lista" data-testid="lista-tarefas"></ul>
++
++    <nav id="paginacao">
++      <button type="button" id="anterior" data-testid="pagina-anterior">Anterior</button>
++      <span id="posicao" data-testid="pagina-posicao"></span>
++      <button type="button" id="proxima" data-testid="pagina-proxima">Próxima</button>
++    </nav>
+   </main>
+   <script src="app.js"></script>
+ </body>
+diff --git a/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java b/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java
+index c02cdd9..4d3bcb5 100644
+--- a/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java
++++ b/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java
+@@ -164,4 +164,50 @@ class TarefaControllerTest {
+         mvc.perform(delete("/tarefas/" + id)).andExpect(status().isNoContent());
+         mvc.perform(delete("/tarefas/" + id)).andExpect(status().isNotFound());
+     }
++
++    private void criar(String titulo, String resp, String venc) throws Exception {
++        enviar("POST", "/tarefas", "{\"titulo\":\"" + titulo + "\",\"responsavel\":\"" + resp
++                + "\",\"vencimento\":\"" + venc + "\"}").andExpect(status().isCreated());
++    }
++
++    @Test
++    void filtraPorResponsavelEStatusOrdenadoPorVencimento() throws Exception {
++        criar("c", "ana", "2027-03-01T00:00:00Z");
++        criar("a", "ana", "0001-01-01T00:00:00Z");
++        criar("b", "ana", "2026-01-01T00:00:00Z");
++        criar("x", "bia", "2026-01-01T00:00:00Z");
++        String id = json.readTree(mvc.perform(get("/tarefas").param("responsavel", "ana"))
++                .andReturn().getResponse().getContentAsString()).get(1).get("id").asText();
++        mvc.perform(post("/tarefas/" + id + "/concluir"));
++
++        mvc.perform(get("/tarefas").param("responsavel", "ana").param("status", "pendente"))
++                .andExpect(status().isOk())
++                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
++                        .header().string("X-Total-Count", "2"))
++                .andExpect(jsonPath("$[0].titulo").value("a"))
++                .andExpect(jsonPath("$[1].titulo").value("c"))
++                .andExpect(jsonPath("$.length()").value(2));
++    }
++
++    @Test
++    void paginacaoPermiteAlcancarTodosOsResultados() throws Exception {
++        for (int i = 0; i < 5; i++) {
++            criar("t" + i, "ana", "2026-01-0" + (5 - i) + "T00:00:00Z");
++        }
++        mvc.perform(get("/tarefas").param("tamanho", "2").param("pagina", "2"))
++                .andExpect(jsonPath("$.length()").value(1))
++                .andExpect(jsonPath("$[0].titulo").value("t0"))
++                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
++                        .header().string("X-Total-Count", "5"));
++        mvc.perform(get("/tarefas").param("tamanho", "2").param("pagina", "9"))
++                .andExpect(jsonPath("$.length()").value(0));
++    }
++
++    @Test
++    void parametrosInvalidosDevolvem400() throws Exception {
++        erro400(mvc.perform(get("/tarefas").param("status", "x")));
++        erro400(mvc.perform(get("/tarefas").param("pagina", "-1")));
++        erro400(mvc.perform(get("/tarefas").param("tamanho", "0")));
++        erro400(mvc.perform(get("/tarefas").param("tamanho", "abc")));
++    }
+ }

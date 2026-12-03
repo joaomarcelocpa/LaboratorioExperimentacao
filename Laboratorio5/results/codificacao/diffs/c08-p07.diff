@@ -1,0 +1,363 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index c4543ea..5b7492e 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -62,6 +62,10 @@ Cada chamada pertence a uma empresa, identificada pelo cabeçalho `X-Empresa` (a
+ 
+ O cabeçalho `X-Papel` (`gestor` ou `colaborador`, sem distinção de maiúsculas) define o papel; ausente ou desconhecido = `colaborador`. A checagem fica no adaptador web (`Papel`, `NaoAutorizadoException`): criar, atualizar e excluir tarefa exigem `gestor` (senão 403, `erro: nao_autorizado`); concluir é livre. `GET /papel` devolve o papel efetivo. Na tela, `data-testid="papel-usuario"` mostra/define o papel e o formulário de criação/edição e o botão Excluir só aparecem para gestores. Não há autenticação: o papel é declarado pelo cliente.
+ 
++## Relatório
++
++`GET /relatorio/tarefas` devolve `pendentes`, `concluidas`, `vencidas` (pendentes com vencimento anterior ao momento da consulta), `tarefasVencidas` (lista por vencimento) e `porResponsavel` (mapa responsável → total, qualquer status), por empresa. Calculado a partir de `TarefaRepositorio.listar` (caso de uso `ConsultarRelatorio`, em `TarefaService`). Na tela: `relatorio-tarefas` e `distribuicao-responsavel`.
++
+ ## Histórico de alterações
+ 
+ `GET /tarefas/{id}/historico` lista, da mais recente para a mais antiga, as alterações da tarefa: uma entrada por campo que mudou (`titulo`, `descricao`, `responsavel`, `vencimento`, `status`) com `campo`, `valorAnterior`, `valorNovo` e `timestamp` (valores como texto; `null` quando vazio). Criar não gera entrada; atualização sem mudança de valor também não. O diff é calculado no domínio (`Tarefa.alteracoesDesde`) e gravado por `TarefaRepositorioJpa.salvar` na mesma transação que a tarefa (tabela `historico_tarefa`, `V4__historico_tarefa.sql`, sem chave estrangeira). O histórico não é apagado com a exclusão da tarefa: ele continua consultável; só é 404 a tarefa que nunca existiu (sem tarefa e sem histórico) ou de outra empresa. Leitura livre para qualquer papel. Na tela, `data-testid="historico-tarefa"` mostra o histórico da tarefa escolhida (botão `botao-historico`, ou ao editar/concluir).
+diff --git a/src/main/java/labexp/semente/adapter/in/web/RelatorioController.java b/src/main/java/labexp/semente/adapter/in/web/RelatorioController.java
+new file mode 100644
+index 0000000..8fc68ea
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/in/web/RelatorioController.java
+@@ -0,0 +1,22 @@
++package labexp.semente.adapter.in.web;
++
++import labexp.semente.application.port.in.ConsultarRelatorio;
++import labexp.semente.domain.Empresa;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.RequestHeader;
++import org.springframework.web.bind.annotation.RestController;
++
++@RestController
++public class RelatorioController {
++
++    private final ConsultarRelatorio consultarRelatorio;
++
++    public RelatorioController(ConsultarRelatorio consultarRelatorio) {
++        this.consultarRelatorio = consultarRelatorio;
++    }
++
++    @GetMapping("/relatorio/tarefas")
++    public RelatorioResponse relatorio(@RequestHeader(name = "X-Empresa", required = false) String empresa) {
++        return RelatorioResponse.de(consultarRelatorio.relatorio(Empresa.de(empresa)));
++    }
++}
+diff --git a/src/main/java/labexp/semente/adapter/in/web/RelatorioResponse.java b/src/main/java/labexp/semente/adapter/in/web/RelatorioResponse.java
+new file mode 100644
+index 0000000..519aac3
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/in/web/RelatorioResponse.java
+@@ -0,0 +1,14 @@
++package labexp.semente.adapter.in.web;
++
++import java.util.List;
++import java.util.Map;
++import labexp.semente.domain.RelatorioTarefas;
++
++public record RelatorioResponse(long pendentes, long concluidas, long vencidas,
++        List<TarefaResponse> tarefasVencidas, Map<String, Long> porResponsavel) {
++
++    static RelatorioResponse de(RelatorioTarefas r) {
++        return new RelatorioResponse(r.pendentes(), r.concluidas(), r.vencidas(),
++                r.tarefasVencidas().stream().map(TarefaResponse::de).toList(), r.porResponsavel());
++    }
++}
+diff --git a/src/main/java/labexp/semente/application/port/in/ConsultarRelatorio.java b/src/main/java/labexp/semente/application/port/in/ConsultarRelatorio.java
+new file mode 100644
+index 0000000..91b085e
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/port/in/ConsultarRelatorio.java
+@@ -0,0 +1,8 @@
++package labexp.semente.application.port.in;
++
++import labexp.semente.domain.Empresa;
++import labexp.semente.domain.RelatorioTarefas;
++
++public interface ConsultarRelatorio {
++    RelatorioTarefas relatorio(Empresa empresa);
++}
+diff --git a/src/main/java/labexp/semente/application/service/TarefaService.java b/src/main/java/labexp/semente/application/service/TarefaService.java
+index c4bf871..de5ac2c 100644
+--- a/src/main/java/labexp/semente/application/service/TarefaService.java
++++ b/src/main/java/labexp/semente/application/service/TarefaService.java
+@@ -2,10 +2,14 @@ package labexp.semente.application.service;
+ 
+ import java.time.Clock;
+ import java.util.ArrayList;
++import java.util.Comparator;
+ import java.util.List;
++import java.util.Map;
++import java.util.TreeMap;
+ import java.util.UUID;
+ import labexp.semente.application.port.in.AtualizarTarefa;
+ import labexp.semente.application.port.in.ConcluirTarefa;
++import labexp.semente.application.port.in.ConsultarRelatorio;
+ import labexp.semente.application.port.in.ConsultarTarefa;
+ import labexp.semente.application.port.in.CriarTarefa;
+ import labexp.semente.application.port.in.DadosTarefa;
+@@ -19,11 +23,12 @@ import labexp.semente.domain.ConsultaTarefas;
+ import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.OrdemTarefas;
+ import labexp.semente.domain.Pagina;
++import labexp.semente.domain.RelatorioTarefas;
+ import labexp.semente.domain.StatusTarefa;
+ import labexp.semente.domain.Tarefa;
+ 
+ public final class TarefaService implements CriarTarefa, ListarTarefas, ConsultarTarefa,
+-        AtualizarTarefa, ConcluirTarefa, ExcluirTarefa, ListarAvisos {
++        AtualizarTarefa, ConcluirTarefa, ExcluirTarefa, ListarAvisos, ConsultarRelatorio {
+ 
+     private final TarefaRepositorio repositorio;
+     private final Clock relogio;
+@@ -92,4 +97,35 @@ public final class TarefaService implements CriarTarefa, ListarTarefas, Consulta
+             }
+         }
+     }
++
++    @Override
++    public RelatorioTarefas relatorio(Empresa empresa) {
++        var agora = relogio.instant();
++        long pendentes = 0;
++        long concluidas = 0;
++        List<Tarefa> vencidas = new ArrayList<>();
++        Map<String, Long> porResponsavel = new TreeMap<>();
++        int pagina = 0;
++        while (true) {
++            var consulta = new ConsultaTarefas(null, null, OrdemTarefas.CRIACAO, pagina++,
++                    ConsultaTarefas.TAMANHO_MAXIMO);
++            var itens = repositorio.listar(empresa, consulta).itens();
++            for (Tarefa t : itens) {
++                porResponsavel.merge(t.responsavel(), 1L, Long::sum);
++                if (t.status() == StatusTarefa.CONCLUIDA) {
++                    concluidas++;
++                } else {
++                    pendentes++;
++                    if (t.vencimento().isBefore(agora)) {
++                        vencidas.add(t);
++                    }
++                }
++            }
++            if (itens.size() < consulta.tamanho()) {
++                break;
++            }
++        }
++        vencidas.sort(Comparator.comparing(Tarefa::vencimento).thenComparing(Tarefa::id));
++        return new RelatorioTarefas(pendentes, concluidas, vencidas, porResponsavel);
++    }
+ }
+diff --git a/src/main/java/labexp/semente/domain/RelatorioTarefas.java b/src/main/java/labexp/semente/domain/RelatorioTarefas.java
+new file mode 100644
+index 0000000..e9557f5
+--- /dev/null
++++ b/src/main/java/labexp/semente/domain/RelatorioTarefas.java
+@@ -0,0 +1,12 @@
++package labexp.semente.domain;
++
++import java.util.List;
++import java.util.Map;
++
++public record RelatorioTarefas(long pendentes, long concluidas, List<Tarefa> tarefasVencidas,
++        Map<String, Long> porResponsavel) {
++
++    public long vencidas() {
++        return tarefasVencidas.size();
++    }
++}
+diff --git a/src/main/resources/static/app.js b/src/main/resources/static/app.js
+index f4a08c4..8200e5c 100644
+--- a/src/main/resources/static/app.js
++++ b/src/main/resources/static/app.js
+@@ -97,6 +97,7 @@ async function executar(acao) {
+   try {
+     await acao();
+     await carregar();
++    carregarRelatorio().catch(() => {});
+   } catch (e) {
+     mostrarErro(e.message);
+   }
+@@ -301,6 +302,7 @@ formImportacao.addEventListener('submit', async (evento) => {
+     arquivoCsv.value = '';
+     await carregar();
+     carregarAvisos().catch(() => {});
++    carregarRelatorio().catch(() => {});
+   } catch (e) {
+     mostrarResultado({ situacao: 'FALHOU', falha: e.message });
+   } finally {
+@@ -363,3 +365,38 @@ empresaInput.addEventListener('input', () => {
+   historicoTitulo.textContent = 'Histórico de alterações';
+   historicoLista.replaceChildren(elemento('li', 'Selecione uma tarefa para ver o histórico.', { class: 'detalhe' }));
+ });
++
++const relatorioVencidas = document.getElementById('relatorio-lista-vencidas');
++const distribuicaoLista = document.getElementById('distribuicao-lista');
++
++async function carregarRelatorio() {
++  const v = versao;
++  const resposta = await fetch('/relatorio/tarefas', { headers: cabecalhos() });
++  if (!resposta.ok) return;
++  const r = await resposta.json();
++  if (v !== versao) return;
++  for (const [id, valor] of [['pendentes', r.pendentes], ['concluidas', r.concluidas], ['vencidas', r.vencidas]]) {
++    document.querySelector(`[data-testid="relatorio-${id}"]`).textContent = valor;
++  }
++  relatorioVencidas.replaceChildren(...r.tarefasVencidas.map((t) => {
++    const li = elemento('li', undefined, { 'data-testid': 'relatorio-vencida' });
++    li.append(
++      elemento('div', t.titulo, { class: 'titulo', 'data-testid': 'relatorio-vencida-titulo' }),
++      elemento('div', `${t.responsavel} · venceu em ${new Date(t.vencimento).toLocaleString('pt-BR')}`, { class: 'detalhe' }),
++    );
++    return li;
++  }));
++  distribuicaoLista.replaceChildren(...Object.entries(r.porResponsavel).map(([nome, total]) => {
++    const li = elemento('li', undefined, { 'data-testid': 'distribuicao-item' });
++    li.append(
++      elemento('span', nome, { 'data-testid': 'distribuicao-responsavel-nome' }),
++      ': ',
++      elemento('span', total, { 'data-testid': 'distribuicao-total' }),
++    );
++    return li;
++  }));
++}
++
++carregarRelatorio().catch(() => {});
++setInterval(() => carregarRelatorio().catch(() => {}), 5000);
++empresaInput.addEventListener('input', () => carregarRelatorio().catch(() => {}));
+diff --git a/src/main/resources/static/index.html b/src/main/resources/static/index.html
+index f4d8d8d..d62f760 100644
+--- a/src/main/resources/static/index.html
++++ b/src/main/resources/static/index.html
+@@ -75,6 +75,34 @@
+       <ul id="lista-avisos" data-testid="lista-avisos"></ul>
+     </section>
+ 
++    <section id="relatorio" data-testid="relatorio-tarefas" aria-labelledby="relatorio-titulo">
++      <h2 id="relatorio-titulo">Relatório</h2>
++      <p class="detalhe">
++        Pendentes: <span data-testid="relatorio-pendentes">0</span> ·
++        Concluídas: <span data-testid="relatorio-concluidas">0</span> ·
++        Vencidas: <span data-testid="relatorio-vencidas">0</span>
++      </p>
++      <ul id="relatorio-lista-vencidas" data-testid="relatorio-lista-vencidas"></ul>
++      <div id="distribuicao" data-testid="distribuicao-responsavel">
++        <h3>Por responsável</h3>
++        <ul id="distribuicao-lista"></ul>
++      </div>
++    </section>
++
++    <section id="relatorio" data-testid="relatorio-tarefas" aria-labelledby="relatorio-titulo">
++      <h2 id="relatorio-titulo">Relatório</h2>
++      <p class="detalhe">
++        Pendentes: <span data-testid="relatorio-pendentes">0</span> ·
++        Concluídas: <span data-testid="relatorio-concluidas">0</span> ·
++        Vencidas: <span data-testid="relatorio-vencidas">0</span>
++      </p>
++      <ul id="relatorio-lista-vencidas" data-testid="relatorio-lista-vencidas"></ul>
++      <div id="distribuicao" data-testid="distribuicao-responsavel">
++        <h3>Por responsável</h3>
++        <ul id="distribuicao-lista"></ul>
++      </div>
++    </section>
++
+     <ul id="lista" data-testid="lista-tarefas"></ul>
+ 
+     <section id="historico-tarefa" data-testid="historico-tarefa" aria-labelledby="historico-titulo">
+diff --git a/src/test/java/labexp/semente/adapter/web/RelatorioControllerTest.java b/src/test/java/labexp/semente/adapter/web/RelatorioControllerTest.java
+new file mode 100644
+index 0000000..77ffc14
+--- /dev/null
++++ b/src/test/java/labexp/semente/adapter/web/RelatorioControllerTest.java
+@@ -0,0 +1,31 @@
++package labexp.semente.adapter.web;
++
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++import labexp.semente.RepositorioEmMemoria;
++import labexp.semente.adapter.in.web.RelatorioController;
++import labexp.semente.application.port.in.DadosTarefa;
++import labexp.semente.application.service.TarefaService;
++import labexp.semente.domain.Empresa;
++import java.time.Instant;
++import org.junit.jupiter.api.Test;
++import org.springframework.test.web.servlet.setup.MockMvcBuilders;
++
++class RelatorioControllerTest {
++
++    @Test
++    void devolveAgregados() throws Exception {
++        var s = new TarefaService(new RepositorioEmMemoria());
++        s.criar(Empresa.PADRAO, new DadosTarefa("a", null, "ana", Instant.now().minusSeconds(60)));
++        s.criar(Empresa.PADRAO, new DadosTarefa("b", null, "ana", Instant.now().plusSeconds(600)));
++        MockMvcBuilders.standaloneSetup(new RelatorioController(s)).build().perform(get("/relatorio/tarefas"))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$.pendentes").value(2))
++                .andExpect(jsonPath("$.concluidas").value(0))
++                .andExpect(jsonPath("$.vencidas").value(1))
++                .andExpect(jsonPath("$.tarefasVencidas.length()").value(1))
++                .andExpect(jsonPath("$.porResponsavel.ana").value(2));
++    }
++}
+diff --git a/src/test/java/labexp/semente/application/RelatorioTest.java b/src/test/java/labexp/semente/application/RelatorioTest.java
+new file mode 100644
+index 0000000..ca42428
+--- /dev/null
++++ b/src/test/java/labexp/semente/application/RelatorioTest.java
+@@ -0,0 +1,58 @@
++package labexp.semente.application;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++import java.time.Clock;
++import java.time.Instant;
++import java.time.ZoneOffset;
++import labexp.semente.RepositorioEmMemoria;
++import labexp.semente.application.port.in.DadosTarefa;
++import labexp.semente.application.service.TarefaService;
++import labexp.semente.domain.Empresa;
++import org.junit.jupiter.api.Test;
++
++class RelatorioTest {
++
++    private static final Instant T0 = Instant.parse("2026-12-01T12:00:00Z");
++
++    private final TarefaService servico = new TarefaService(new RepositorioEmMemoria(), Clock.fixed(T0, ZoneOffset.UTC));
++
++    private java.util.UUID criar(String responsavel, Instant venc) {
++        return servico.criar(Empresa.PADRAO, new DadosTarefa("t", null, responsavel, venc)).id();
++    }
++
++    @Test
++    void baseVaziaZerada() {
++        var r = servico.relatorio(Empresa.PADRAO);
++        assertEquals(0, r.pendentes());
++        assertEquals(0, r.concluidas());
++        assertEquals(0, r.vencidas());
++        assertTrue(r.porResponsavel().isEmpty());
++    }
++
++    @Test
++    void contaPorStatusVencidasEResponsavel() {
++        for (int i = 0; i < 3; i++) criar("ana", T0.plusSeconds(3600));
++        for (int i = 0; i < 2; i++) criar("bia", T0.minusSeconds(3600));
++        for (int i = 0; i < 3; i++) servico.concluir(Empresa.PADRAO, criar("ana", T0.minusSeconds(10)));
++        var r = servico.relatorio(Empresa.PADRAO);
++        assertEquals(5, r.pendentes());
++        assertEquals(3, r.concluidas());
++        assertEquals(2, r.vencidas());
++        assertEquals(6, r.porResponsavel().get("ana"));
++        assertEquals(2, r.porResponsavel().get("bia"));
++    }
++
++    @Test
++    void paginaTodasAsTarefas() {
++        for (int i = 0; i < 450; i++) criar("ana", T0.plusSeconds(60));
++        assertEquals(450, servico.relatorio(Empresa.PADRAO).porResponsavel().get("ana"));
++    }
++
++    @Test
++    void isolaEmpresas() {
++        criar("ana", T0.minusSeconds(1));
++        assertEquals(0, servico.relatorio(Empresa.de("outra")).pendentes());
++    }
++}

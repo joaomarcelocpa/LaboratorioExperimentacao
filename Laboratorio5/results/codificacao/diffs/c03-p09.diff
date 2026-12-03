@@ -1,0 +1,256 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 0d61696..5f097f4 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -87,3 +87,7 @@ O cabeçalho `X-Papel` (`gestor` ou `colaborador`, sem diferenciar maiúsculas)
+ `POST /tarefas` aceita o cabeçalho opcional `Idempotency-Key` (em branco = ausente; máximo 255 caracteres, senão 400). Sem o cabeçalho, nada muda. Com ele, a chave vale por empresa: a primeira requisição cria a tarefa e guarda a resposta; repetições com o mesmo corpo (comparado por SHA-256 dos campos já normalizados pelo domínio) devolvem `201` com o mesmo corpo e `Location`, sem criar outra tarefa; repetições com corpo diferente devolvem `422` (`erro: conflito_chave_idempotencia`). Corpo inválido responde 400 e não registra a chave.
+ 
+ A porta `IdempotenciaRepositorio` (`criarUmaVez`) grava tarefa e chave na mesma transação (`IdempotenciaRepositorioJdbc`, tabela `idempotencia` da migração `V6`, serializando requisições concorrentes da mesma chave com `pg_advisory_xact_lock`). `TarefaService(repositorio)` usa `IdempotenciaEmMemoria`; `Montagem` injeta a versão JDBC. As chaves não expiram. Na tela, `data-testid="idempotency-key"` mostra a chave da criação em curso (gerada automaticamente, editável); ela é renovada após sucesso ou erro de validação, e mantida se a requisição falhar por rede, para que o reenvio seja idempotente.
++
++## Troca de banco (perfil `h2`)
++
++`--spring.profiles.active=h2` (`application-h2.properties`) usa H2 em memória em modo PostgreSQL, com as mesmas migrações Flyway (o `init-sqls` cria o domínio `timestamptz`). O padrão continua PostgreSQL (`DATABASE_URL`). Domínio, aplicação e adaptador web não mudaram: o que dependia do PostgreSQL ficou só em `adapter.out.persistence`. O `pg_advisory_xact_lock` virou `BloqueioTransacional` (advisory lock no PostgreSQL; trava local por chave até o fim da transação nos demais bancos, válida para uma única instância), e o `on conflict do nothing` dos avisos virou `not exists` sob esse bloqueio. `PerfilH2IntegracaoTest` exercita o ciclo da tarefa, avisos e idempotência contra H2.
+diff --git a/pom.xml b/pom.xml
+index f55677a..83467ea 100644
+--- a/pom.xml
++++ b/pom.xml
+@@ -37,6 +37,11 @@
+       <artifactId>postgresql</artifactId>
+       <scope>runtime</scope>
+     </dependency>
++    <dependency>
++      <groupId>com.h2database</groupId>
++      <artifactId>h2</artifactId>
++      <scope>runtime</scope>
++    </dependency>
+     <dependency>
+       <groupId>org.flywaydb</groupId>
+       <artifactId>flyway-core</artifactId>
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/AvisoJpaRepository.java b/src/main/java/labexp/semente/adapter/out/persistence/AvisoJpaRepository.java
+index 8980b60..c3fece5 100644
+--- a/src/main/java/labexp/semente/adapter/out/persistence/AvisoJpaRepository.java
++++ b/src/main/java/labexp/semente/adapter/out/persistence/AvisoJpaRepository.java
+@@ -13,9 +13,9 @@ interface AvisoJpaRepository extends JpaRepository<AvisoEntity, UUID> {
+     @Modifying
+     @Query(value = """
+             insert into aviso (tarefa_id, empresa, titulo, criado_em)
+-            select id, empresa, titulo, cast(:agora as timestamptz) from tarefa
+-            where empresa = :empresa and status = 'PENDENTE' and vencimento < cast(:agora as timestamptz)
+-            on conflict (tarefa_id) do nothing
++            select t.id, t.empresa, t.titulo, cast(:agora as timestamp with time zone) from tarefa t
++            where empresa = :empresa and status = 'PENDENTE' and vencimento < cast(:agora as timestamp with time zone)
++            and not exists (select 1 from aviso a where a.tarefa_id = t.id)
+             """, nativeQuery = true)
+     int gerarParaTarefasVencidas(@Param("empresa") String empresa, @Param("agora") Instant agora);
+ 
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/AvisoRepositorioJpa.java b/src/main/java/labexp/semente/adapter/out/persistence/AvisoRepositorioJpa.java
+index 36c2084..e8d796c 100644
+--- a/src/main/java/labexp/semente/adapter/out/persistence/AvisoRepositorioJpa.java
++++ b/src/main/java/labexp/semente/adapter/out/persistence/AvisoRepositorioJpa.java
+@@ -12,14 +12,17 @@ import org.springframework.transaction.annotation.Transactional;
+ class AvisoRepositorioJpa implements AvisoRepositorio {
+ 
+     private final AvisoJpaRepository jpa;
++    private final BloqueioTransacional bloqueio;
+ 
+-    AvisoRepositorioJpa(AvisoJpaRepository jpa) {
++    AvisoRepositorioJpa(AvisoJpaRepository jpa, BloqueioTransacional bloqueio) {
+         this.jpa = jpa;
++        this.bloqueio = bloqueio;
+     }
+ 
+     @Override
+     @Transactional
+     public void gerarParaTarefasVencidas(Empresa empresa, Instant agora) {
++        bloqueio.adquirir("aviso:" + empresa.id());
+         jpa.gerarParaTarefasVencidas(empresa.id(), agora);
+     }
+ 
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/BloqueioTransacional.java b/src/main/java/labexp/semente/adapter/out/persistence/BloqueioTransacional.java
+new file mode 100644
+index 0000000..4a0dfb0
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/out/persistence/BloqueioTransacional.java
+@@ -0,0 +1,55 @@
++package labexp.semente.adapter.out.persistence;
++
++import java.util.concurrent.locks.ReentrantLock;
++import org.springframework.jdbc.core.ConnectionCallback;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.stereotype.Component;
++import org.springframework.transaction.support.TransactionSynchronization;
++import org.springframework.transaction.support.TransactionSynchronizationManager;
++
++/** Exclusão mútua por chave, mantida até o fim da transação corrente. */
++@Component
++class BloqueioTransacional {
++
++    private static final int FAIXAS = 256;
++
++    private final JdbcTemplate jdbc;
++    private final ReentrantLock[] locais = new ReentrantLock[FAIXAS];
++    private volatile Boolean postgres;
++
++    BloqueioTransacional(JdbcTemplate jdbc) {
++        this.jdbc = jdbc;
++        for (int i = 0; i < FAIXAS; i++) {
++            locais[i] = new ReentrantLock();
++        }
++    }
++
++    void adquirir(String chave) {
++        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
++            throw new IllegalStateException("bloqueio exige transação ativa");
++        }
++        if (ehPostgres()) {
++            jdbc.query("select pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> {
++            }, chave);
++            return;
++        }
++        ReentrantLock lock = locais[Math.floorMod(chave.hashCode(), FAIXAS)];
++        lock.lock();
++        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
++            @Override
++            public void afterCompletion(int status) {
++                lock.unlock();
++            }
++        });
++    }
++
++    private boolean ehPostgres() {
++        Boolean p = postgres;
++        if (p == null) {
++            String produto = jdbc.execute((ConnectionCallback<String>) c -> c.getMetaData().getDatabaseProductName());
++            p = "PostgreSQL".equalsIgnoreCase(produto);
++            postgres = p;
++        }
++        return p;
++    }
++}
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/IdempotenciaRepositorioJdbc.java b/src/main/java/labexp/semente/adapter/out/persistence/IdempotenciaRepositorioJdbc.java
+index 4bab1b8..7354717 100644
+--- a/src/main/java/labexp/semente/adapter/out/persistence/IdempotenciaRepositorioJdbc.java
++++ b/src/main/java/labexp/semente/adapter/out/persistence/IdempotenciaRepositorioJdbc.java
+@@ -20,16 +20,17 @@ class IdempotenciaRepositorioJdbc implements IdempotenciaRepositorio {
+     }
+ 
+     private final JdbcTemplate jdbc;
++    private final BloqueioTransacional bloqueio;
+ 
+-    IdempotenciaRepositorioJdbc(JdbcTemplate jdbc) {
++    IdempotenciaRepositorioJdbc(JdbcTemplate jdbc, BloqueioTransacional bloqueio) {
+         this.jdbc = jdbc;
++        this.bloqueio = bloqueio;
+     }
+ 
+     @Override
+     @Transactional
+     public Tarefa criarUmaVez(Empresa empresa, String chave, String impressao, Supplier<Tarefa> criacao) {
+-        jdbc.query("select pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> {
+-        }, empresa.id().length() + ":" + empresa.id() + chave);
++        bloqueio.adquirir("idempotencia:" + empresa.id().length() + ":" + empresa.id() + chave);
+ 
+         List<Registro> existentes = jdbc.query(
+                 "select impressao, tarefa_id, titulo, descricao, responsavel, vencimento, status, criada_em "
+diff --git a/src/main/resources/application-h2.properties b/src/main/resources/application-h2.properties
+new file mode 100644
+index 0000000..fff87d4
+--- /dev/null
++++ b/src/main/resources/application-h2.properties
+@@ -0,0 +1,4 @@
++spring.datasource.url=jdbc:h2:mem:tarefas;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
++spring.datasource.username=sa
++spring.datasource.password=
++spring.flyway.init-sqls=create domain if not exists timestamptz as timestamp with time zone
+diff --git a/src/test/java/labexp/semente/adapter/persistence/PerfilH2IntegracaoTest.java b/src/test/java/labexp/semente/adapter/persistence/PerfilH2IntegracaoTest.java
+new file mode 100644
+index 0000000..59bbcc1
+--- /dev/null
++++ b/src/test/java/labexp/semente/adapter/persistence/PerfilH2IntegracaoTest.java
+@@ -0,0 +1,86 @@
++package labexp.semente.adapter.persistence;
++
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
++import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
++
++import com.fasterxml.jackson.databind.ObjectMapper;
++import org.junit.jupiter.api.Test;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
++import org.springframework.boot.test.context.SpringBootTest;
++import org.springframework.http.MediaType;
++import org.springframework.test.context.ActiveProfiles;
++import org.springframework.test.web.servlet.MockMvc;
++
++@SpringBootTest(classes = labexp.semente.config.Application.class)
++@AutoConfigureMockMvc
++@ActiveProfiles("h2")
++class PerfilH2IntegracaoTest {
++
++    private static final String CORPO = "{\"titulo\":\"a\",\"responsavel\":\"x\",\"vencimento\":\"2020-01-01T10:00:00Z\"}";
++
++    @Autowired
++    MockMvc mvc;
++
++    @Autowired
++    ObjectMapper json;
++
++    private String criar(String empresa, String corpo) throws Exception {
++        String resposta = mvc.perform(post("/tarefas").header("X-Papel", "gestor").header("X-Empresa", empresa)
++                .contentType(MediaType.APPLICATION_JSON).content(corpo))
++                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
++        return json.readTree(resposta).get("id").asText();
++    }
++
++    @Test
++    void cicloCompletoDaTarefa() throws Exception {
++        String id = criar("h2-ciclo", CORPO);
++
++        mvc.perform(get("/tarefas/" + id).header("X-Empresa", "h2-ciclo")).andExpect(status().isOk());
++        mvc.perform(get("/tarefas").header("X-Empresa", "h2-ciclo")).andExpect(status().isOk())
++                .andExpect(jsonPath("$.length()").value(1));
++        mvc.perform(put("/tarefas/" + id).header("X-Papel", "gestor").header("X-Empresa", "h2-ciclo")
++                .contentType(MediaType.APPLICATION_JSON)
++                .content("{\"titulo\":\"b\",\"responsavel\":\"y\",\"vencimento\":\"2031-01-01T10:00:00Z\"}"))
++                .andExpect(status().isOk()).andExpect(jsonPath("$.titulo").value("b"));
++        mvc.perform(post("/tarefas/" + id + "/concluir").header("X-Empresa", "h2-ciclo"))
++                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONCLUIDA"));
++        mvc.perform(get("/tarefas/" + id + "/historico").header("X-Empresa", "h2-ciclo"))
++                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(4));
++        mvc.perform(get("/relatorio/tarefas").header("X-Empresa", "h2-ciclo"))
++                .andExpect(jsonPath("$.concluidas").value(1));
++        mvc.perform(delete("/tarefas/" + id).header("X-Papel", "gestor").header("X-Empresa", "h2-ciclo"))
++                .andExpect(status().isNoContent());
++        mvc.perform(get("/tarefas/" + id).header("X-Empresa", "h2-ciclo")).andExpect(status().isNotFound());
++    }
++
++    @Test
++    void avisosSaoGeradosUmaVezPorTarefaVencida() throws Exception {
++        String id = criar("h2-avisos", CORPO);
++
++        for (int i = 0; i < 2; i++) {
++            mvc.perform(get("/avisos").header("X-Empresa", "h2-avisos")).andExpect(status().isOk())
++                    .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].tarefaId").value(id));
++        }
++    }
++
++    @Test
++    void idempotenciaDevolveMesmaTarefaEConflitaComCorpoDiferente() throws Exception {
++        String primeira = mvc.perform(post("/tarefas").header("X-Papel", "gestor").header("X-Empresa", "h2-idem")
++                .header("Idempotency-Key", "k").contentType(MediaType.APPLICATION_JSON).content(CORPO))
++                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
++        mvc.perform(post("/tarefas").header("X-Papel", "gestor").header("X-Empresa", "h2-idem")
++                .header("Idempotency-Key", "k").contentType(MediaType.APPLICATION_JSON).content(CORPO))
++                .andExpect(status().isCreated())
++                .andExpect(jsonPath("$.id").value(json.readTree(primeira).get("id").asText()));
++        mvc.perform(post("/tarefas").header("X-Papel", "gestor").header("X-Empresa", "h2-idem")
++                .header("Idempotency-Key", "k").contentType(MediaType.APPLICATION_JSON)
++                .content(CORPO.replace("\"a\"", "\"outro\"")))
++                .andExpect(status().isUnprocessableEntity());
++        mvc.perform(get("/tarefas").header("X-Empresa", "h2-idem")).andExpect(jsonPath("$.length()").value(1));
++    }
++}

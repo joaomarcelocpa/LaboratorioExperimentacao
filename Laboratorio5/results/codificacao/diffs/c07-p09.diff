@@ -1,0 +1,973 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 81dfcae..6e4e9f0 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -123,3 +123,17 @@ estritamente anterior ao instante da consulta (`Clock`). `TarefaRepositorio.rela
+ adaptador JPA o sobrescreve com consultas agregadas. Tela: `data-testid="relatorio-tarefas"` (totais em
+ `relatorio-pendentes`, `relatorio-concluidas`, `relatorio-vencidas`; lista em `relatorio-lista-vencidas`) contendo
+ `distribuicao-responsavel` (um `distribuicao-item` por responsável); atualiza a cada 5 s e após cada alteração.
++
++## Notificação de conclusão
++
++Ao concluir uma tarefa (só na transição pendente → concluída), `TarefaService` chama `NotificacaoService.notificarConclusao`,
++que usa a porta `NotificadorDeTarefa` (adaptador `adapter.out.notificacao.NotificadorHttp`: `POST {NOTIFICACAO_URL}/notificacoes`,
++limite de 500 ms para conectar e para responder; se `NOTIFICACAO_URL` já termina em `/notificacoes`, é usada como está). Qualquer
++falha (não-2xx, timeout, erro de rede, URL ausente) vira só um log e o estado `falhou`; a conclusão nunca falha por isso. O estado
++(`enviada`, `falhou`; sem registro equivale a `pendente`) fica em `notificacao_tarefa` (migração `V7`, `RegistroNotificacaoJdbc`).
++`GET /tarefas/notificacoes?ids=a,b` devolve o estado por tarefa; `POST /tarefas/{id}/notificacao/reenviar` tenta de novo (409 se a
++tarefa não está concluída; não reenvia o que já foi `enviada`) e responde `{"status": ...}`. Tela: tarefas concluídas mostram
++`data-testid="status-notificacao"`; com `falhou` aparece `reenviar-notificacao`.
++
++`StubNotificacaoController` implementa o stub `POST /notificacoes` dentro da própria aplicação (1ª, 3ª, 5ª requisição → 200;
++2ª, 4ª, 6ª → 503, contador por instância); o `docker-compose.yml` aponta `NOTIFICACAO_URL` para ele.
+diff --git a/docker-compose.yml b/docker-compose.yml
+index ca1b918..f3a18b4 100644
+--- a/docker-compose.yml
++++ b/docker-compose.yml
+@@ -17,6 +17,7 @@ services:
+       - "8080:8080"
+     environment:
+       DATABASE_URL: jdbc:postgresql://db:5432/tarefas?user=semente&password=semente
++      NOTIFICACAO_URL: http://localhost:8080
+     depends_on:
+       db:
+         condition: service_healthy
+diff --git a/src/main/java/labexp/semente/adapter/in/web/NotificacaoController.java b/src/main/java/labexp/semente/adapter/in/web/NotificacaoController.java
+new file mode 100644
+index 0000000..095ee56
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/in/web/NotificacaoController.java
+@@ -0,0 +1,60 @@
++package labexp.semente.adapter.in.web;
++
++import java.util.LinkedHashMap;
++import java.util.LinkedHashSet;
++import java.util.Map;
++import java.util.Set;
++import java.util.UUID;
++import labexp.semente.application.port.in.ConsultarNotificacoes;
++import labexp.semente.application.port.in.ReenviarNotificacao;
++import labexp.semente.domain.TarefaInvalidaException;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestHeader;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RequestParam;
++import org.springframework.web.bind.annotation.RestController;
++
++@RestController
++@RequestMapping("/tarefas")
++public class NotificacaoController {
++
++    private static final int MAX_IDS = 500;
++
++    private final ConsultarNotificacoes consultar;
++    private final ReenviarNotificacao reenviar;
++
++    public NotificacaoController(ConsultarNotificacoes consultar, ReenviarNotificacao reenviar) {
++        this.consultar = consultar;
++        this.reenviar = reenviar;
++    }
++
++    /** Status por tarefa (ids separados por virgula); tarefas sem tentativa registrada nao aparecem. */
++    @GetMapping("/notificacoes")
++    public Map<String, String> consultar(@RequestHeader(name = "X-Empresa", required = false) String empresa,
++            @RequestParam(defaultValue = "") String ids) {
++        Set<UUID> pedidos = new LinkedHashSet<>();
++        for (String id : ids.split(",")) {
++            if (!id.isBlank()) {
++                try {
++                    pedidos.add(UUID.fromString(id.strip()));
++                } catch (IllegalArgumentException e) {
++                    throw new TarefaInvalidaException("id invalido: " + id.strip());
++                }
++            }
++        }
++        if (pedidos.size() > MAX_IDS) {
++            throw new TarefaInvalidaException("no maximo " + MAX_IDS + " ids");
++        }
++        Map<String, String> r = new LinkedHashMap<>();
++        consultar.consultar(empresa, pedidos).forEach((id, s) -> r.put(id.toString(), NotificacaoResponse.nome(s)));
++        return r;
++    }
++
++    @PostMapping("/{id}/notificacao/reenviar")
++    public NotificacaoResponse reenviar(@RequestHeader(name = "X-Empresa", required = false) String empresa,
++            @PathVariable UUID id) {
++        return NotificacaoResponse.de(reenviar.reenviar(empresa, id));
++    }
++}
+diff --git a/src/main/java/labexp/semente/adapter/in/web/NotificacaoResponse.java b/src/main/java/labexp/semente/adapter/in/web/NotificacaoResponse.java
+new file mode 100644
+index 0000000..d61a9c7
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/in/web/NotificacaoResponse.java
+@@ -0,0 +1,14 @@
++package labexp.semente.adapter.in.web;
++
++import labexp.semente.domain.StatusNotificacao;
++
++public record NotificacaoResponse(String status) {
++
++    static String nome(StatusNotificacao s) {
++        return s.name().toLowerCase();
++    }
++
++    static NotificacaoResponse de(StatusNotificacao s) {
++        return new NotificacaoResponse(nome(s));
++    }
++}
+diff --git a/src/main/java/labexp/semente/adapter/in/web/StubNotificacaoController.java b/src/main/java/labexp/semente/adapter/in/web/StubNotificacaoController.java
+new file mode 100644
+index 0000000..a451c33
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/in/web/StubNotificacaoController.java
+@@ -0,0 +1,20 @@
++package labexp.semente.adapter.in.web;
++
++import java.util.concurrent.atomic.AtomicInteger;
++import org.springframework.http.HttpStatus;
++import org.springframework.http.ResponseEntity;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RestController;
++
++/** Stub do servico externo de registro de atividades: 200 na 1a, 3a, 5a... requisicao e 503 na 2a, 4a, 6a... */
++@RestController
++public class StubNotificacaoController {
++
++    private final AtomicInteger requisicoes = new AtomicInteger();
++
++    @PostMapping("/notificacoes")
++    public ResponseEntity<Void> receber() {
++        boolean ok = requisicoes.incrementAndGet() % 2 == 1;
++        return ResponseEntity.status(ok ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE).build();
++    }
++}
+diff --git a/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java b/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java
+index 3b7a765..5102d8a 100644
+--- a/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java
++++ b/src/main/java/labexp/semente/adapter/in/web/TratadorDeErros.java
+@@ -4,6 +4,7 @@ import java.util.Map;
+ import java.util.concurrent.RejectedExecutionException;
+ import labexp.semente.application.port.in.ChaveIdempotenciaEmConflitoException;
+ import labexp.semente.application.port.in.ImportacaoNaoEncontradaException;
++import labexp.semente.application.port.in.TarefaNaoConcluidaException;
+ import labexp.semente.application.port.in.TarefaNaoEncontradaException;
+ import labexp.semente.domain.TarefaInvalidaException;
+ import org.springframework.http.HttpStatus;
+@@ -43,6 +44,11 @@ public class TratadorDeErros {
+         return resposta(HttpStatus.NOT_FOUND, "nao_encontrada", e.getMessage());
+     }
+ 
++    @ExceptionHandler(TarefaNaoConcluidaException.class)
++    ResponseEntity<Map<String, String>> naoConcluida(TarefaNaoConcluidaException e) {
++        return resposta(HttpStatus.CONFLICT, "tarefa_nao_concluida", e.getMessage());
++    }
++
+     @ExceptionHandler(ImportacaoNaoEncontradaException.class)
+     ResponseEntity<Map<String, String>> importacaoNaoEncontrada(ImportacaoNaoEncontradaException e) {
+         return resposta(HttpStatus.NOT_FOUND, "nao_encontrada", e.getMessage());
+diff --git a/src/main/java/labexp/semente/adapter/out/notificacao/NotificadorHttp.java b/src/main/java/labexp/semente/adapter/out/notificacao/NotificadorHttp.java
+new file mode 100644
+index 0000000..2ad49ca
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/out/notificacao/NotificadorHttp.java
+@@ -0,0 +1,91 @@
++package labexp.semente.adapter.out.notificacao;
++
++import java.io.IOException;
++import java.net.URI;
++import java.net.http.HttpClient;
++import java.net.http.HttpRequest;
++import java.net.http.HttpResponse;
++import java.time.Duration;
++import labexp.semente.application.port.out.NotificacaoFalhouException;
++import labexp.semente.application.port.out.NotificadorDeTarefa;
++import labexp.semente.domain.Tarefa;
++import org.springframework.beans.factory.annotation.Value;
++import org.springframework.stereotype.Component;
++
++@Component
++class NotificadorHttp implements NotificadorDeTarefa {
++
++    private static final String CAMINHO = "/notificacoes";
++
++    private final URI destino;
++    private final Duration limite;
++    private final HttpClient cliente;
++
++    NotificadorHttp(@Value("${semente.notificacao.url:}") String url,
++            @Value("${semente.notificacao.timeout-ms:500}") long timeoutMs) {
++        this.destino = destino(url);
++        this.limite = Duration.ofMillis(timeoutMs);
++        this.cliente = HttpClient.newBuilder().connectTimeout(limite).build();
++    }
++
++    private static URI destino(String url) {
++        if (url == null || url.isBlank()) {
++            return null;
++        }
++        String base = url.strip();
++        while (base.endsWith("/")) {
++            base = base.substring(0, base.length() - 1);
++        }
++        return URI.create(base.endsWith(CAMINHO) ? base : base + CAMINHO);
++    }
++
++    @Override
++    public void notificar(Tarefa tarefa) {
++        if (destino == null) {
++            throw new NotificacaoFalhouException("NOTIFICACAO_URL nao configurada");
++        }
++        try {
++            HttpRequest req = HttpRequest.newBuilder(destino)
++                    .timeout(limite)
++                    .header("Content-Type", "application/json")
++                    .POST(HttpRequest.BodyPublishers.ofString(corpo(tarefa)))
++                    .build();
++            int status = cliente.send(req, HttpResponse.BodyHandlers.discarding()).statusCode();
++            if (status < 200 || status >= 300) {
++                throw new NotificacaoFalhouException("servico de notificacao respondeu " + status);
++            }
++        } catch (IOException | RuntimeException e) {
++            if (e instanceof NotificacaoFalhouException f) {
++                throw f;
++            }
++            throw new NotificacaoFalhouException("servico de notificacao indisponivel: " + e, e);
++        } catch (InterruptedException e) {
++            Thread.currentThread().interrupt();
++            throw new NotificacaoFalhouException("notificacao interrompida", e);
++        }
++    }
++
++    private static String corpo(Tarefa t) {
++        return "{\"tarefaId\":" + json(t.id().toString()) + ",\"empresa\":" + json(t.empresa())
++                + ",\"titulo\":" + json(t.titulo()) + ",\"responsavel\":" + json(t.responsavel())
++                + ",\"evento\":\"tarefa_concluida\"}";
++    }
++
++    private static String json(String s) {
++        StringBuilder sb = new StringBuilder("\"");
++        for (char c : s.toCharArray()) {
++            switch (c) {
++                case '"' -> sb.append("\\\"");
++                case '\\' -> sb.append("\\\\");
++                default -> {
++                    if (c < 0x20) {
++                        sb.append(String.format("\\u%04x", (int) c));
++                    } else {
++                        sb.append(c);
++                    }
++                }
++            }
++        }
++        return sb.append('"').toString();
++    }
++}
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/RegistroNotificacaoJdbc.java b/src/main/java/labexp/semente/adapter/out/persistence/RegistroNotificacaoJdbc.java
+new file mode 100644
+index 0000000..b37bdb6
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/out/persistence/RegistroNotificacaoJdbc.java
+@@ -0,0 +1,47 @@
++package labexp.semente.adapter.out.persistence;
++
++import java.util.Collection;
++import java.util.HashMap;
++import java.util.Map;
++import java.util.UUID;
++import labexp.semente.application.port.out.RegistroNotificacao;
++import labexp.semente.domain.StatusNotificacao;
++import org.springframework.jdbc.core.JdbcTemplate;
++import org.springframework.stereotype.Component;
++
++@Component
++class RegistroNotificacaoJdbc implements RegistroNotificacao {
++
++    private final JdbcTemplate jdbc;
++
++    RegistroNotificacaoJdbc(JdbcTemplate jdbc) {
++        this.jdbc = jdbc;
++    }
++
++    @Override
++    public void registrar(String empresa, UUID tarefaId, StatusNotificacao status) {
++        jdbc.update("insert into notificacao_tarefa (tarefa_id, empresa, status, tentativas, atualizada_em) "
++                + "values (?, ?, ?, 1, now()) on conflict (tarefa_id) do update set status = excluded.status, "
++                + "tentativas = notificacao_tarefa.tentativas + 1, atualizada_em = now()",
++                tarefaId, empresa, status.name());
++    }
++
++    @Override
++    public Map<UUID, StatusNotificacao> buscar(String empresa, Collection<UUID> tarefaIds) {
++        Map<UUID, StatusNotificacao> r = new HashMap<>();
++        if (tarefaIds.isEmpty()) {
++            return r;
++        }
++        Object[] ids = tarefaIds.toArray();
++        jdbc.query(con -> {
++            var ps = con.prepareStatement("select tarefa_id, status from notificacao_tarefa "
++                    + "where empresa = ? and tarefa_id = any (?)");
++            ps.setString(1, empresa);
++            ps.setArray(2, con.createArrayOf("uuid", ids));
++            return ps;
++        }, rs -> {
++            r.put(rs.getObject("tarefa_id", UUID.class), StatusNotificacao.valueOf(rs.getString("status")));
++        });
++        return r;
++    }
++}
+diff --git a/src/main/java/labexp/semente/application/port/in/ConsultarNotificacoes.java b/src/main/java/labexp/semente/application/port/in/ConsultarNotificacoes.java
+new file mode 100644
+index 0000000..957d833
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/port/in/ConsultarNotificacoes.java
+@@ -0,0 +1,11 @@
++package labexp.semente.application.port.in;
++
++import java.util.Collection;
++import java.util.Map;
++import java.util.UUID;
++import labexp.semente.domain.StatusNotificacao;
++
++public interface ConsultarNotificacoes {
++    /** Tarefas sem tentativa registrada ficam de fora (equivalem a PENDENTE). */
++    Map<UUID, StatusNotificacao> consultar(String empresa, Collection<UUID> tarefaIds);
++}
+diff --git a/src/main/java/labexp/semente/application/port/in/ReenviarNotificacao.java b/src/main/java/labexp/semente/application/port/in/ReenviarNotificacao.java
+new file mode 100644
+index 0000000..e404805
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/port/in/ReenviarNotificacao.java
+@@ -0,0 +1,9 @@
++package labexp.semente.application.port.in;
++
++import java.util.UUID;
++import labexp.semente.domain.StatusNotificacao;
++
++public interface ReenviarNotificacao {
++    /** Nova tentativa para tarefa concluida cuja notificacao ainda nao foi enviada; nunca falha por causa do servico externo. */
++    StatusNotificacao reenviar(String empresa, UUID id);
++}
+diff --git a/src/main/java/labexp/semente/application/port/in/TarefaNaoConcluidaException.java b/src/main/java/labexp/semente/application/port/in/TarefaNaoConcluidaException.java
+new file mode 100644
+index 0000000..02e203d
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/port/in/TarefaNaoConcluidaException.java
+@@ -0,0 +1,10 @@
++package labexp.semente.application.port.in;
++
++import java.util.UUID;
++
++public class TarefaNaoConcluidaException extends RuntimeException {
++
++    public TarefaNaoConcluidaException(UUID id) {
++        super("tarefa nao concluida: " + id);
++    }
++}
+diff --git a/src/main/java/labexp/semente/application/port/out/NotificacaoFalhouException.java b/src/main/java/labexp/semente/application/port/out/NotificacaoFalhouException.java
+new file mode 100644
+index 0000000..7e89b61
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/port/out/NotificacaoFalhouException.java
+@@ -0,0 +1,12 @@
++package labexp.semente.application.port.out;
++
++public class NotificacaoFalhouException extends RuntimeException {
++
++    public NotificacaoFalhouException(String mensagem) {
++        super(mensagem);
++    }
++
++    public NotificacaoFalhouException(String mensagem, Throwable causa) {
++        super(mensagem, causa);
++    }
++}
+diff --git a/src/main/java/labexp/semente/application/port/out/NotificadorDeTarefa.java b/src/main/java/labexp/semente/application/port/out/NotificadorDeTarefa.java
+new file mode 100644
+index 0000000..07e38fa
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/port/out/NotificadorDeTarefa.java
+@@ -0,0 +1,8 @@
++package labexp.semente.application.port.out;
++
++import labexp.semente.domain.Tarefa;
++
++public interface NotificadorDeTarefa {
++    /** Notifica a conclusao da tarefa; qualquer falha (erro, indisponibilidade, tempo esgotado) vira {@link NotificacaoFalhouException}. */
++    void notificar(Tarefa tarefa);
++}
+diff --git a/src/main/java/labexp/semente/application/port/out/RegistroNotificacao.java b/src/main/java/labexp/semente/application/port/out/RegistroNotificacao.java
+new file mode 100644
+index 0000000..5c43414
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/port/out/RegistroNotificacao.java
+@@ -0,0 +1,13 @@
++package labexp.semente.application.port.out;
++
++import java.util.Collection;
++import java.util.Map;
++import java.util.UUID;
++import labexp.semente.domain.StatusNotificacao;
++
++public interface RegistroNotificacao {
++    void registrar(String empresa, UUID tarefaId, StatusNotificacao status);
++
++    /** Apenas as tarefas da empresa que ja tiveram uma tentativa registrada. */
++    Map<UUID, StatusNotificacao> buscar(String empresa, Collection<UUID> tarefaIds);
++}
+diff --git a/src/main/java/labexp/semente/application/service/NotificacaoEmMemoria.java b/src/main/java/labexp/semente/application/service/NotificacaoEmMemoria.java
+new file mode 100644
+index 0000000..cce044f
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/service/NotificacaoEmMemoria.java
+@@ -0,0 +1,30 @@
++package labexp.semente.application.service;
++
++import java.util.Collection;
++import java.util.HashMap;
++import java.util.Map;
++import java.util.UUID;
++import labexp.semente.application.port.out.RegistroNotificacao;
++import labexp.semente.domain.StatusNotificacao;
++
++public final class NotificacaoEmMemoria implements RegistroNotificacao {
++
++    private final Map<UUID, Map.Entry<String, StatusNotificacao>> registros = new HashMap<>();
++
++    @Override
++    public synchronized void registrar(String empresa, UUID tarefaId, StatusNotificacao status) {
++        registros.put(tarefaId, Map.entry(empresa, status));
++    }
++
++    @Override
++    public synchronized Map<UUID, StatusNotificacao> buscar(String empresa, Collection<UUID> tarefaIds) {
++        Map<UUID, StatusNotificacao> r = new HashMap<>();
++        for (UUID id : tarefaIds) {
++            var e = registros.get(id);
++            if (e != null && e.getKey().equals(empresa)) {
++                r.put(id, e.getValue());
++            }
++        }
++        return r;
++    }
++}
+diff --git a/src/main/java/labexp/semente/application/service/NotificacaoService.java b/src/main/java/labexp/semente/application/service/NotificacaoService.java
+new file mode 100644
+index 0000000..e617999
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/service/NotificacaoService.java
+@@ -0,0 +1,76 @@
++package labexp.semente.application.service;
++
++import java.util.Collection;
++import java.util.List;
++import java.util.Map;
++import java.util.UUID;
++import labexp.semente.application.port.in.ConsultarNotificacoes;
++import labexp.semente.application.port.in.ReenviarNotificacao;
++import labexp.semente.application.port.in.TarefaNaoConcluidaException;
++import labexp.semente.application.port.in.TarefaNaoEncontradaException;
++import labexp.semente.application.port.out.NotificacaoFalhouException;
++import labexp.semente.application.port.out.NotificadorDeTarefa;
++import labexp.semente.application.port.out.RegistroNotificacao;
++import labexp.semente.application.port.out.TarefaRepositorio;
++import labexp.semente.domain.Empresa;
++import labexp.semente.domain.StatusNotificacao;
++import labexp.semente.domain.StatusTarefa;
++import labexp.semente.domain.Tarefa;
++
++public final class NotificacaoService implements ConsultarNotificacoes, ReenviarNotificacao {
++
++    private static final System.Logger LOG = System.getLogger(NotificacaoService.class.getName());
++
++    private final TarefaRepositorio repositorio;
++    private final NotificadorDeTarefa notificador;
++    private final RegistroNotificacao registro;
++
++    public NotificacaoService(TarefaRepositorio repositorio, NotificadorDeTarefa notificador,
++            RegistroNotificacao registro) {
++        this.repositorio = repositorio;
++        this.notificador = notificador;
++        this.registro = registro;
++    }
++
++    static NotificacaoService semServicoExterno(TarefaRepositorio repositorio) {
++        return new NotificacaoService(repositorio, t -> {
++            throw new NotificacaoFalhouException("nenhum servico de notificacao configurado");
++        }, new NotificacaoEmMemoria());
++    }
++
++    /** Nunca lanca: a falha do servico externo (ou do proprio registro) so e registrada em log. */
++    StatusNotificacao notificarConclusao(Tarefa tarefa) {
++        StatusNotificacao status;
++        try {
++            notificador.notificar(tarefa);
++            status = StatusNotificacao.ENVIADA;
++        } catch (RuntimeException e) {
++            LOG.log(System.Logger.Level.WARNING, "falha ao notificar conclusao da tarefa " + tarefa.id() + ": " + e.getMessage());
++            status = StatusNotificacao.FALHOU;
++        }
++        try {
++            registro.registrar(tarefa.empresa(), tarefa.id(), status);
++        } catch (RuntimeException e) {
++            LOG.log(System.Logger.Level.ERROR, "falha ao registrar notificacao da tarefa " + tarefa.id(), e);
++        }
++        return status;
++    }
++
++    @Override
++    public Map<UUID, StatusNotificacao> consultar(String empresa, Collection<UUID> tarefaIds) {
++        return registro.buscar(Empresa.normalizar(empresa), tarefaIds);
++    }
++
++    @Override
++    public StatusNotificacao reenviar(String empresa, UUID id) {
++        String emp = Empresa.normalizar(empresa);
++        Tarefa tarefa = repositorio.buscar(emp, id).orElseThrow(() -> new TarefaNaoEncontradaException(id));
++        if (tarefa.status() != StatusTarefa.CONCLUIDA) {
++            throw new TarefaNaoConcluidaException(id);
++        }
++        if (registro.buscar(emp, List.of(id)).get(id) == StatusNotificacao.ENVIADA) {
++            return StatusNotificacao.ENVIADA;
++        }
++        return notificarConclusao(tarefa);
++    }
++}
+diff --git a/src/main/java/labexp/semente/application/service/TarefaService.java b/src/main/java/labexp/semente/application/service/TarefaService.java
+index e583a8b..3cac3de 100644
+--- a/src/main/java/labexp/semente/application/service/TarefaService.java
++++ b/src/main/java/labexp/semente/application/service/TarefaService.java
+@@ -22,6 +22,7 @@ import labexp.semente.application.port.out.TarefaRepositorio;
+ import labexp.semente.domain.AlteracaoTarefa;
+ import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.FiltroTarefas;
++import labexp.semente.domain.StatusTarefa;
+ import labexp.semente.domain.Tarefa;
+ import labexp.semente.domain.TarefaInvalidaException;
+ 
+@@ -32,14 +33,21 @@ public final class TarefaService implements CriarTarefa, ListarTarefas, Consulta
+ 
+     private final TarefaRepositorio repositorio;
+     private final RegistroIdempotencia idempotencia;
++    private final NotificacaoService notificacoes;
+ 
+     public TarefaService(TarefaRepositorio repositorio) {
+         this(repositorio, new IdempotenciaEmMemoria());
+     }
+ 
+     public TarefaService(TarefaRepositorio repositorio, RegistroIdempotencia idempotencia) {
++        this(repositorio, idempotencia, NotificacaoService.semServicoExterno(repositorio));
++    }
++
++    public TarefaService(TarefaRepositorio repositorio, RegistroIdempotencia idempotencia,
++            NotificacaoService notificacoes) {
+         this.repositorio = repositorio;
+         this.idempotencia = idempotencia;
++        this.notificacoes = notificacoes;
+     }
+ 
+     @Override
+@@ -102,7 +110,12 @@ public final class TarefaService implements CriarTarefa, ListarTarefas, Consulta
+ 
+     @Override
+     public Tarefa concluir(String empresa, UUID id) {
+-        return repositorio.salvar(consultar(empresa, id).concluida());
++        Tarefa atual = consultar(empresa, id);
++        Tarefa concluida = repositorio.salvar(atual.concluida());
++        if (atual.status() != StatusTarefa.CONCLUIDA) {
++            notificacoes.notificarConclusao(concluida);
++        }
++        return concluida;
+     }
+ 
+     @Override
+diff --git a/src/main/java/labexp/semente/config/Montagem.java b/src/main/java/labexp/semente/config/Montagem.java
+index 2f449c5..35eb24a 100644
+--- a/src/main/java/labexp/semente/config/Montagem.java
++++ b/src/main/java/labexp/semente/config/Montagem.java
+@@ -7,10 +7,13 @@ import java.util.concurrent.ThreadFactory;
+ import java.util.concurrent.ThreadPoolExecutor;
+ import java.util.concurrent.TimeUnit;
+ import labexp.semente.application.port.out.AvisoRepositorio;
++import labexp.semente.application.port.out.NotificadorDeTarefa;
+ import labexp.semente.application.port.out.RegistroIdempotencia;
++import labexp.semente.application.port.out.RegistroNotificacao;
+ import labexp.semente.application.port.out.TarefaRepositorio;
+ import labexp.semente.application.service.AvisoService;
+ import labexp.semente.application.service.ImportacaoService;
++import labexp.semente.application.service.NotificacaoService;
+ import labexp.semente.application.service.RelatorioService;
+ import labexp.semente.application.service.TarefaService;
+ import org.springframework.boot.autoconfigure.domain.EntityScan;
+@@ -26,8 +29,15 @@ import org.springframework.scheduling.annotation.EnableScheduling;
+ public class Montagem {
+ 
+     @Bean
+-    TarefaService tarefaService(TarefaRepositorio repositorio, RegistroIdempotencia idempotencia) {
+-        return new TarefaService(repositorio, idempotencia);
++    NotificacaoService notificacaoService(TarefaRepositorio repositorio, NotificadorDeTarefa notificador,
++            RegistroNotificacao registro) {
++        return new NotificacaoService(repositorio, notificador, registro);
++    }
++
++    @Bean
++    TarefaService tarefaService(TarefaRepositorio repositorio, RegistroIdempotencia idempotencia,
++            NotificacaoService notificacoes) {
++        return new TarefaService(repositorio, idempotencia, notificacoes);
+     }
+ 
+     @Bean(destroyMethod = "shutdown")
+diff --git a/src/main/java/labexp/semente/domain/StatusNotificacao.java b/src/main/java/labexp/semente/domain/StatusNotificacao.java
+new file mode 100644
+index 0000000..c931257
+--- /dev/null
++++ b/src/main/java/labexp/semente/domain/StatusNotificacao.java
+@@ -0,0 +1,7 @@
++package labexp.semente.domain;
++
++public enum StatusNotificacao {
++    PENDENTE,
++    ENVIADA,
++    FALHOU
++}
+diff --git a/src/main/resources/application.properties b/src/main/resources/application.properties
+index 69b5761..8c124f2 100644
+--- a/src/main/resources/application.properties
++++ b/src/main/resources/application.properties
+@@ -10,3 +10,5 @@ management.endpoint.health.probes.enabled=false
+ spring.servlet.multipart.max-file-size=20MB
+ spring.servlet.multipart.max-request-size=21MB
+ spring.datasource.hikari.data-source-properties.reWriteBatchedInserts=true
++semente.notificacao.url=${NOTIFICACAO_URL:}
++semente.notificacao.timeout-ms=500
+diff --git a/src/main/resources/db/migration/V7__notificacao_tarefa.sql b/src/main/resources/db/migration/V7__notificacao_tarefa.sql
+new file mode 100644
+index 0000000..8e76cc7
+--- /dev/null
++++ b/src/main/resources/db/migration/V7__notificacao_tarefa.sql
+@@ -0,0 +1,7 @@
++create table notificacao_tarefa (
++    tarefa_id     uuid primary key references tarefa (id) on delete cascade,
++    empresa       varchar(80)  not null,
++    status        varchar(20)  not null,
++    tentativas    integer      not null,
++    atualizada_em timestamptz  not null
++);
+diff --git a/src/main/resources/static/app.js b/src/main/resources/static/app.js
+index 1d9e2f3..6810c91 100644
+--- a/src/main/resources/static/app.js
++++ b/src/main/resources/static/app.js
+@@ -125,7 +125,7 @@ async function executar(acao) {
+   }
+ }
+ 
+-function desenhar(t) {
++function desenhar(t, notificacoes = {}) {
+   const li = elemento('li', undefined, { 'data-testid': 'tarefa-item' });
+   if (t.status === 'CONCLUIDA') li.className = 'concluida';
+   li.append(elemento('div', t.titulo, { class: 'titulo', 'data-testid': 'tarefa-titulo' }));
+@@ -140,12 +140,21 @@ function desenhar(t) {
+   );
+   li.append(detalhe);
+ 
++  let statusNotificacao = null;
++  if (t.status === 'CONCLUIDA') {
++    statusNotificacao = notificacoes[t.id] || 'pendente';
++    const linha = elemento('div', undefined, { class: 'detalhe' });
++    linha.append('Notificação: ', elemento('span', statusNotificacao, { 'data-testid': 'status-notificacao' }));
++    li.append(linha);
++  }
++
+   const acoes = elemento('div', undefined, { class: 'acoes' });
+   const gestor = ehGestor();
+   acoes.append(
+     ...(gestor ? [botao('Editar', 'botao-editar', 'secundario', async () => { iniciarEdicao(t); selecionarHistorico(t.id); })] : []),
+     botao('Histórico', 'botao-historico', 'secundario', async () => selecionarHistorico(t.id)),
+     botao('Concluir', 'botao-concluir', 'secundario', () => chamar('POST', `${API}/${t.id}/concluir`)),
++    ...(statusNotificacao === 'falhou' ? [botao('Reenviar notificação', 'reenviar-notificacao', 'secundario', () => chamar('POST', `${API}/${t.id}/notificacao/reenviar`))] : []),
+     ...(gestor ? [botao('Excluir', 'botao-excluir', 'perigo', async () => {
+       await chamar('DELETE', `${API}/${t.id}`);
+       if (editando === t.id) limparFormulario();
+@@ -179,6 +188,16 @@ function consulta() {
+   return p;
+ }
+ 
++async function carregarNotificacoes(ids) {
++  if (ids.length === 0) return {};
++  try {
++    const r = await fetch(`${API}/notificacoes?ids=${ids.join(',')}`, { headers: cabecalhos() });
++    return r.ok ? await r.json() : {};
++  } catch (e) {
++    return {};
++  }
++}
++
+ async function carregar() {
+   const minha = ++sequencia;
+   const resposta = await fetch(`${API}?${consulta()}`, { headers: cabecalhos() });
+@@ -191,7 +210,10 @@ async function carregar() {
+     pagina = paginas - 1;
+     return carregar();
+   }
+-  lista.replaceChildren(...tarefas.map(desenhar));
++  const concluidas = tarefas.filter((t) => t.status === 'CONCLUIDA').map((t) => t.id);
++  const notificacoes = await carregarNotificacoes(concluidas);
++  if (minha !== sequencia) return;
++  lista.replaceChildren(...tarefas.map((t) => desenhar(t, notificacoes)));
+   paginaInfo.textContent = `Página ${pagina + 1} de ${paginas} (${total} tarefas)`;
+   paginaAnterior.disabled = pagina === 0;
+   paginaProxima.disabled = pagina + 1 >= paginas;
+diff --git a/src/test/java/labexp/semente/adapter/out/notificacao/NotificadorHttpTest.java b/src/test/java/labexp/semente/adapter/out/notificacao/NotificadorHttpTest.java
+new file mode 100644
+index 0000000..7c45c91
+--- /dev/null
++++ b/src/test/java/labexp/semente/adapter/out/notificacao/NotificadorHttpTest.java
+@@ -0,0 +1,85 @@
++package labexp.semente.adapter.out.notificacao;
++
++import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++import com.sun.net.httpserver.HttpServer;
++import java.net.InetSocketAddress;
++import java.time.Duration;
++import java.time.Instant;
++import java.util.concurrent.atomic.AtomicInteger;
++import labexp.semente.application.port.out.NotificacaoFalhouException;
++import labexp.semente.application.port.out.NotificadorDeTarefa;
++import labexp.semente.domain.Tarefa;
++import org.junit.jupiter.api.AfterEach;
++import org.junit.jupiter.api.Test;
++
++class NotificadorHttpTest {
++
++    private HttpServer servidor;
++    private final AtomicInteger chamadas = new AtomicInteger();
++    private final Tarefa tarefa = Tarefa.nova(null, "t", null, "ana", Instant.now());
++
++    private String subir(int status, long atrasoMs) throws Exception {
++        servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
++        servidor.createContext("/notificacoes", ex -> {
++            chamadas.incrementAndGet();
++            try {
++                Thread.sleep(atrasoMs);
++                ex.sendResponseHeaders(status, -1);
++            } catch (Exception e) {
++                // cliente desistiu
++            } finally {
++                ex.close();
++            }
++        });
++        servidor.start();
++        return "http://127.0.0.1:" + servidor.getAddress().getPort();
++    }
++
++    @AfterEach
++    void parar() {
++        if (servidor != null) {
++            servidor.stop(0);
++        }
++    }
++
++    private NotificadorDeTarefa criar(String url) {
++        return new NotificadorHttp(url, 500);
++    }
++
++    @Test
++    void ok200() throws Exception {
++        assertDoesNotThrow(() -> criar(subir(200, 0)).notificar(tarefa));
++    }
++
++    @Test
++    void aceitaUrlJaTerminadaEmNotificacoes() throws Exception {
++        assertDoesNotThrow(() -> criar(subir(200, 0) + "/notificacoes").notificar(tarefa));
++    }
++
++    @Test
++    void erro503Falha() throws Exception {
++        NotificadorDeTarefa n = criar(subir(503, 0));
++        assertThrows(NotificacaoFalhouException.class, () -> n.notificar(tarefa));
++    }
++
++    @Test
++    void semRespostaEm500msFalha() throws Exception {
++        NotificadorDeTarefa n = criar(subir(200, 3000));
++        long ini = System.nanoTime();
++        assertThrows(NotificacaoFalhouException.class, () -> n.notificar(tarefa));
++        assertTrue(Duration.ofNanos(System.nanoTime() - ini).toMillis() < 1500);
++    }
++
++    @Test
++    void foraDoArFalha() {
++        assertThrows(NotificacaoFalhouException.class, () -> criar("http://127.0.0.1:1").notificar(tarefa));
++    }
++
++    @Test
++    void semUrlFalha() {
++        assertThrows(NotificacaoFalhouException.class, () -> criar("").notificar(tarefa));
++    }
++}
+diff --git a/src/test/java/labexp/semente/application/NotificacaoServiceTest.java b/src/test/java/labexp/semente/application/NotificacaoServiceTest.java
+new file mode 100644
+index 0000000..361e438
+--- /dev/null
++++ b/src/test/java/labexp/semente/application/NotificacaoServiceTest.java
+@@ -0,0 +1,155 @@
++package labexp.semente.application;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++
++import java.time.Instant;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Optional;
++import java.util.UUID;
++import java.util.concurrent.atomic.AtomicInteger;
++import labexp.semente.application.port.in.DadosTarefa;
++import labexp.semente.application.port.in.TarefaNaoConcluidaException;
++import labexp.semente.application.port.out.NotificacaoFalhouException;
++import labexp.semente.application.port.out.NotificadorDeTarefa;
++import labexp.semente.application.port.out.TarefaRepositorio;
++import labexp.semente.application.service.IdempotenciaEmMemoria;
++import labexp.semente.application.service.NotificacaoEmMemoria;
++import labexp.semente.application.service.NotificacaoService;
++import labexp.semente.application.service.TarefaService;
++import labexp.semente.domain.StatusNotificacao;
++import labexp.semente.domain.StatusTarefa;
++import labexp.semente.domain.Tarefa;
++import org.junit.jupiter.api.Test;
++
++class NotificacaoServiceTest {
++
++    private static final String E = "padrao";
++
++    static class Repo implements TarefaRepositorio {
++        final List<Tarefa> tarefas = new ArrayList<>();
++
++        public Tarefa salvar(Tarefa t) {
++            tarefas.removeIf(x -> x.id().equals(t.id()));
++            tarefas.add(t);
++            return t;
++        }
++
++        public Optional<Tarefa> buscar(String empresa, UUID id) {
++            return tarefas.stream().filter(x -> x.empresa().equals(empresa) && x.id().equals(id)).findFirst();
++        }
++
++        public List<Tarefa> listar(String empresa) {
++            return tarefas;
++        }
++
++        public boolean excluir(String empresa, UUID id) {
++            return tarefas.removeIf(x -> x.id().equals(id));
++        }
++    }
++
++    /** Mesma regra do stub: 1a chamada ok, 2a falha, 3a ok... */
++    static class Alternado implements NotificadorDeTarefa {
++        final AtomicInteger chamadas = new AtomicInteger();
++
++        public void notificar(Tarefa t) {
++            if (chamadas.incrementAndGet() % 2 == 0) {
++                throw new NotificacaoFalhouException("503");
++            }
++        }
++    }
++
++    private final Repo repo = new Repo();
++    private final Alternado notificador = new Alternado();
++    private final NotificacaoService notificacoes = new NotificacaoService(repo, notificador, new NotificacaoEmMemoria());
++    private final TarefaService servico = new TarefaService(repo, new IdempotenciaEmMemoria(), notificacoes);
++
++    private UUID criar() {
++        return servico.criar(E, new DadosTarefa("t", null, "ana", Instant.parse("2026-12-01T15:00:00Z"))).id();
++    }
++
++    private StatusNotificacao status(UUID id) {
++        return notificacoes.consultar(E, List.of(id)).get(id);
++    }
++
++    @Test
++    void servicoOkResultaEmEnviada() {
++        UUID id = criar();
++        servico.concluir(E, id);
++        assertEquals(StatusNotificacao.ENVIADA, status(id));
++    }
++
++    @Test
++    void servicoComErroResultaEmFalhouESemQuebrarAConclusao() {
++        UUID a = criar();
++        UUID b = criar();
++        servico.concluir(E, a);
++        Tarefa concluida = servico.concluir(E, b);
++        assertEquals(StatusTarefa.CONCLUIDA, concluida.status());
++        assertEquals(StatusTarefa.CONCLUIDA, repo.buscar(E, b).orElseThrow().status());
++        assertEquals(StatusNotificacao.FALHOU, status(b));
++    }
++
++    @Test
++    void erroInesperadoDoNotificadorTambemNaoQuebra() {
++        var s = new NotificacaoService(repo, t -> {
++            throw new IllegalStateException("boom");
++        }, new NotificacaoEmMemoria());
++        var ts = new TarefaService(repo, new IdempotenciaEmMemoria(), s);
++        UUID id = ts.criar(E, new DadosTarefa("t", null, "ana", Instant.now())).id();
++        assertEquals(StatusTarefa.CONCLUIDA, ts.concluir(E, id).status());
++        assertEquals(StatusNotificacao.FALHOU, s.consultar(E, List.of(id)).get(id));
++    }
++
++    @Test
++    void reenviarTentaDeNovoTarefaComFalha() {
++        UUID a = criar();
++        UUID b = criar();
++        servico.concluir(E, a);
++        servico.concluir(E, b);
++        assertEquals(StatusNotificacao.FALHOU, status(b));
++        assertEquals(StatusNotificacao.ENVIADA, notificacoes.reenviar(E, b));
++        assertEquals(StatusNotificacao.ENVIADA, status(b));
++    }
++
++    @Test
++    void reenviarNaoRepeteNotificacaoJaEnviada() {
++        UUID id = criar();
++        servico.concluir(E, id);
++        notificacoes.reenviar(E, id);
++        assertEquals(1, notificador.chamadas.get());
++    }
++
++    @Test
++    void reenviarFalhaQuandoAindaFalhaNaoLanca() {
++        UUID a = criar();
++        UUID b = criar();
++        servico.concluir(E, a);
++        servico.concluir(E, b);
++        UUID c = criar();
++        servico.concluir(E, c);
++        assertEquals(StatusNotificacao.FALHOU, notificacoes.reenviar(E, b));
++    }
++
++    @Test
++    void reenviarTarefaPendenteEConflito() {
++        UUID id = criar();
++        assertThrows(TarefaNaoConcluidaException.class, () -> notificacoes.reenviar(E, id));
++    }
++
++    @Test
++    void concluirDeNovoNaoNotificaOutraVez() {
++        UUID id = criar();
++        servico.concluir(E, id);
++        servico.concluir(E, id);
++        assertEquals(1, notificador.chamadas.get());
++    }
++
++    @Test
++    void semServicoConfiguradoConclusaoFunciona() {
++        var ts = new TarefaService(repo);
++        UUID id = ts.criar(E, new DadosTarefa("t", null, "ana", Instant.now())).id();
++        assertEquals(StatusTarefa.CONCLUIDA, ts.concluir(E, id).status());
++    }
++}

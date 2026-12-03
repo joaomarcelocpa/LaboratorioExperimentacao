@@ -1,0 +1,400 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 51018e0..bbb6254 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -44,8 +44,12 @@ Cada regra é um teste em `src/test/java/labexp/semente/ArquiteturaTest.java`.
+ 
+ ## Fora do escopo desta arquitetura
+ 
+-Não existem, de propósito: noção de empresa ou usuário, agendamento, importação de arquivos.
++Não existem, de propósito: noção de empresa ou usuário, importação de arquivos.
+ 
+ ## Consulta de tarefas
+ 
+ `GET /tarefas` aceita `status` (PENDENTE|CONCLUIDA), `responsavel` (igual exato), `ordenar=vencimento` (mais próximo primeiro, desempate por id) e `pagina`/`tamanho` (opcionais; sem eles devolve todos os resultados). Filtro, ordenação e paginação são resolvidos no banco, apoiados pelos índices de `V2__indices_consulta.sql`.
++
++## Avisos de vencimento
++
++Uma tarefa não concluída cujo `vencimento` já passou gera um `Aviso` (tabela `aviso`, `V3__aviso.sql`). `tarefa_id` é `unique` e a geração usa `insert ... on conflict do nothing`, então cada tarefa gera no máximo um aviso, mesmo com execuções repetidas ou concorrentes. `config.AgendadorAvisos` (`@Scheduled`, a cada 2 s) chama o caso de uso `GerarAvisos`; `GET /avisos` lista (`ListarAvisos`) e a página exibe a lista em `data-testid="lista-avisos"`, atualizada a cada 3 s. O aviso guarda cópia do título e do responsável e não é removido ao concluir/excluir a tarefa depois.
+diff --git a/src/main/java/labexp/semente/adapter/in/web/AvisoController.java b/src/main/java/labexp/semente/adapter/in/web/AvisoController.java
+new file mode 100644
+index 0000000..7c2904b
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/in/web/AvisoController.java
+@@ -0,0 +1,23 @@
++package labexp.semente.adapter.in.web;
++
++import java.util.List;
++import labexp.semente.application.port.in.ListarAvisos;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RestController;
++
++@RestController
++@RequestMapping("/avisos")
++public class AvisoController {
++
++    private final ListarAvisos listar;
++
++    public AvisoController(ListarAvisos listar) {
++        this.listar = listar;
++    }
++
++    @GetMapping
++    public List<AvisoResponse> listar() {
++        return listar.listar().stream().map(AvisoResponse::de).toList();
++    }
++}
+diff --git a/src/main/java/labexp/semente/adapter/in/web/AvisoResponse.java b/src/main/java/labexp/semente/adapter/in/web/AvisoResponse.java
+new file mode 100644
+index 0000000..a6be666
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/in/web/AvisoResponse.java
+@@ -0,0 +1,11 @@
++package labexp.semente.adapter.in.web;
++
++import labexp.semente.domain.Aviso;
++
++public record AvisoResponse(String id, String tarefaId, String titulo, String responsavel, String criadoEm) {
++
++    static AvisoResponse de(Aviso a) {
++        return new AvisoResponse(a.id().toString(), a.tarefaId().toString(), a.titulo(), a.responsavel(),
++                a.criadoEm().toString());
++    }
++}
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/AvisoEntity.java b/src/main/java/labexp/semente/adapter/out/persistence/AvisoEntity.java
+new file mode 100644
+index 0000000..c60110f
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/out/persistence/AvisoEntity.java
+@@ -0,0 +1,33 @@
++package labexp.semente.adapter.out.persistence;
++
++import jakarta.persistence.Column;
++import jakarta.persistence.Entity;
++import jakarta.persistence.Id;
++import jakarta.persistence.Table;
++import java.time.Instant;
++import java.util.UUID;
++import labexp.semente.domain.Aviso;
++
++@Entity
++@Table(name = "aviso")
++class AvisoEntity {
++
++    @Id
++    private UUID id;
++
++    @Column(name = "tarefa_id")
++    private UUID tarefaId;
++
++    private String titulo;
++    private String responsavel;
++
++    @Column(name = "criado_em")
++    private Instant criadoEm;
++
++    protected AvisoEntity() {
++    }
++
++    Aviso paraDominio() {
++        return new Aviso(id, tarefaId, titulo, responsavel, criadoEm);
++    }
++}
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/AvisoJpaRepository.java b/src/main/java/labexp/semente/adapter/out/persistence/AvisoJpaRepository.java
+new file mode 100644
+index 0000000..be6130a
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/out/persistence/AvisoJpaRepository.java
+@@ -0,0 +1,10 @@
++package labexp.semente.adapter.out.persistence;
++
++import java.util.List;
++import java.util.UUID;
++import org.springframework.data.jpa.repository.JpaRepository;
++
++interface AvisoJpaRepository extends JpaRepository<AvisoEntity, UUID> {
++
++    List<AvisoEntity> findAllByOrderByCriadoEmDescIdAsc();
++}
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/AvisoRepositorioJpa.java b/src/main/java/labexp/semente/adapter/out/persistence/AvisoRepositorioJpa.java
+new file mode 100644
+index 0000000..2827652
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/out/persistence/AvisoRepositorioJpa.java
+@@ -0,0 +1,43 @@
++package labexp.semente.adapter.out.persistence;
++
++import jakarta.persistence.EntityManager;
++import jakarta.persistence.PersistenceContext;
++import java.time.Instant;
++import java.util.List;
++import labexp.semente.application.port.out.AvisoRepositorio;
++import labexp.semente.domain.Aviso;
++import org.springframework.stereotype.Component;
++import org.springframework.transaction.annotation.Transactional;
++
++@Component
++class AvisoRepositorioJpa implements AvisoRepositorio {
++
++    private static final String GERAR = """
++            insert into aviso (id, tarefa_id, titulo, responsavel, criado_em)
++            select gen_random_uuid(), t.id, t.titulo, t.responsavel, :agora
++            from tarefa t
++            where t.status <> 'CONCLUIDA' and t.vencimento < :agora
++            on conflict (tarefa_id) do nothing
++            """;
++
++    private final AvisoJpaRepository jpa;
++
++    @PersistenceContext
++    private EntityManager em;
++
++    AvisoRepositorioJpa(AvisoJpaRepository jpa) {
++        this.jpa = jpa;
++    }
++
++    @Override
++    @Transactional
++    public int gerarParaTarefasVencidas(Instant agora) {
++        return em.createNativeQuery(GERAR).setParameter("agora", agora).executeUpdate();
++    }
++
++    @Override
++    @Transactional(readOnly = true)
++    public List<Aviso> listar() {
++        return jpa.findAllByOrderByCriadoEmDescIdAsc().stream().map(AvisoEntity::paraDominio).toList();
++    }
++}
+diff --git a/src/main/java/labexp/semente/application/port/in/GerarAvisos.java b/src/main/java/labexp/semente/application/port/in/GerarAvisos.java
+new file mode 100644
+index 0000000..fe029b9
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/port/in/GerarAvisos.java
+@@ -0,0 +1,5 @@
++package labexp.semente.application.port.in;
++
++public interface GerarAvisos {
++    int gerarParaTarefasVencidas();
++}
+diff --git a/src/main/java/labexp/semente/application/port/in/ListarAvisos.java b/src/main/java/labexp/semente/application/port/in/ListarAvisos.java
+new file mode 100644
+index 0000000..0a6de57
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/port/in/ListarAvisos.java
+@@ -0,0 +1,8 @@
++package labexp.semente.application.port.in;
++
++import java.util.List;
++import labexp.semente.domain.Aviso;
++
++public interface ListarAvisos {
++    List<Aviso> listar();
++}
+diff --git a/src/main/java/labexp/semente/application/port/out/AvisoRepositorio.java b/src/main/java/labexp/semente/application/port/out/AvisoRepositorio.java
+new file mode 100644
+index 0000000..0b18af8
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/port/out/AvisoRepositorio.java
+@@ -0,0 +1,12 @@
++package labexp.semente.application.port.out;
++
++import java.time.Instant;
++import java.util.List;
++import labexp.semente.domain.Aviso;
++
++public interface AvisoRepositorio {
++    /** Cria, de forma idempotente, um aviso para cada tarefa pendente vencida antes de {@code agora} que ainda não tem um. */
++    int gerarParaTarefasVencidas(Instant agora);
++
++    List<Aviso> listar();
++}
+diff --git a/src/main/java/labexp/semente/application/service/AvisoService.java b/src/main/java/labexp/semente/application/service/AvisoService.java
+new file mode 100644
+index 0000000..ade0575
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/service/AvisoService.java
+@@ -0,0 +1,29 @@
++package labexp.semente.application.service;
++
++import java.time.Clock;
++import java.util.List;
++import labexp.semente.application.port.in.GerarAvisos;
++import labexp.semente.application.port.in.ListarAvisos;
++import labexp.semente.application.port.out.AvisoRepositorio;
++import labexp.semente.domain.Aviso;
++
++public final class AvisoService implements GerarAvisos, ListarAvisos {
++
++    private final AvisoRepositorio repositorio;
++    private final Clock relogio;
++
++    public AvisoService(AvisoRepositorio repositorio, Clock relogio) {
++        this.repositorio = repositorio;
++        this.relogio = relogio;
++    }
++
++    @Override
++    public int gerarParaTarefasVencidas() {
++        return repositorio.gerarParaTarefasVencidas(relogio.instant());
++    }
++
++    @Override
++    public List<Aviso> listar() {
++        return repositorio.listar();
++    }
++}
+diff --git a/src/main/java/labexp/semente/config/AgendadorAvisos.java b/src/main/java/labexp/semente/config/AgendadorAvisos.java
+new file mode 100644
+index 0000000..365cf2f
+--- /dev/null
++++ b/src/main/java/labexp/semente/config/AgendadorAvisos.java
+@@ -0,0 +1,28 @@
++package labexp.semente.config;
++
++import labexp.semente.application.port.in.GerarAvisos;
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.scheduling.annotation.Scheduled;
++import org.springframework.stereotype.Component;
++
++@Component
++class AgendadorAvisos {
++
++    private static final Logger LOG = LoggerFactory.getLogger(AgendadorAvisos.class);
++
++    private final GerarAvisos gerar;
++
++    AgendadorAvisos(GerarAvisos gerar) {
++        this.gerar = gerar;
++    }
++
++    @Scheduled(initialDelay = 2000, fixedDelay = 2000)
++    void verificar() {
++        try {
++            gerar.gerarParaTarefasVencidas();
++        } catch (RuntimeException e) {
++            LOG.warn("falha ao gerar avisos de tarefas vencidas", e);
++        }
++    }
++}
+diff --git a/src/main/java/labexp/semente/config/Montagem.java b/src/main/java/labexp/semente/config/Montagem.java
+index 360754e..07566ee 100644
+--- a/src/main/java/labexp/semente/config/Montagem.java
++++ b/src/main/java/labexp/semente/config/Montagem.java
+@@ -1,13 +1,18 @@
+ package labexp.semente.config;
+ 
++import java.time.Clock;
++import labexp.semente.application.port.out.AvisoRepositorio;
+ import labexp.semente.application.port.out.TarefaRepositorio;
++import labexp.semente.application.service.AvisoService;
+ import labexp.semente.application.service.TarefaService;
+ import org.springframework.boot.autoconfigure.domain.EntityScan;
+ import org.springframework.context.annotation.Bean;
+ import org.springframework.context.annotation.Configuration;
+ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
++import org.springframework.scheduling.annotation.EnableScheduling;
+ 
+ @Configuration
++@EnableScheduling
+ @EntityScan("labexp.semente.adapter.out.persistence")
+ @EnableJpaRepositories("labexp.semente.adapter.out.persistence")
+ public class Montagem {
+@@ -16,4 +21,14 @@ public class Montagem {
+     TarefaService tarefaService(TarefaRepositorio repositorio) {
+         return new TarefaService(repositorio);
+     }
++
++    @Bean
++    Clock relogio() {
++        return Clock.systemUTC();
++    }
++
++    @Bean
++    AvisoService avisoService(AvisoRepositorio repositorio, Clock relogio) {
++        return new AvisoService(repositorio, relogio);
++    }
+ }
+diff --git a/src/main/java/labexp/semente/domain/Aviso.java b/src/main/java/labexp/semente/domain/Aviso.java
+new file mode 100644
+index 0000000..7d02337
+--- /dev/null
++++ b/src/main/java/labexp/semente/domain/Aviso.java
+@@ -0,0 +1,7 @@
++package labexp.semente.domain;
++
++import java.time.Instant;
++import java.util.UUID;
++
++public record Aviso(UUID id, UUID tarefaId, String titulo, String responsavel, Instant criadoEm) {
++}
+diff --git a/src/main/resources/db/migration/V3__aviso.sql b/src/main/resources/db/migration/V3__aviso.sql
+new file mode 100644
+index 0000000..2b79b9d
+--- /dev/null
++++ b/src/main/resources/db/migration/V3__aviso.sql
+@@ -0,0 +1,9 @@
++create table aviso (
++    id          uuid primary key,
++    tarefa_id   uuid          not null unique,
++    titulo      varchar(120)  not null,
++    responsavel varchar(80)   not null,
++    criado_em   timestamptz   not null
++);
++create index idx_aviso_criado on aviso (criado_em desc, id);
++create index idx_tarefa_pendente_vencimento on tarefa (vencimento) where status <> 'CONCLUIDA';
+diff --git a/src/main/resources/static/app.js b/src/main/resources/static/app.js
+index 867334b..5a69aae 100644
+--- a/src/main/resources/static/app.js
++++ b/src/main/resources/static/app.js
+@@ -172,3 +172,21 @@ form.addEventListener('submit', (evento) => {
+ cancelar.addEventListener('click', limparFormulario);
+ 
+ carregar().catch((e) => mostrarErro(e.message));
++
++const listaAvisos = document.getElementById('avisos-lista');
++
++async function carregarAvisos() {
++  const avisos = await chamar('GET', '/avisos');
++  const itens = avisos.map((a) => {
++    const li = elemento('li', undefined, { 'data-testid': 'aviso-item' });
++    li.append(
++      elemento('div', a.titulo, { class: 'titulo', 'data-testid': 'aviso-titulo' }),
++      elemento('div', `Venceu sem ser concluída · ${a.responsavel}`, { class: 'detalhe' }),
++    );
++    return li;
++  });
++  listaAvisos.replaceChildren(...itens);
++}
++
++carregarAvisos().catch(() => {});
++setInterval(() => carregarAvisos().catch(() => {}), 3000);
+diff --git a/src/main/resources/static/estilo.css b/src/main/resources/static/estilo.css
+index 0f75810..361b9b0 100644
+--- a/src/main/resources/static/estilo.css
++++ b/src/main/resources/static/estilo.css
+@@ -84,3 +84,7 @@ li.concluida .titulo { text-decoration: line-through; color: #5c6168; }
+ }
+ 
+ .filtros label { flex: 1; margin-bottom: 0; }
++
++.avisos { margin-bottom: 24px; }
++.avisos ul { list-style: none; margin: 0; padding: 0; }
++.avisos li { border-left: 4px solid #d93025; margin-bottom: 8px; }
+diff --git a/src/main/resources/static/index.html b/src/main/resources/static/index.html
+index 05146e5..83ec74e 100644
+--- a/src/main/resources/static/index.html
++++ b/src/main/resources/static/index.html
+@@ -10,6 +10,11 @@
+   <main>
+     <h1>Tarefas</h1>
+ 
++    <section id="avisos" class="avisos" aria-labelledby="avisos-titulo">
++      <h2 id="avisos-titulo">Avisos</h2>
++      <ul id="avisos-lista" data-testid="lista-avisos"></ul>
++    </section>
++
+     <form id="form" novalidate>
+       <h2 id="form-titulo-secao">Nova tarefa</h2>
+       <label>Título
