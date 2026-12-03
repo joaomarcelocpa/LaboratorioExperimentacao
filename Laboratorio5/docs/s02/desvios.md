@@ -37,7 +37,7 @@ são descartados, conforme decisão do grupo.
 **Descrição:** `PapelNaTela.java` (aceitação e regressão) só sabia trocar de papel por `?papel=`, campo editável ou lista; uma solução correta cujo `papel-usuario` é só um texto e o seletor é outro controle (ou botão/aba) fazia 8 testes de interface esperarem 30 s cada e reprovarem. O auxiliar agora também tenta qualquer `<select>` que ofereça gestor e botões, abas, rádios ou links com o nome do papel. Nenhum teste de comportamento mudou, só o auxiliar; compila nos dois módulos.
 **Impacto estimado:** só a inc-03 dependia do novo caminho (descartada, D4). inc-08, inc-02 e inc-01 funcionaram com o auxiliar antigo e o novo se comporta igual nesses casos; nenhuma foi refeita.
 **Decisão:** sem impacto nos dados já coletados; as cadeias seguintes usam o auxiliar novo.
-**Aprovado por:** @DevMiguelDiniz (proposta); `_pendente_` @bernardordm e @joaomarcelocpa
+**Aprovado por:** @DevMiguelDiniz (proposta), @joaomarcelocpa; `_pendente_` @bernardordm
 
 ### D4 — Cadeia inc-03 descartada e refeita; harness resiliente a rede instável
 
