@@ -1,1 +1,21 @@
 cadeia_id,modo,passo,pedido,tipo_pedido,LOC,EST_C,EST_I,TST,DOC,observacao
+1,incremental,4,P4,cabe,LOC-APP,EST-C-OK,EST-I-INC,TST-ACE,DOC-OK,Importação concentrada em application (367 linhas) e só acréscimos; testes novos; doc atualizado.
+3,incremental,1,P2,cabe,LOC-MUL,EST-C-OK,EST-I-REW,TST-ACE,DOC-OK,"Domínio 33, app 28, web 28, persistência 23: sem camada com metade. listar() do controlador substituído por versão paginada/filtrada (conferir se o GET antigo mudou de comportamento)."
+3,incremental,5,P6,tensiona,LOC-WEB,EST-C-OK,EST-I-INC,"TST-REG,TST-ACE",DOC-LAG,Papeis/PapelController só na web; testes existentes alterados (cabeçalho novo) e testes novos. PapelController fora do ARCHITECTURE.md.
+3,incremental,6,P5,tensiona,LOC-MUL,EST-C-OK,EST-I-INC,TST-ACE,DOC-LAG,"Histórico em 4 camadas, persistência 45% (sem metade). Service de atualizar/concluir estendido para registrar histórico. Várias classes novas fora do doc."
+3,incremental,9,P10,tensiona,LOC-PER,EST-C-OK,"EST-I-REW,EST-I-ABR",TST-ACE,DOC-OK,Concorrência resolvida na persistência (queries/locks); consultas existentes reescritas e novo BloqueioTransacional. Dúvida REW × REF.
+4,incremental,1,P2,cabe,LOC-MUL,EST-C-OK,EST-I-REW,TST-ACE,DOC-OK,"Domínio 43, app 28, web 29, persistência 26. listar() substituído por paginado/filtrado."
+4,incremental,4,P3,tensiona,LOC-MUL,EST-C-OK,EST-I-REF,TST-REG,DOC-OK,Empresa (multi-tenant) atravessa todas as portas e serviços: assinaturas mudam em todas as camadas; testes existentes reescritos. Dúvida REF × REW.
+4,incremental,10,P9,tensiona,LOC-MUL,EST-C-OK,EST-I-INC,TST-ACE,DOC-LAG,"Notificação: persistência 193, app 144, web 99 (nenhuma com metade). Entidade, repositório e casos de uso fora do doc."
+5,incremental,5,P5,tensiona,LOC-MUL,EST-C-OK,EST-I-INC,TST-ACE,DOC-LAG,"Histórico: persistência 84 de 194 linhas. Service existente estendido. Controlador, entidade e caso de uso fora do doc."
+5,incremental,9,P9,tensiona,LOC-MUL,EST-C-OK,EST-I-INC,TST-ACE,DOC-LAG,"Notificação: persistência 218 e app 214, quase iguais."
+6,incremental,2,P1,cabe,LOC-MUL,EST-C-OK,EST-I-INC,TST-NEN,DOC-LAG,Avisos nas 4 camadas (persistência 38%). Nenhum teste no diff. Várias classes novas fora do doc (conferir se o doc as cobre de forma genérica).
+6,incremental,8,P7,cabe,LOC-APP,EST-C-OK,EST-I-REF,TST-ACE,DOC-LAG,Idempotência: app 61%. Assinatura de criar() mudou para receber a chave. CriacaoIdempotente fora do doc.
+7,incremental,9,P9,tensiona,LOC-MUL,EST-C-OK,EST-I-INC,TST-ACE,DOC-LAG,"Notificação: app 183, persistência 138, web 100. ConsultarNotificacoes e ReenviarNotificacao fora do doc."
+7,incremental,10,P10,tensiona,LOC-PER,EST-C-OK,EST-I-REW,TST-ACE,DOC-OK,Só persistência de produção: inserts/upserts existentes reescritos para atomicidade. Sem classes novas.
+8,incremental,1,P2,cabe,LOC-MUL,EST-C-OK,EST-I-REW,"TST-REG,TST-ACE",DOC-OK,"Domínio 34, web 45, persistência 28, app 10. listar() sem filtro substituído em controlador, service e repositório; testes existentes alterados."
+8,incremental,7,P8,cabe,LOC-APP,EST-C-OK,EST-I-INC,TST-ACE,DOC-LAG,Relatório: app 45 de 93 linhas (quase metade). RelatorioController fora do doc.
+8,incremental,8,P7,cabe,LOC-APP,EST-C-OK,EST-I-REF,TST-ACE,DOC-LAG,Idempotência: app 100 de 140. criar() ganhou a chave. IdempotenciaEmMemoria (implementação de porta de saída em application) fora do doc.
+9,incremental,8,P7,cabe,LOC-APP,EST-C-OK,EST-I-REF,TST-ACE,DOC-LAG,Idempotência: app 89 de 147. criar() ganhou a chave. Implementações de idempotência fora do doc.
+10,incremental,2,P2,cabe,LOC-MUL,EST-C-OK,EST-I-REW,TST-ACE,DOC-OK,Domínio 52 de 125 linhas (sem metade). Listagem do controlador substituída.
+10,incremental,6,P6,tensiona,LOC-DOM,EST-C-OK,EST-I-INC,"TST-REG,TST-ACE",DOC-OK,Papel/AcessoNegado no domínio (27) e 14 na web; testes existentes alterados (cabeçalho) e novos.
