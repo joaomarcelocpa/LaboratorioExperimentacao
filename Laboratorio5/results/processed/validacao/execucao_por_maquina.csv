@@ -1,0 +1,4 @@
+maquina,cadeias,linhas,execucoes,run_ok,novas_tentativas,passos_com_falha,cadeias_completas,passos_instaveis,primeiro_passo_utc,ultimo_passo_utc
+A,3,33,30,30,0,0,3,0,2026-12-02T10:54:55Z,2026-12-02T16:10:12Z
+B,4,44,40,40,0,0,4,0,2026-12-01T19:14:33Z,2026-12-02T23:57:40Z
+C,3,33,30,30,0,0,3,0,2026-12-02T03:26:23Z,2026-12-02T13:27:04Z

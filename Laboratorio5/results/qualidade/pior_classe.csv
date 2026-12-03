@@ -1,0 +1,11 @@
+cadeia,pior_classe,wmc,loc_maior_classe,pior_desde_o_passo,pedido
+1,ImportacaoService,46,172,4,P4
+2,LeitorCsv,48,116,4,P4
+3,ImportacaoService,46,153,3,P4
+4,ImportacaoService,28,111,3,P4
+5,ImportacaoService,36,112,4,P4
+6,TarefaRepositorioJpa,33,128,8,P7
+7,ImportacaoService,36,187,4,P4
+8,TarefaService,33,138,8,P7
+9,LeitorCsvTarefas,66,197,3,P4
+10,ImportacaoService,41,173,4,P4

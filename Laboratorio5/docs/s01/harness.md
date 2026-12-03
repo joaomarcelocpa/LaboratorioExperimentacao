@@ -105,6 +105,19 @@ Se o agente responde com erro de **autenticação** (`401`, token inválido ou i
 - Transcript e log nunca são sobrescritos (o transcript é aberto em modo exclusivo).
 - Não apague nem edite `results/pilot/`. Um erro de execução vira desvio (`docs/s02/desvios.md`).
 
+## Consolidação das máquinas (#132)
+
+Depois que as três máquinas sobem `results/raw/maquina-<A|B|C>/`:
+
+```bash
+python -m harness.consolidar
+```
+
+- Junta os três `passos.csv` em `results/processed/passos.csv`, com as colunas do esquema, e recusa (código 1) se o resultado não passar em `analysis.schema.validar` (chave `(chain_id, mode, step)` repetida, cadeia sem passo 0 etc.) ou se uma cadeia estiver na máquina ou na ordem erradas, segundo `docs/s02/plano-de-execucao.csv`.
+- Não altera os brutos. Os processados são regeneráveis: rodar de novo sobre os mesmos brutos dá os mesmos arquivos.
+- Grava também `results/metadados.json` (versões, datas, ambientes e SHA-256 dos brutos) e as tabelas de `results/processed/validacao/`, usadas em `docs/s02/validacao-dos-dados.md` (#120).
+- A análise pode ler o consolidado (`python -m analysis.run --entrada results/processed/passos.csv`) ou os três brutos; os resultados são os mesmos.
+
 ## Ética
 
 - Os pedidos e os testes usam só dados sintéticos: nenhum dado pessoal nem real.

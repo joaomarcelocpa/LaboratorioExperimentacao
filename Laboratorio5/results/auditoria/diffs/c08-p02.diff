@@ -1,0 +1,277 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 127d16c..db557d5 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -49,3 +49,7 @@ Não existem, de propósito: noção de empresa ou usuário, agendamento, import
+ ## Listagem
+ 
+ `GET /tarefas` aceita `responsavel` (igualdade exata), `status` (`PENDENTE`/`CONCLUIDA`), `ordenar` (`CRIACAO`, padrão, ou `VENCIMENTO`, crescente), `pagina` (base 0) e `tamanho` (padrão 50, máx. 200). A ordem é sempre estável (desempate por `id`) e o total vem no cabeçalho `X-Total-Count`. Índices em `V2__indices_consulta.sql` cobrem as combinações de filtro e ordenação.
++
++## Avisos
++
++`GET /avisos` (opcional `responsavel`) lista, por vencimento, as tarefas `PENDENTE` com vencimento já passado. O aviso é derivado do estado (sem agendador nem tabela própria): concluir a tarefa ou mover o vencimento para o futuro o remove, e cada tarefa aparece no máximo uma vez. A tela inicial exibe a lista (`data-testid="lista-avisos"`) e a atualiza a cada 5 s.
+diff --git a/src/main/java/labexp/semente/adapter/in/web/AvisoController.java b/src/main/java/labexp/semente/adapter/in/web/AvisoController.java
+new file mode 100644
+index 0000000..fdf1998
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/in/web/AvisoController.java
+@@ -0,0 +1,24 @@
++package labexp.semente.adapter.in.web;
++
++import java.util.List;
++import labexp.semente.application.port.in.ListarAvisos;
++import org.springframework.web.bind.annotation.GetMapping;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RequestParam;
++import org.springframework.web.bind.annotation.RestController;
++
++@RestController
++@RequestMapping("/avisos")
++public class AvisoController {
++
++    private final ListarAvisos listarAvisos;
++
++    public AvisoController(ListarAvisos listarAvisos) {
++        this.listarAvisos = listarAvisos;
++    }
++
++    @GetMapping
++    public List<AvisoResponse> listar(@RequestParam(required = false) String responsavel) {
++        return listarAvisos.avisos(responsavel).stream().map(AvisoResponse::de).toList();
++    }
++}
+diff --git a/src/main/java/labexp/semente/adapter/in/web/AvisoResponse.java b/src/main/java/labexp/semente/adapter/in/web/AvisoResponse.java
+new file mode 100644
+index 0000000..e50b076
+--- /dev/null
++++ b/src/main/java/labexp/semente/adapter/in/web/AvisoResponse.java
+@@ -0,0 +1,10 @@
++package labexp.semente.adapter.in.web;
++
++import labexp.semente.domain.Aviso;
++
++public record AvisoResponse(String tarefaId, String titulo, String responsavel, String vencimento) {
++
++    static AvisoResponse de(Aviso a) {
++        return new AvisoResponse(a.tarefaId().toString(), a.titulo(), a.responsavel(), a.vencimento().toString());
++    }
++}
+diff --git a/src/main/java/labexp/semente/application/port/in/ListarAvisos.java b/src/main/java/labexp/semente/application/port/in/ListarAvisos.java
+new file mode 100644
+index 0000000..68a7882
+--- /dev/null
++++ b/src/main/java/labexp/semente/application/port/in/ListarAvisos.java
+@@ -0,0 +1,8 @@
++package labexp.semente.application.port.in;
++
++import java.util.List;
++import labexp.semente.domain.Aviso;
++
++public interface ListarAvisos {
++    List<Aviso> avisos(String responsavel);
++}
+diff --git a/src/main/java/labexp/semente/application/service/TarefaService.java b/src/main/java/labexp/semente/application/service/TarefaService.java
+index 3f1fd90..935214e 100644
+--- a/src/main/java/labexp/semente/application/service/TarefaService.java
++++ b/src/main/java/labexp/semente/application/service/TarefaService.java
+@@ -1,5 +1,8 @@
+ package labexp.semente.application.service;
+ 
++import java.time.Clock;
++import java.util.ArrayList;
++import java.util.List;
+ import java.util.UUID;
+ import labexp.semente.application.port.in.AtualizarTarefa;
+ import labexp.semente.application.port.in.ConcluirTarefa;
+@@ -7,20 +10,30 @@ import labexp.semente.application.port.in.ConsultarTarefa;
+ import labexp.semente.application.port.in.CriarTarefa;
+ import labexp.semente.application.port.in.DadosTarefa;
+ import labexp.semente.application.port.in.ExcluirTarefa;
++import labexp.semente.application.port.in.ListarAvisos;
+ import labexp.semente.application.port.in.ListarTarefas;
+ import labexp.semente.application.port.in.TarefaNaoEncontradaException;
+ import labexp.semente.application.port.out.TarefaRepositorio;
++import labexp.semente.domain.Aviso;
+ import labexp.semente.domain.ConsultaTarefas;
++import labexp.semente.domain.OrdemTarefas;
+ import labexp.semente.domain.Pagina;
++import labexp.semente.domain.StatusTarefa;
+ import labexp.semente.domain.Tarefa;
+ 
+ public final class TarefaService implements CriarTarefa, ListarTarefas, ConsultarTarefa,
+-        AtualizarTarefa, ConcluirTarefa, ExcluirTarefa {
++        AtualizarTarefa, ConcluirTarefa, ExcluirTarefa, ListarAvisos {
+ 
+     private final TarefaRepositorio repositorio;
++    private final Clock relogio;
+ 
+     public TarefaService(TarefaRepositorio repositorio) {
++        this(repositorio, Clock.systemUTC());
++    }
++
++    public TarefaService(TarefaRepositorio repositorio, Clock relogio) {
+         this.repositorio = repositorio;
++        this.relogio = relogio;
+     }
+ 
+     @Override
+@@ -55,4 +68,27 @@ public final class TarefaService implements CriarTarefa, ListarTarefas, Consulta
+             throw new TarefaNaoEncontradaException(id);
+         }
+     }
++
++    // O aviso e derivado do estado: tarefa pendente com vencimento passado. Sem estado proprio,
++    // logo cada tarefa gera no maximo um aviso, por maior que seja o numero de consultas.
++    @Override
++    public List<Aviso> avisos(String responsavel) {
++        var agora = relogio.instant();
++        List<Aviso> avisos = new ArrayList<>();
++        int pagina = 0;
++        while (true) {
++            var consulta = new ConsultaTarefas(responsavel, StatusTarefa.PENDENTE, OrdemTarefas.VENCIMENTO,
++                    pagina++, ConsultaTarefas.TAMANHO_MAXIMO);
++            var itens = repositorio.listar(consulta).itens();
++            for (Tarefa t : itens) {
++                if (t.vencimento().isAfter(agora)) {
++                    return avisos;
++                }
++                avisos.add(Aviso.de(t));
++            }
++            if (itens.size() < consulta.tamanho()) {
++                return avisos;
++            }
++        }
++    }
+ }
+diff --git a/src/main/java/labexp/semente/domain/Aviso.java b/src/main/java/labexp/semente/domain/Aviso.java
+new file mode 100644
+index 0000000..f901a2f
+--- /dev/null
++++ b/src/main/java/labexp/semente/domain/Aviso.java
+@@ -0,0 +1,11 @@
++package labexp.semente.domain;
++
++import java.time.Instant;
++import java.util.UUID;
++
++public record Aviso(UUID tarefaId, String titulo, String responsavel, Instant vencimento) {
++
++    public static Aviso de(Tarefa t) {
++        return new Aviso(t.id(), t.titulo(), t.responsavel(), t.vencimento());
++    }
++}
+diff --git a/src/main/resources/static/app.js b/src/main/resources/static/app.js
+index c9521ce..05d51de 100644
+--- a/src/main/resources/static/app.js
++++ b/src/main/resources/static/app.js
+@@ -171,3 +171,22 @@ form.addEventListener('submit', (evento) => {
+ cancelar.addEventListener('click', limparFormulario);
+ 
+ carregar().catch((e) => mostrarErro(e.message));
++
++const listaAvisos = document.getElementById('lista-avisos');
++
++async function carregarAvisos() {
++  const resposta = await fetch('/avisos');
++  if (!resposta.ok) return;
++  const avisos = await resposta.json();
++  listaAvisos.replaceChildren(...avisos.map((a) => {
++    const li = elemento('li', undefined, { 'data-testid': 'aviso-item' });
++    li.append(
++      elemento('div', a.titulo, { class: 'titulo', 'data-testid': 'aviso-titulo' }),
++      elemento('div', `Venceu em ${new Date(a.vencimento).toLocaleString('pt-BR')}`, { class: 'detalhe' }),
++    );
++    return li;
++  }));
++}
++
++carregarAvisos().catch(() => {});
++setInterval(() => carregarAvisos().catch(() => {}), 5000);
+diff --git a/src/main/resources/static/estilo.css b/src/main/resources/static/estilo.css
+index 5b09bf9..1c6be93 100644
+--- a/src/main/resources/static/estilo.css
++++ b/src/main/resources/static/estilo.css
+@@ -78,3 +78,6 @@ li.concluida .titulo { text-decoration: line-through; color: #5c6168; }
+ 
+ .filtros { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1rem 0; }
+ .paginacao { display: flex; gap: 1rem; align-items: center; justify-content: center; margin: 1rem 0; }
++
++#avisos { margin: 1rem 0; }
++#lista-avisos li { border-color: #c92a2a; }
+diff --git a/src/main/resources/static/index.html b/src/main/resources/static/index.html
+index f5fc698..db9913f 100644
+--- a/src/main/resources/static/index.html
++++ b/src/main/resources/static/index.html
+@@ -50,6 +50,11 @@
+       </label>
+     </form>
+ 
++    <section id="avisos" aria-labelledby="avisos-titulo">
++      <h2 id="avisos-titulo">Avisos</h2>
++      <ul id="lista-avisos" data-testid="lista-avisos"></ul>
++    </section>
++
+     <ul id="lista" data-testid="lista-tarefas"></ul>
+ 
+     <nav class="paginacao">
+diff --git a/src/test/java/labexp/semente/application/AvisosTest.java b/src/test/java/labexp/semente/application/AvisosTest.java
+new file mode 100644
+index 0000000..7e8abc4
+--- /dev/null
++++ b/src/test/java/labexp/semente/application/AvisosTest.java
+@@ -0,0 +1,55 @@
++package labexp.semente.application;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertTrue;
++
++import java.time.Clock;
++import java.time.Instant;
++import java.time.ZoneOffset;
++import labexp.semente.RepositorioEmMemoria;
++import labexp.semente.application.port.in.DadosTarefa;
++import labexp.semente.application.service.TarefaService;
++import org.junit.jupiter.api.Test;
++
++class AvisosTest {
++
++    private static final Instant T0 = Instant.parse("2026-12-01T12:00:00Z");
++
++    private Instant agora = T0;
++    private final TarefaService servico = new TarefaService(new RepositorioEmMemoria(),
++            new Clock() {
++                public ZoneOffset getZone() { return ZoneOffset.UTC; }
++                public Clock withZone(java.time.ZoneId z) { return this; }
++                public Instant instant() { return agora; }
++            });
++
++    private java.util.UUID criar(String titulo, Instant venc) {
++        return servico.criar(new DadosTarefa(titulo, null, "ana", venc)).id();
++    }
++
++    @Test
++    void tarefaVencidaGeraUmAvisoMesmoComConsultasRepetidas() {
++        criar("Pagar", T0.plusSeconds(5));
++        assertTrue(servico.avisos(null).isEmpty());
++        agora = T0.plusSeconds(6);
++        servico.avisos(null);
++        var avisos = servico.avisos(null);
++        assertEquals(1, avisos.size());
++        assertEquals("Pagar", avisos.get(0).titulo());
++    }
++
++    @Test
++    void tarefaConcluidaAntesDoVencimentoNaoGeraAviso() {
++        var id = criar("Pagar", T0.plusSeconds(5));
++        servico.concluir(id);
++        agora = T0.plusSeconds(60);
++        assertTrue(servico.avisos(null).isEmpty());
++    }
++
++    @Test
++    void filtraPorResponsavel() {
++        criar("Pagar", T0.minusSeconds(1));
++        assertEquals(1, servico.avisos("ana").size());
++        assertTrue(servico.avisos("bia").isEmpty());
++    }
++}

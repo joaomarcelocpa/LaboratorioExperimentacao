@@ -1,0 +1,9 @@
+maquina,evento,cadeia,passo,desvio,motivo
+B,passo_descartado_na_retomada,8,4,,execucao interrompida depois do commit do passo e antes da linha do CSV
+B,cadeia_censurada,3,7,,erro_do_agente
+B,cadeia_descartada,3,,,"Cadeia contaminada: auxiliar de papel dos testes não achou o seletor de papel (8 testes de UI esperando 30 s) e passo 7 censurado por falha de rede (Maven sem resolver o POM pai, agente encerrado sem "
+B,cadeia_censurada,3,2,,erro_do_agente
+B,cadeia_descartada,3,,,"Segunda execução censurada por engano no passo 2: limite de sessão do plano (HTTP 429, o Claude Code sai com código 1) não era reconhecido quando o processo saía com erro. Corrigido em harness/agente."
+C,cadeia_censurada,6,7,,erro_do_agente
+C,censura_desfeita,6,7,,"limite do plano (HTTP 429, 'You've hit your session limit') classificado por engano como erro_do_agente; pelo protocolo nao censura"
+C,remedicao,5,,D6,"8 testes de TarefasUiTest e 1 de aceitacao reprovavam pelo auxiliar PapelNaTela antigo (62a62ef), nao pelo codigo do agente; testes medidos de novo com o auxiliar corrigido (D3) a partir do bundle, se"

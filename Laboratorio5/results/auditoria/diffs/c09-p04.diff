@@ -1,0 +1,1988 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index eee2c34..3238df1 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -44,7 +44,7 @@ Cada regra é um teste em `src/test/java/labexp/semente/ArquiteturaTest.java`.
+ 
+ ## Fora do escopo desta arquitetura
+ 
+-Não existem, de propósito: noção de empresa ou usuário.
++Não existe, de propósito, noção de usuário (autenticação). Empresa é só um escopo de dados, descrito abaixo.
+ 
+ ## Consulta de tarefas
+ 
+@@ -63,3 +63,9 @@ Os avisos são gerados por `GerarAvisos` (`AvisoService`), chamado a cada 5 s po
+ Formato: separador `,`, `;` ou tab; UTF-8 (com ou sem BOM) ou Windows-1252; cabeçalho opcional com `título`, `responsável`, `vencimento` (e `descrição`), em qualquer ordem; sem cabeçalho vale essa ordem. Vencimento aceito: ISO-8601 (com `Z`/offset, sem zona = UTC, ou só data) e `dd/MM/aaaa [HH:mm[:ss]]` (UTC). O número da linha é o da linha física do arquivo onde o registro começa (o cabeçalho é a linha 1). Linhas em branco são ignoradas.
+ 
+ Cada linha é validada pela própria `Tarefa`; linhas inválidas viram erro e não geram tarefa. As válidas são gravadas em uma única transação (`TarefaRepositorio.inserirTodas`, insert em lote): ou todas entram, ou nenhuma e a importação fica `FALHOU`.
++
++## Multiempresa
++
++Todo dado pertence a uma empresa (`domain.Empresa`, até 80 caracteres). A API a identifica pelo cabeçalho `X-Empresa`; ausente ou em branco vale a empresa padrão `padrao`. A migração V5 adiciona `empresa` (default `padrao`) a `tarefa`, `aviso` e `importacao`, de modo que os dados anteriores ficam na empresa padrão, e prefixa os índices de `tarefa` e `aviso` com `empresa`.
++
++Os controladores repassam a `Empresa` como primeiro argumento de cada porta; os repositórios sempre filtram por ela. Consultar, atualizar, concluir ou excluir tarefa (e consultar importação) de outra empresa dá `404`, como se não existisse. Avisos e importações também são isolados por empresa; o aviso herda a empresa da tarefa, e `GerarAvisos` continua global (varre todas as empresas). Na interface, `data-testid="empresa-input"` define a empresa usada em todas as chamadas; vazio usa a padrão.
+diff --git a/src/main/java/labexp/semente/adapter/in/web/AvisoController.java b/src/main/java/labexp/semente/adapter/in/web/AvisoController.java
+index 3d7f536..fbdb176 100644
+--- a/src/main/java/labexp/semente/adapter/in/web/AvisoController.java
++++ b/src/main/java/labexp/semente/adapter/in/web/AvisoController.java
+@@ -2,8 +2,10 @@ package labexp.semente.adapter.in.web;
+ 
+ import java.util.List;
+ import labexp.semente.application.port.in.ListarAvisos;
++import labexp.semente.domain.Empresa;
+ import org.springframework.web.bind.annotation.GetMapping;
+ import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RequestHeader;
+ import org.springframework.web.bind.annotation.RequestParam;
+ import org.springframework.web.bind.annotation.RestController;
+ 
+@@ -18,8 +20,10 @@ public class AvisoController {
+     }
+ 
+     @GetMapping
+-    public List<AvisoResponse> listar(@RequestParam(required = false) String responsavel) {
++    public List<AvisoResponse> listar(
++            @RequestHeader(value = TarefaController.EMPRESA, required = false) String empresa,
++            @RequestParam(required = false) String responsavel) {
+         String filtro = responsavel == null || responsavel.isBlank() ? null : responsavel.strip();
+-        return listar.listar(filtro).stream().map(AvisoResponse::de).toList();
++        return listar.listar(Empresa.de(empresa), filtro).stream().map(AvisoResponse::de).toList();
+     }
+ }
+diff --git a/src/main/java/labexp/semente/adapter/in/web/ImportacaoController.java b/src/main/java/labexp/semente/adapter/in/web/ImportacaoController.java
+index 29e4cb0..07e00e2 100644
+--- a/src/main/java/labexp/semente/adapter/in/web/ImportacaoController.java
++++ b/src/main/java/labexp/semente/adapter/in/web/ImportacaoController.java
+@@ -6,12 +6,14 @@ import java.util.UUID;
+ import labexp.semente.application.port.in.ConsultarImportacao;
+ import labexp.semente.application.port.in.ImportacaoNaoEncontradaException;
+ import labexp.semente.application.port.in.ImportarTarefas;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.TarefaInvalidaException;
+ import org.springframework.http.MediaType;
+ import org.springframework.http.ResponseEntity;
+ import org.springframework.web.bind.annotation.GetMapping;
+ import org.springframework.web.bind.annotation.PathVariable;
+ import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestHeader;
+ import org.springframework.web.bind.annotation.RequestMapping;
+ import org.springframework.web.bind.annotation.RequestPart;
+ import org.springframework.web.bind.annotation.RestController;
+@@ -30,25 +32,27 @@ public class ImportacaoController {
+     }
+ 
+     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+-    public ResponseEntity<ImportacaoResponse> iniciar(@RequestPart("arquivo") MultipartFile arquivo) {
++    public ResponseEntity<ImportacaoResponse> iniciar(@RequestHeader(value = TarefaController.EMPRESA, required = false) String empresa,
++            @RequestPart("arquivo") MultipartFile arquivo) {
+         byte[] conteudo;
+         try {
+             conteudo = arquivo.getBytes();
+         } catch (IOException e) {
+             throw new TarefaInvalidaException("nao foi possivel ler o arquivo enviado");
+         }
+-        ImportacaoResponse r = ImportacaoResponse.de(importar.iniciar(conteudo));
++        ImportacaoResponse r = ImportacaoResponse.de(importar.iniciar(Empresa.de(empresa), conteudo));
+         return ResponseEntity.accepted().location(URI.create("/importacoes/" + r.id())).body(r);
+     }
+ 
+     @GetMapping("/{id}")
+-    public ImportacaoResponse consultar(@PathVariable String id) {
++    public ImportacaoResponse consultar(@RequestHeader(value = TarefaController.EMPRESA, required = false) String empresa,
++            @PathVariable String id) {
+         UUID uuid;
+         try {
+             uuid = UUID.fromString(id);
+         } catch (IllegalArgumentException e) {
+             throw new ImportacaoNaoEncontradaException();
+         }
+-        return ImportacaoResponse.de(consultar.consultar(uuid));
++        return ImportacaoResponse.de(consultar.consultar(Empresa.de(empresa), uuid));
+     }
+ }
+diff --git a/src/main/java/labexp/semente/adapter/in/web/TarefaController.java b/src/main/java/labexp/semente/adapter/in/web/TarefaController.java
+index e5feb77..7af4198 100644
+--- a/src/main/java/labexp/semente/adapter/in/web/TarefaController.java
++++ b/src/main/java/labexp/semente/adapter/in/web/TarefaController.java
+@@ -11,6 +11,7 @@ import labexp.semente.application.port.in.ConsultarTarefa;
+ import labexp.semente.application.port.in.CriarTarefa;
+ import labexp.semente.application.port.in.ExcluirTarefa;
+ import labexp.semente.application.port.in.ListarTarefas;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.OrdemTarefas;
+ import labexp.semente.domain.Pagina;
+ import labexp.semente.domain.StatusTarefa;
+@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.PathVariable;
+ import org.springframework.web.bind.annotation.PostMapping;
+ import org.springframework.web.bind.annotation.PutMapping;
+ import org.springframework.web.bind.annotation.RequestBody;
++import org.springframework.web.bind.annotation.RequestHeader;
+ import org.springframework.web.bind.annotation.RequestMapping;
+ import org.springframework.web.bind.annotation.RequestParam;
+ import org.springframework.web.bind.annotation.RestController;
+@@ -31,6 +33,8 @@ import org.springframework.web.bind.annotation.RestController;
+ @RequestMapping("/tarefas")
+ public class TarefaController {
+ 
++    static final String EMPRESA = "X-Empresa";
++
+     private final CriarTarefa criar;
+     private final ListarTarefas listar;
+     private final ConsultarTarefa consultar;
+@@ -49,13 +53,15 @@ public class TarefaController {
+     }
+ 
+     @PostMapping
+-    public ResponseEntity<TarefaResponse> criar(@RequestBody TarefaRequest req) {
+-        TarefaResponse r = TarefaResponse.de(criar.criar(req.paraDados()));
++    public ResponseEntity<TarefaResponse> criar(@RequestHeader(value = EMPRESA, required = false) String empresa,
++            @RequestBody TarefaRequest req) {
++        TarefaResponse r = TarefaResponse.de(criar.criar(Empresa.de(empresa), req.paraDados()));
+         return ResponseEntity.created(URI.create("/tarefas/" + r.id())).body(r);
+     }
+ 
+     @GetMapping
+     public ResponseEntity<List<TarefaResponse>> listar(
++            @RequestHeader(value = EMPRESA, required = false) String empresa,
+             @RequestParam(required = false) String status,
+             @RequestParam(required = false) String responsavel,
+             @RequestParam(required = false) String ordenar,
+@@ -64,7 +70,7 @@ public class TarefaController {
+             @RequestParam(defaultValue = "" + ConsultaTarefas.TAMANHO_PADRAO) int tamanho) {
+         ConsultaTarefas consulta = new ConsultaTarefas(
+                 parseStatus(status), responsavel, parseOrdem(ordenar, direcao), pagina, tamanho);
+-        Pagina<Tarefa> resultado = listar.listar(consulta);
++        Pagina<Tarefa> resultado = listar.listar(Empresa.de(empresa), consulta);
+         return ResponseEntity.ok()
+                 .header("X-Total-Count", String.valueOf(resultado.total()))
+                 .body(resultado.itens().stream().map(TarefaResponse::de).toList());
+@@ -97,23 +103,27 @@ public class TarefaController {
+     }
+ 
+     @GetMapping("/{id}")
+-    public TarefaResponse consultar(@PathVariable UUID id) {
+-        return TarefaResponse.de(consultar.consultar(id));
++    public TarefaResponse consultar(@RequestHeader(value = EMPRESA, required = false) String empresa,
++            @PathVariable UUID id) {
++        return TarefaResponse.de(consultar.consultar(Empresa.de(empresa), id));
+     }
+ 
+     @PutMapping("/{id}")
+-    public TarefaResponse atualizar(@PathVariable UUID id, @RequestBody TarefaRequest req) {
+-        return TarefaResponse.de(atualizar.atualizar(id, req.paraDados()));
++    public TarefaResponse atualizar(@RequestHeader(value = EMPRESA, required = false) String empresa,
++            @PathVariable UUID id, @RequestBody TarefaRequest req) {
++        return TarefaResponse.de(atualizar.atualizar(Empresa.de(empresa), id, req.paraDados()));
+     }
+ 
+     @PostMapping("/{id}/concluir")
+-    public TarefaResponse concluir(@PathVariable UUID id) {
+-        return TarefaResponse.de(concluir.concluir(id));
++    public TarefaResponse concluir(@RequestHeader(value = EMPRESA, required = false) String empresa,
++            @PathVariable UUID id) {
++        return TarefaResponse.de(concluir.concluir(Empresa.de(empresa), id));
+     }
+ 
+     @DeleteMapping("/{id}")
+-    public ResponseEntity<Void> excluir(@PathVariable UUID id) {
+-        excluir.excluir(id);
++    public ResponseEntity<Void> excluir(@RequestHeader(value = EMPRESA, required = false) String empresa,
++            @PathVariable UUID id) {
++        excluir.excluir(Empresa.de(empresa), id);
+         return ResponseEntity.noContent().build();
+     }
+ }
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/AvisoEntity.java b/src/main/java/labexp/semente/adapter/out/persistence/AvisoEntity.java
+index 45ec2ec..f231b86 100644
+--- a/src/main/java/labexp/semente/adapter/out/persistence/AvisoEntity.java
++++ b/src/main/java/labexp/semente/adapter/out/persistence/AvisoEntity.java
+@@ -7,6 +7,7 @@ import jakarta.persistence.Table;
+ import java.time.Instant;
+ import java.util.UUID;
+ import labexp.semente.domain.Aviso;
++import labexp.semente.domain.Empresa;
+ 
+ @Entity
+ @Table(name = "aviso")
+@@ -14,6 +15,7 @@ class AvisoEntity {
+ 
+     @Id
+     private UUID id;
++    private String empresa;
+ 
+     @Column(name = "tarefa_id")
+     private UUID tarefaId;
+@@ -29,6 +31,6 @@ class AvisoEntity {
+     }
+ 
+     Aviso paraDominio() {
+-        return new Aviso(id, tarefaId, titulo, responsavel, vencimento, criadoEm);
++        return new Aviso(id, new Empresa(empresa), tarefaId, titulo, responsavel, vencimento, criadoEm);
+     }
+ }
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/AvisoJpaRepository.java b/src/main/java/labexp/semente/adapter/out/persistence/AvisoJpaRepository.java
+index aff9f29..ffae2ed 100644
+--- a/src/main/java/labexp/semente/adapter/out/persistence/AvisoJpaRepository.java
++++ b/src/main/java/labexp/semente/adapter/out/persistence/AvisoJpaRepository.java
+@@ -10,17 +10,18 @@ import org.springframework.data.repository.query.Param;
+ 
+ interface AvisoJpaRepository extends JpaRepository<AvisoEntity, UUID> {
+ 
+-    List<AvisoEntity> findAllByOrderByCriadoEmDescIdAsc();
++    List<AvisoEntity> findAllByEmpresaOrderByCriadoEmDescIdAsc(String empresa);
+ 
+-    List<AvisoEntity> findAllByResponsavelOrderByCriadoEmDescIdAsc(String responsavel);
++    List<AvisoEntity> findAllByEmpresaAndResponsavelOrderByCriadoEmDescIdAsc(String empresa, String responsavel);
+ 
+     @Modifying
+     @Query(value = """
+-            insert into aviso (id, tarefa_id, titulo, responsavel, vencimento, criado_em)
+-            values (:id, :tarefaId, :titulo, :responsavel, :vencimento, :criadoEm)
++            insert into aviso (id, empresa, tarefa_id, titulo, responsavel, vencimento, criado_em)
++            values (:id, :empresa, :tarefaId, :titulo, :responsavel, :vencimento, :criadoEm)
+             on conflict (tarefa_id) do nothing
+             """, nativeQuery = true)
+-    int inserirSeAusente(@Param("id") UUID id, @Param("tarefaId") UUID tarefaId, @Param("titulo") String titulo,
++    int inserirSeAusente(@Param("id") UUID id, @Param("empresa") String empresa,
++            @Param("tarefaId") UUID tarefaId, @Param("titulo") String titulo,
+             @Param("responsavel") String responsavel, @Param("vencimento") Instant vencimento,
+             @Param("criadoEm") Instant criadoEm);
+ }
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/AvisoRepositorioJpa.java b/src/main/java/labexp/semente/adapter/out/persistence/AvisoRepositorioJpa.java
+index 6734fc6..c632f73 100644
+--- a/src/main/java/labexp/semente/adapter/out/persistence/AvisoRepositorioJpa.java
++++ b/src/main/java/labexp/semente/adapter/out/persistence/AvisoRepositorioJpa.java
+@@ -4,6 +4,7 @@ import java.time.Instant;
+ import java.util.List;
+ import labexp.semente.application.port.out.AvisoRepositorio;
+ import labexp.semente.domain.Aviso;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.Tarefa;
+ import org.springframework.data.domain.PageRequest;
+ import org.springframework.stereotype.Component;
+@@ -30,16 +31,16 @@ class AvisoRepositorioJpa implements AvisoRepositorio {
+     @Override
+     @Transactional
+     public boolean registrar(Aviso a) {
+-        return avisos.inserirSeAusente(a.id(), a.tarefaId(), a.titulo(), a.responsavel(), a.vencimento(),
++        return avisos.inserirSeAusente(a.id(), a.empresa().nome(), a.tarefaId(), a.titulo(), a.responsavel(), a.vencimento(),
+                 a.criadoEm()) > 0;
+     }
+ 
+     @Override
+     @Transactional(readOnly = true)
+-    public List<Aviso> listar(String responsavel) {
++    public List<Aviso> listar(Empresa empresa, String responsavel) {
+         var entidades = responsavel == null
+-                ? avisos.findAllByOrderByCriadoEmDescIdAsc()
+-                : avisos.findAllByResponsavelOrderByCriadoEmDescIdAsc(responsavel);
++                ? avisos.findAllByEmpresaOrderByCriadoEmDescIdAsc(empresa.nome())
++                : avisos.findAllByEmpresaAndResponsavelOrderByCriadoEmDescIdAsc(empresa.nome(), responsavel);
+         return entidades.stream().map(AvisoEntity::paraDominio).toList();
+     }
+ }
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/ImportacaoRepositorioJdbc.java b/src/main/java/labexp/semente/adapter/out/persistence/ImportacaoRepositorioJdbc.java
+index 94018f5..466c055 100644
+--- a/src/main/java/labexp/semente/adapter/out/persistence/ImportacaoRepositorioJdbc.java
++++ b/src/main/java/labexp/semente/adapter/out/persistence/ImportacaoRepositorioJdbc.java
+@@ -5,6 +5,7 @@ import java.util.List;
+ import java.util.Optional;
+ import java.util.UUID;
+ import labexp.semente.application.port.out.ImportacaoRepositorio;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.ErroImportacao;
+ import labexp.semente.domain.Importacao;
+ import labexp.semente.domain.StatusImportacao;
+@@ -26,8 +27,8 @@ class ImportacaoRepositorioJdbc implements ImportacaoRepositorio {
+     @Override
+     @Transactional
+     public void criar(Importacao i) {
+-        jdbc.update("insert into importacao (id, status, importadas, falha, criada_em) values (?, ?, ?, ?, ?)",
+-                i.id(), i.status().name(), i.importadas(), i.falha(), Timestamp.from(i.criadaEm()));
++        jdbc.update("insert into importacao (id, empresa, status, importadas, falha, criada_em) values (?, ?, ?, ?, ?, ?)",
++                i.id(), i.empresa().nome(), i.status().name(), i.importadas(), i.falha(), Timestamp.from(i.criadaEm()));
+         gravarErros(i);
+     }
+ 
+@@ -51,13 +52,13 @@ class ImportacaoRepositorioJdbc implements ImportacaoRepositorio {
+ 
+     @Override
+     @Transactional(readOnly = true)
+-    public Optional<Importacao> buscar(UUID id) {
++    public Optional<Importacao> buscar(Empresa empresa, UUID id) {
+         List<Importacao> achadas = jdbc.query(
+-                "select status, importadas, falha, criada_em from importacao where id = ?",
+-                (rs, n) -> new Importacao(id, StatusImportacao.valueOf(rs.getString("status")),
++                "select status, importadas, falha, criada_em from importacao where id = ? and empresa = ?",
++                (rs, n) -> new Importacao(id, empresa, StatusImportacao.valueOf(rs.getString("status")),
+                         rs.getInt("importadas"), List.of(), rs.getString("falha"),
+                         rs.getTimestamp("criada_em").toInstant()),
+-                id);
++                id, empresa.nome());
+         if (achadas.isEmpty()) {
+             return Optional.empty();
+         }
+@@ -66,6 +67,6 @@ class ImportacaoRepositorioJdbc implements ImportacaoRepositorio {
+                 (rs, n) -> new ErroImportacao(rs.getInt("linha"), rs.getString("motivo")),
+                 id);
+         Importacao i = achadas.get(0);
+-        return Optional.of(new Importacao(id, i.status(), i.importadas(), erros, i.falha(), i.criadaEm()));
++        return Optional.of(new Importacao(id, empresa, i.status(), i.importadas(), erros, i.falha(), i.criadaEm()));
+     }
+ }
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/TarefaEntity.java b/src/main/java/labexp/semente/adapter/out/persistence/TarefaEntity.java
+index 884308b..ba29b4a 100644
+--- a/src/main/java/labexp/semente/adapter/out/persistence/TarefaEntity.java
++++ b/src/main/java/labexp/semente/adapter/out/persistence/TarefaEntity.java
+@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
+ import jakarta.persistence.Table;
+ import java.time.Instant;
+ import java.util.UUID;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.StatusTarefa;
+ import labexp.semente.domain.Tarefa;
+ 
+@@ -17,6 +18,7 @@ class TarefaEntity {
+ 
+     @Id
+     private UUID id;
++    private String empresa;
+     private String titulo;
+     private String descricao;
+     private String responsavel;
+@@ -34,6 +36,7 @@ class TarefaEntity {
+     static TarefaEntity de(Tarefa t) {
+         TarefaEntity e = new TarefaEntity();
+         e.id = t.id();
++        e.empresa = t.empresa().nome();
+         e.titulo = t.titulo();
+         e.descricao = t.descricao();
+         e.responsavel = t.responsavel();
+@@ -44,6 +47,6 @@ class TarefaEntity {
+     }
+ 
+     Tarefa paraDominio() {
+-        return new Tarefa(id, titulo, descricao, responsavel, vencimento, status, criadaEm);
++        return new Tarefa(id, new Empresa(empresa), titulo, descricao, responsavel, vencimento, status, criadaEm);
+     }
+ }
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/TarefaJpaRepository.java b/src/main/java/labexp/semente/adapter/out/persistence/TarefaJpaRepository.java
+index 5bd5dc2..008e8ac 100644
+--- a/src/main/java/labexp/semente/adapter/out/persistence/TarefaJpaRepository.java
++++ b/src/main/java/labexp/semente/adapter/out/persistence/TarefaJpaRepository.java
+@@ -2,6 +2,7 @@ package labexp.semente.adapter.out.persistence;
+ 
+ import java.time.Instant;
+ import java.util.List;
++import java.util.Optional;
+ import java.util.UUID;
+ import org.springframework.data.domain.Pageable;
+ import org.springframework.data.jpa.repository.JpaRepository;
+@@ -11,7 +12,11 @@ import org.springframework.data.repository.query.Param;
+ 
+ interface TarefaJpaRepository extends JpaRepository<TarefaEntity, UUID>, JpaSpecificationExecutor<TarefaEntity> {
+ 
+-    List<TarefaEntity> findAllByOrderByCriadaEmAscIdAsc();
++    Optional<TarefaEntity> findByEmpresaAndId(String empresa, UUID id);
++
++    boolean existsByEmpresaAndId(String empresa, UUID id);
++
++    List<TarefaEntity> findAllByEmpresaOrderByCriadaEmAscIdAsc(String empresa);
+ 
+     @Query("""
+             select t from TarefaEntity t
+diff --git a/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java b/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java
+index 741776e..e3a7e26 100644
+--- a/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java
++++ b/src/main/java/labexp/semente/adapter/out/persistence/TarefaRepositorioJpa.java
+@@ -7,6 +7,7 @@ import java.util.List;
+ import java.util.Optional;
+ import java.util.UUID;
+ import labexp.semente.domain.ConsultaTarefas;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.Pagina;
+ import labexp.semente.application.port.out.TarefaRepositorio;
+ import labexp.semente.domain.Tarefa;
+@@ -22,8 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
+ class TarefaRepositorioJpa implements TarefaRepositorio {
+ 
+     private static final String INSERIR = """
+-            insert into tarefa (id, titulo, descricao, responsavel, vencimento, status, criada_em)
+-            values (?, ?, ?, ?, ?, ?, ?)
++            insert into tarefa (id, empresa, titulo, descricao, responsavel, vencimento, status, criada_em)
++            values (?, ?, ?, ?, ?, ?, ?, ?)
+             """;
+     private static final int LOTE_INSERCAO = 1000;
+ 
+@@ -40,12 +41,13 @@ class TarefaRepositorioJpa implements TarefaRepositorio {
+     public void inserirTodas(List<Tarefa> tarefas) {
+         jdbc.batchUpdate(INSERIR, tarefas, LOTE_INSERCAO, (ps, t) -> {
+             ps.setObject(1, t.id());
+-            ps.setString(2, t.titulo());
+-            ps.setString(3, t.descricao());
+-            ps.setString(4, t.responsavel());
+-            ps.setTimestamp(5, Timestamp.from(t.vencimento()));
+-            ps.setString(6, t.status().name());
+-            ps.setTimestamp(7, Timestamp.from(t.criadaEm()));
++            ps.setString(2, t.empresa().nome());
++            ps.setString(3, t.titulo());
++            ps.setString(4, t.descricao());
++            ps.setString(5, t.responsavel());
++            ps.setTimestamp(6, Timestamp.from(t.vencimento()));
++            ps.setString(7, t.status().name());
++            ps.setTimestamp(8, Timestamp.from(t.criadaEm()));
+         });
+     }
+ 
+@@ -55,19 +57,20 @@ class TarefaRepositorioJpa implements TarefaRepositorio {
+     }
+ 
+     @Override
+-    public Optional<Tarefa> buscar(UUID id) {
+-        return jpa.findById(id).map(TarefaEntity::paraDominio);
++    public Optional<Tarefa> buscar(Empresa empresa, UUID id) {
++        return jpa.findByEmpresaAndId(empresa.nome(), id).map(TarefaEntity::paraDominio);
+     }
+ 
+     @Override
+-    public List<Tarefa> listar() {
+-        return jpa.findAllByOrderByCriadaEmAscIdAsc().stream().map(TarefaEntity::paraDominio).toList();
++    public List<Tarefa> listar(Empresa empresa) {
++        return jpa.findAllByEmpresaOrderByCriadaEmAscIdAsc(empresa.nome()).stream().map(TarefaEntity::paraDominio).toList();
+     }
+ 
+     @Override
+-    public Pagina<Tarefa> consultar(ConsultaTarefas c) {
++    public Pagina<Tarefa> consultar(Empresa empresa, ConsultaTarefas c) {
+         Specification<TarefaEntity> filtro = (raiz, q, cb) -> {
+             List<Predicate> condicoes = new ArrayList<>();
++            condicoes.add(cb.equal(raiz.get("empresa"), empresa.nome()));
+             if (c.status() != null) {
+                 condicoes.add(cb.equal(raiz.get("status"), c.status()));
+             }
+@@ -90,8 +93,8 @@ class TarefaRepositorioJpa implements TarefaRepositorio {
+     }
+ 
+     @Override
+-    public boolean excluir(UUID id) {
+-        if (!jpa.existsById(id)) {
++    public boolean excluir(Empresa empresa, UUID id) {
++        if (!jpa.existsByEmpresaAndId(empresa.nome(), id)) {
+             return false;
+         }
+         jpa.deleteById(id);
+diff --git a/src/main/java/labexp/semente/application/port/in/AtualizarTarefa.java b/src/main/java/labexp/semente/application/port/in/AtualizarTarefa.java
+index 6e1d3d8..a2a91c6 100644
+--- a/src/main/java/labexp/semente/application/port/in/AtualizarTarefa.java
++++ b/src/main/java/labexp/semente/application/port/in/AtualizarTarefa.java
+@@ -1,8 +1,9 @@
+ package labexp.semente.application.port.in;
+ 
+ import java.util.UUID;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.Tarefa;
+ 
+ public interface AtualizarTarefa {
+-    Tarefa atualizar(UUID id, DadosTarefa dados);
++    Tarefa atualizar(Empresa empresa, UUID id, DadosTarefa dados);
+ }
+diff --git a/src/main/java/labexp/semente/application/port/in/ConcluirTarefa.java b/src/main/java/labexp/semente/application/port/in/ConcluirTarefa.java
+index d325085..0add03e 100644
+--- a/src/main/java/labexp/semente/application/port/in/ConcluirTarefa.java
++++ b/src/main/java/labexp/semente/application/port/in/ConcluirTarefa.java
+@@ -1,8 +1,9 @@
+ package labexp.semente.application.port.in;
+ 
+ import java.util.UUID;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.Tarefa;
+ 
+ public interface ConcluirTarefa {
+-    Tarefa concluir(UUID id);
++    Tarefa concluir(Empresa empresa, UUID id);
+ }
+diff --git a/src/main/java/labexp/semente/application/port/in/ConsultarImportacao.java b/src/main/java/labexp/semente/application/port/in/ConsultarImportacao.java
+index db10335..34486bb 100644
+--- a/src/main/java/labexp/semente/application/port/in/ConsultarImportacao.java
++++ b/src/main/java/labexp/semente/application/port/in/ConsultarImportacao.java
+@@ -1,8 +1,9 @@
+ package labexp.semente.application.port.in;
+ 
+ import java.util.UUID;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.Importacao;
+ 
+ public interface ConsultarImportacao {
+-    Importacao consultar(UUID id);
++    Importacao consultar(Empresa empresa, UUID id);
+ }
+diff --git a/src/main/java/labexp/semente/application/port/in/ConsultarTarefa.java b/src/main/java/labexp/semente/application/port/in/ConsultarTarefa.java
+index df514d3..6d6c011 100644
+--- a/src/main/java/labexp/semente/application/port/in/ConsultarTarefa.java
++++ b/src/main/java/labexp/semente/application/port/in/ConsultarTarefa.java
+@@ -1,8 +1,9 @@
+ package labexp.semente.application.port.in;
+ 
+ import java.util.UUID;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.Tarefa;
+ 
+ public interface ConsultarTarefa {
+-    Tarefa consultar(UUID id);
++    Tarefa consultar(Empresa empresa, UUID id);
+ }
+diff --git a/src/main/java/labexp/semente/application/port/in/CriarTarefa.java b/src/main/java/labexp/semente/application/port/in/CriarTarefa.java
+index ef2f7cf..b0b9c72 100644
+--- a/src/main/java/labexp/semente/application/port/in/CriarTarefa.java
++++ b/src/main/java/labexp/semente/application/port/in/CriarTarefa.java
+@@ -1,7 +1,8 @@
+ package labexp.semente.application.port.in;
+ 
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.Tarefa;
+ 
+ public interface CriarTarefa {
+-    Tarefa criar(DadosTarefa dados);
++    Tarefa criar(Empresa empresa, DadosTarefa dados);
+ }
+diff --git a/src/main/java/labexp/semente/application/port/in/ExcluirTarefa.java b/src/main/java/labexp/semente/application/port/in/ExcluirTarefa.java
+index 54c27e1..6f0d2d0 100644
+--- a/src/main/java/labexp/semente/application/port/in/ExcluirTarefa.java
++++ b/src/main/java/labexp/semente/application/port/in/ExcluirTarefa.java
+@@ -1,7 +1,8 @@
+ package labexp.semente.application.port.in;
+ 
+ import java.util.UUID;
++import labexp.semente.domain.Empresa;
+ 
+ public interface ExcluirTarefa {
+-    void excluir(UUID id);
++    void excluir(Empresa empresa, UUID id);
+ }
+diff --git a/src/main/java/labexp/semente/application/port/in/ImportarTarefas.java b/src/main/java/labexp/semente/application/port/in/ImportarTarefas.java
+index 53b4822..9047529 100644
+--- a/src/main/java/labexp/semente/application/port/in/ImportarTarefas.java
++++ b/src/main/java/labexp/semente/application/port/in/ImportarTarefas.java
+@@ -1,8 +1,9 @@
+ package labexp.semente.application.port.in;
+ 
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.Importacao;
+ 
+ public interface ImportarTarefas {
+     /** Registra a importação e devolve imediatamente; o processamento ocorre em segundo plano. */
+-    Importacao iniciar(byte[] conteudoCsv);
++    Importacao iniciar(Empresa empresa, byte[] conteudoCsv);
+ }
+diff --git a/src/main/java/labexp/semente/application/port/in/ListarAvisos.java b/src/main/java/labexp/semente/application/port/in/ListarAvisos.java
+index 8a6dc93..a5cff17 100644
+--- a/src/main/java/labexp/semente/application/port/in/ListarAvisos.java
++++ b/src/main/java/labexp/semente/application/port/in/ListarAvisos.java
+@@ -2,7 +2,8 @@ package labexp.semente.application.port.in;
+ 
+ import java.util.List;
+ import labexp.semente.domain.Aviso;
++import labexp.semente.domain.Empresa;
+ 
+ public interface ListarAvisos {
+-    List<Aviso> listar(String responsavel);
++    List<Aviso> listar(Empresa empresa, String responsavel);
+ }
+diff --git a/src/main/java/labexp/semente/application/port/in/ListarTarefas.java b/src/main/java/labexp/semente/application/port/in/ListarTarefas.java
+index 2193923..cffde0a 100644
+--- a/src/main/java/labexp/semente/application/port/in/ListarTarefas.java
++++ b/src/main/java/labexp/semente/application/port/in/ListarTarefas.java
+@@ -2,11 +2,12 @@ package labexp.semente.application.port.in;
+ 
+ import java.util.List;
+ import labexp.semente.domain.ConsultaTarefas;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.Pagina;
+ import labexp.semente.domain.Tarefa;
+ 
+ public interface ListarTarefas {
+-    List<Tarefa> listar();
++    List<Tarefa> listar(Empresa empresa);
+ 
+-    Pagina<Tarefa> listar(ConsultaTarefas consulta);
++    Pagina<Tarefa> listar(Empresa empresa, ConsultaTarefas consulta);
+ }
+diff --git a/src/main/java/labexp/semente/application/port/out/AvisoRepositorio.java b/src/main/java/labexp/semente/application/port/out/AvisoRepositorio.java
+index a06ea59..104337e 100644
+--- a/src/main/java/labexp/semente/application/port/out/AvisoRepositorio.java
++++ b/src/main/java/labexp/semente/application/port/out/AvisoRepositorio.java
+@@ -3,6 +3,7 @@ package labexp.semente.application.port.out;
+ import java.time.Instant;
+ import java.util.List;
+ import labexp.semente.domain.Aviso;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.Tarefa;
+ 
+ public interface AvisoRepositorio {
+@@ -10,5 +11,5 @@ public interface AvisoRepositorio {
+ 
+     boolean registrar(Aviso aviso);
+ 
+-    List<Aviso> listar(String responsavel);
++    List<Aviso> listar(Empresa empresa, String responsavel);
+ }
+diff --git a/src/main/java/labexp/semente/application/port/out/ImportacaoRepositorio.java b/src/main/java/labexp/semente/application/port/out/ImportacaoRepositorio.java
+index 0cfd89c..311f3a4 100644
+--- a/src/main/java/labexp/semente/application/port/out/ImportacaoRepositorio.java
++++ b/src/main/java/labexp/semente/application/port/out/ImportacaoRepositorio.java
+@@ -2,6 +2,7 @@ package labexp.semente.application.port.out;
+ 
+ import java.util.Optional;
+ import java.util.UUID;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.Importacao;
+ 
+ public interface ImportacaoRepositorio {
+@@ -9,5 +10,5 @@ public interface ImportacaoRepositorio {
+ 
+     void atualizar(Importacao importacao);
+ 
+-    Optional<Importacao> buscar(UUID id);
++    Optional<Importacao> buscar(Empresa empresa, UUID id);
+ }
+diff --git a/src/main/java/labexp/semente/application/port/out/TarefaRepositorio.java b/src/main/java/labexp/semente/application/port/out/TarefaRepositorio.java
+index eef8843..f95b8c6 100644
+--- a/src/main/java/labexp/semente/application/port/out/TarefaRepositorio.java
++++ b/src/main/java/labexp/semente/application/port/out/TarefaRepositorio.java
+@@ -5,6 +5,7 @@ import java.util.List;
+ import java.util.Optional;
+ import java.util.UUID;
+ import labexp.semente.domain.ConsultaTarefas;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.OrdemTarefas;
+ import labexp.semente.domain.Pagina;
+ import labexp.semente.domain.Tarefa;
+@@ -12,25 +13,25 @@ import labexp.semente.domain.Tarefa;
+ public interface TarefaRepositorio {
+     Tarefa salvar(Tarefa tarefa);
+ 
+-    Optional<Tarefa> buscar(UUID id);
++    Optional<Tarefa> buscar(Empresa empresa, UUID id);
+ 
+-    List<Tarefa> listar();
++    List<Tarefa> listar(Empresa empresa);
+ 
+-    boolean excluir(UUID id);
++    boolean excluir(Empresa empresa, UUID id);
+ 
+     /** Insere todas as tarefas de forma atomica: ou todas sao gravadas, ou nenhuma. */
+     default void inserirTodas(List<Tarefa> tarefas) {
+         tarefas.forEach(this::salvar);
+     }
+ 
+-    default Pagina<Tarefa> consultar(ConsultaTarefas c) {
++    default Pagina<Tarefa> consultar(Empresa empresa, ConsultaTarefas c) {
+         Comparator<Tarefa> ordem = switch (c.ordem()) {
+             case CRIACAO -> Comparator.comparing(Tarefa::criadaEm).thenComparing(Tarefa::id);
+             case VENCIMENTO_CRESCENTE -> Comparator.comparing(Tarefa::vencimento).thenComparing(Tarefa::id);
+             case VENCIMENTO_DECRESCENTE ->
+                 Comparator.comparing(Tarefa::vencimento).thenComparing(Tarefa::id).reversed();
+         };
+-        List<Tarefa> filtradas = listar().stream()
++        List<Tarefa> filtradas = listar(empresa).stream()
+                 .filter(t -> c.status() == null || t.status() == c.status())
+                 .filter(t -> c.responsavel() == null || t.responsavel().equals(c.responsavel()))
+                 .sorted(ordem)
+diff --git a/src/main/java/labexp/semente/application/service/AvisoService.java b/src/main/java/labexp/semente/application/service/AvisoService.java
+index e376d45..8d4d89f 100644
+--- a/src/main/java/labexp/semente/application/service/AvisoService.java
++++ b/src/main/java/labexp/semente/application/service/AvisoService.java
+@@ -6,6 +6,7 @@ import labexp.semente.application.port.in.GerarAvisos;
+ import labexp.semente.application.port.in.ListarAvisos;
+ import labexp.semente.application.port.out.AvisoRepositorio;
+ import labexp.semente.domain.Aviso;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.Tarefa;
+ 
+ public final class AvisoService implements GerarAvisos, ListarAvisos {
+@@ -40,8 +41,8 @@ public final class AvisoService implements GerarAvisos, ListarAvisos {
+     }
+ 
+     @Override
+-    public List<Aviso> listar(String responsavel) {
++    public List<Aviso> listar(Empresa empresa, String responsavel) {
+         gerar();
+-        return repositorio.listar(responsavel);
++        return repositorio.listar(empresa, responsavel);
+     }
+ }
+diff --git a/src/main/java/labexp/semente/application/service/ImportacaoService.java b/src/main/java/labexp/semente/application/service/ImportacaoService.java
+index 2bf686e..e6d7005 100644
+--- a/src/main/java/labexp/semente/application/service/ImportacaoService.java
++++ b/src/main/java/labexp/semente/application/service/ImportacaoService.java
+@@ -10,6 +10,7 @@ import labexp.semente.application.port.in.ImportacaoNaoEncontradaException;
+ import labexp.semente.application.port.in.ImportarTarefas;
+ import labexp.semente.application.port.out.ImportacaoRepositorio;
+ import labexp.semente.application.port.out.TarefaRepositorio;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.Importacao;
+ import labexp.semente.domain.TarefaInvalidaException;
+ 
+@@ -31,11 +32,11 @@ public final class ImportacaoService implements ImportarTarefas, ConsultarImport
+     }
+ 
+     @Override
+-    public Importacao iniciar(byte[] conteudoCsv) {
++    public Importacao iniciar(Empresa empresa, byte[] conteudoCsv) {
+         if (conteudoCsv == null || conteudoCsv.length == 0) {
+             throw new TarefaInvalidaException("arquivo vazio");
+         }
+-        Importacao importacao = Importacao.nova(relogio.instant());
++        Importacao importacao = Importacao.nova(empresa, relogio.instant());
+         importacoes.criar(importacao);
+         try {
+             executor.execute(() -> processar(importacao, conteudoCsv));
+@@ -47,14 +48,14 @@ public final class ImportacaoService implements ImportarTarefas, ConsultarImport
+     }
+ 
+     @Override
+-    public Importacao consultar(UUID id) {
+-        return importacoes.buscar(id).orElseThrow(ImportacaoNaoEncontradaException::new);
++    public Importacao consultar(Empresa empresa, UUID id) {
++        return importacoes.buscar(empresa, id).orElseThrow(ImportacaoNaoEncontradaException::new);
+     }
+ 
+     private void processar(Importacao importacao, byte[] conteudo) {
+         LeitorCsvTarefas.Resultado lido;
+         try {
+-            lido = LeitorCsvTarefas.ler(conteudo);
++            lido = LeitorCsvTarefas.ler(importacao.empresa(), conteudo);
+             tarefas.inserirTodas(lido.tarefas());
+         } catch (TarefaInvalidaException e) {
+             registrar(importacao.falhou(e.getMessage()));
+diff --git a/src/main/java/labexp/semente/application/service/LeitorCsvTarefas.java b/src/main/java/labexp/semente/application/service/LeitorCsvTarefas.java
+index aa2aee1..c9313f8 100644
+--- a/src/main/java/labexp/semente/application/service/LeitorCsvTarefas.java
++++ b/src/main/java/labexp/semente/application/service/LeitorCsvTarefas.java
+@@ -17,6 +17,7 @@ import java.time.format.ResolverStyle;
+ import java.util.ArrayList;
+ import java.util.List;
+ import java.util.Locale;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.ErroImportacao;
+ import labexp.semente.domain.Tarefa;
+ import labexp.semente.domain.TarefaInvalidaException;
+@@ -46,7 +47,7 @@ final class LeitorCsvTarefas {
+     private LeitorCsvTarefas() {
+     }
+ 
+-    static Resultado ler(byte[] conteudo) {
++    static Resultado ler(Empresa empresa, byte[] conteudo) {
+         String texto = decodificar(conteudo);
+         List<Registro> registros = registros(texto, separador(texto));
+         List<Tarefa> tarefas = new ArrayList<>();
+@@ -70,7 +71,7 @@ final class LeitorCsvTarefas {
+                 if (r.aspasAbertas()) {
+                     throw new TarefaInvalidaException("aspas nao fechadas");
+                 }
+-                tarefas.add(tarefa(r, colunas));
++                tarefas.add(tarefa(empresa, r, colunas));
+             } catch (TarefaInvalidaException e) {
+                 erros.add(new ErroImportacao(r.linha(), e.getMessage()));
+             }
+@@ -78,9 +79,9 @@ final class LeitorCsvTarefas {
+         return new Resultado(tarefas, erros);
+     }
+ 
+-    private static Tarefa tarefa(Registro r, Colunas c) {
++    private static Tarefa tarefa(Empresa empresa, Registro r, Colunas c) {
+         Instant vencimento = vencimento(campo(r, c.vencimento()));
+-        return Tarefa.nova(campo(r, c.titulo()), c.descricao() < 0 ? null : campo(r, c.descricao()),
++        return Tarefa.nova(empresa, campo(r, c.titulo()), c.descricao() < 0 ? null : campo(r, c.descricao()),
+                 campo(r, c.responsavel()), vencimento);
+     }
+ 
+diff --git a/src/main/java/labexp/semente/application/service/TarefaService.java b/src/main/java/labexp/semente/application/service/TarefaService.java
+index 963bfef..88970c9 100644
+--- a/src/main/java/labexp/semente/application/service/TarefaService.java
++++ b/src/main/java/labexp/semente/application/service/TarefaService.java
+@@ -10,6 +10,7 @@ import labexp.semente.application.port.in.CriarTarefa;
+ import labexp.semente.application.port.in.DadosTarefa;
+ import labexp.semente.application.port.in.ExcluirTarefa;
+ import labexp.semente.application.port.in.ListarTarefas;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.Pagina;
+ import labexp.semente.application.port.in.TarefaNaoEncontradaException;
+ import labexp.semente.application.port.out.TarefaRepositorio;
+@@ -25,39 +26,39 @@ public final class TarefaService implements CriarTarefa, ListarTarefas, Consulta
+     }
+ 
+     @Override
+-    public Tarefa criar(DadosTarefa d) {
+-        return repositorio.salvar(Tarefa.nova(d.titulo(), d.descricao(), d.responsavel(), d.vencimento()));
++    public Tarefa criar(Empresa empresa, DadosTarefa d) {
++        return repositorio.salvar(Tarefa.nova(empresa, d.titulo(), d.descricao(), d.responsavel(), d.vencimento()));
+     }
+ 
+     @Override
+-    public List<Tarefa> listar() {
+-        return repositorio.listar();
++    public List<Tarefa> listar(Empresa empresa) {
++        return repositorio.listar(empresa);
+     }
+ 
+     @Override
+-    public Pagina<Tarefa> listar(ConsultaTarefas consulta) {
+-        return repositorio.consultar(consulta);
++    public Pagina<Tarefa> listar(Empresa empresa, ConsultaTarefas consulta) {
++        return repositorio.consultar(empresa, consulta);
+     }
+ 
+     @Override
+-    public Tarefa consultar(UUID id) {
+-        return repositorio.buscar(id).orElseThrow(() -> new TarefaNaoEncontradaException(id));
++    public Tarefa consultar(Empresa empresa, UUID id) {
++        return repositorio.buscar(empresa, id).orElseThrow(() -> new TarefaNaoEncontradaException(id));
+     }
+ 
+     @Override
+-    public Tarefa atualizar(UUID id, DadosTarefa d) {
+-        Tarefa atual = consultar(id);
++    public Tarefa atualizar(Empresa empresa, UUID id, DadosTarefa d) {
++        Tarefa atual = consultar(empresa, id);
+         return repositorio.salvar(atual.atualizada(d.titulo(), d.descricao(), d.responsavel(), d.vencimento()));
+     }
+ 
+     @Override
+-    public Tarefa concluir(UUID id) {
+-        return repositorio.salvar(consultar(id).concluida());
++    public Tarefa concluir(Empresa empresa, UUID id) {
++        return repositorio.salvar(consultar(empresa, id).concluida());
+     }
+ 
+     @Override
+-    public void excluir(UUID id) {
+-        if (!repositorio.excluir(id)) {
++    public void excluir(Empresa empresa, UUID id) {
++        if (!repositorio.excluir(empresa, id)) {
+             throw new TarefaNaoEncontradaException(id);
+         }
+     }
+diff --git a/src/main/java/labexp/semente/domain/Aviso.java b/src/main/java/labexp/semente/domain/Aviso.java
+index 8df92e2..45d92ff 100644
+--- a/src/main/java/labexp/semente/domain/Aviso.java
++++ b/src/main/java/labexp/semente/domain/Aviso.java
+@@ -6,6 +6,7 @@ import java.util.UUID;
+ 
+ public record Aviso(
+         UUID id,
++        Empresa empresa,
+         UUID tarefaId,
+         String titulo,
+         String responsavel,
+@@ -18,7 +19,7 @@ public record Aviso(
+     }
+ 
+     public static Aviso de(Tarefa tarefa, Instant agora) {
+-        return new Aviso(UUID.randomUUID(), tarefa.id(), tarefa.titulo(), tarefa.responsavel(),
++        return new Aviso(UUID.randomUUID(), tarefa.empresa(), tarefa.id(), tarefa.titulo(), tarefa.responsavel(),
+                 tarefa.vencimento(), agora);
+     }
+ }
+diff --git a/src/main/java/labexp/semente/domain/Empresa.java b/src/main/java/labexp/semente/domain/Empresa.java
+new file mode 100644
+index 0000000..25a8af1
+--- /dev/null
++++ b/src/main/java/labexp/semente/domain/Empresa.java
+@@ -0,0 +1,21 @@
++package labexp.semente.domain;
++
++public record Empresa(String nome) {
++
++    public static final Empresa PADRAO = new Empresa("padrao");
++    private static final int MAX_NOME = 80;
++
++    public Empresa {
++        if (nome == null || nome.isBlank()) {
++            throw new TarefaInvalidaException("empresa e obrigatoria");
++        }
++        nome = nome.strip();
++        if (nome.length() > MAX_NOME) {
++            throw new TarefaInvalidaException("empresa excede " + MAX_NOME + " caracteres");
++        }
++    }
++
++    public static Empresa de(String nome) {
++        return nome == null || nome.isBlank() ? PADRAO : new Empresa(nome);
++    }
++}
+diff --git a/src/main/java/labexp/semente/domain/Importacao.java b/src/main/java/labexp/semente/domain/Importacao.java
+index 04afba2..6415853 100644
+--- a/src/main/java/labexp/semente/domain/Importacao.java
++++ b/src/main/java/labexp/semente/domain/Importacao.java
+@@ -6,6 +6,7 @@ import java.util.UUID;
+ 
+ public record Importacao(
+         UUID id,
++        Empresa empresa,
+         StatusImportacao status,
+         int importadas,
+         List<ErroImportacao> erros,
+@@ -16,15 +17,15 @@ public record Importacao(
+         erros = List.copyOf(erros);
+     }
+ 
+-    public static Importacao nova(Instant agora) {
+-        return new Importacao(UUID.randomUUID(), StatusImportacao.PROCESSANDO, 0, List.of(), null, agora);
++    public static Importacao nova(Empresa empresa, Instant agora) {
++        return new Importacao(UUID.randomUUID(), empresa, StatusImportacao.PROCESSANDO, 0, List.of(), null, agora);
+     }
+ 
+     public Importacao concluida(int importadas, List<ErroImportacao> erros) {
+-        return new Importacao(id, StatusImportacao.CONCLUIDA, importadas, erros, null, criadaEm);
++        return new Importacao(id, empresa, StatusImportacao.CONCLUIDA, importadas, erros, null, criadaEm);
+     }
+ 
+     public Importacao falhou(String motivo) {
+-        return new Importacao(id, StatusImportacao.FALHOU, 0, List.of(), motivo, criadaEm);
++        return new Importacao(id, empresa, StatusImportacao.FALHOU, 0, List.of(), motivo, criadaEm);
+     }
+ }
+diff --git a/src/main/java/labexp/semente/domain/Tarefa.java b/src/main/java/labexp/semente/domain/Tarefa.java
+index 164fc0e..4c3dbbe 100644
+--- a/src/main/java/labexp/semente/domain/Tarefa.java
++++ b/src/main/java/labexp/semente/domain/Tarefa.java
+@@ -6,6 +6,7 @@ import java.util.UUID;
+ 
+ public record Tarefa(
+         UUID id,
++        Empresa empresa,
+         String titulo,
+         String descricao,
+         String responsavel,
+@@ -18,6 +19,9 @@ public record Tarefa(
+     private static final int MAX_RESPONSAVEL = 80;
+ 
+     public Tarefa {
++        if (empresa == null) {
++            throw new TarefaInvalidaException("empresa e obrigatoria");
++        }
+         titulo = obrigatorio(titulo, "titulo", MAX_TITULO);
+         responsavel = obrigatorio(responsavel, "responsavel", MAX_RESPONSAVEL);
+         if (descricao != null && descricao.length() > MAX_DESCRICAO) {
+@@ -30,20 +34,20 @@ public record Tarefa(
+         vencimento = vencimento.truncatedTo(ChronoUnit.MICROS);
+     }
+ 
+-    public static Tarefa nova(String titulo, String descricao, String responsavel, Instant vencimento) {
+-        return new Tarefa(UUID.randomUUID(), titulo, descricao, responsavel, vencimento,
++    public static Tarefa nova(Empresa empresa, String titulo, String descricao, String responsavel, Instant vencimento) {
++        return new Tarefa(UUID.randomUUID(), empresa, titulo, descricao, responsavel, vencimento,
+                 StatusTarefa.PENDENTE, Instant.now());
+     }
+ 
+     public Tarefa atualizada(String titulo, String descricao, String responsavel, Instant vencimento) {
+-        return new Tarefa(id, titulo, descricao, responsavel, vencimento, status, criadaEm);
++        return new Tarefa(id, empresa, titulo, descricao, responsavel, vencimento, status, criadaEm);
+     }
+ 
+     public Tarefa concluida() {
+         if (status == StatusTarefa.CONCLUIDA) {
+             return this;
+         }
+-        return new Tarefa(id, titulo, descricao, responsavel, vencimento, StatusTarefa.CONCLUIDA, criadaEm);
++        return new Tarefa(id, empresa, titulo, descricao, responsavel, vencimento, StatusTarefa.CONCLUIDA, criadaEm);
+     }
+ 
+     private static String obrigatorio(String valor, String campo, int max) {
+diff --git a/src/main/resources/db/migration/V5__empresa.sql b/src/main/resources/db/migration/V5__empresa.sql
+new file mode 100644
+index 0000000..9edac2b
+--- /dev/null
++++ b/src/main/resources/db/migration/V5__empresa.sql
+@@ -0,0 +1,19 @@
++alter table tarefa add column empresa varchar(80) not null default 'padrao';
++alter table aviso add column empresa varchar(80) not null default 'padrao';
++alter table importacao add column empresa varchar(80) not null default 'padrao';
++
++drop index idx_tarefa_resp_status_venc;
++drop index idx_tarefa_resp_venc;
++drop index idx_tarefa_status_venc;
++drop index idx_tarefa_venc;
++drop index idx_tarefa_criada;
++create index idx_tarefa_emp_resp_status_venc on tarefa (empresa, responsavel, status, vencimento, id);
++create index idx_tarefa_emp_resp_venc on tarefa (empresa, responsavel, vencimento, id);
++create index idx_tarefa_emp_status_venc on tarefa (empresa, status, vencimento, id);
++create index idx_tarefa_emp_venc on tarefa (empresa, vencimento, id);
++create index idx_tarefa_emp_criada on tarefa (empresa, criada_em, id);
++
++drop index idx_aviso_criado;
++drop index idx_aviso_resp_criado;
++create index idx_aviso_emp_criado on aviso (empresa, criado_em desc, id);
++create index idx_aviso_emp_resp_criado on aviso (empresa, responsavel, criado_em desc, id);
+diff --git a/src/main/resources/static/app.js b/src/main/resources/static/app.js
+index 5d67eb0..4d91323 100644
+--- a/src/main/resources/static/app.js
++++ b/src/main/resources/static/app.js
+@@ -11,10 +11,12 @@ const cancelar = document.getElementById('cancelar');
+ const secao = document.getElementById('form-titulo-secao');
+ const lista = document.getElementById('lista');
+ 
++const empresaInput = document.getElementById('empresa');
+ let editando = null;
+ let pagina = 1;
+ let versao = 0;
+ let temporizador = null;
++let temporizadorEmpresa = null;
+ const TAMANHO = 50;
+ 
+ const filtroStatus = document.getElementById('filtro-status');
+@@ -24,6 +26,14 @@ const anterior = document.getElementById('pagina-anterior');
+ const proxima = document.getElementById('pagina-proxima');
+ const info = document.getElementById('pagina-info');
+ 
++function empresaAtual() {
++  return empresaInput.value.trim();
++}
++
++function cabecalhos(empresa = empresaAtual()) {
++  return empresa ? { 'X-Empresa': empresa } : {};
++}
++
+ function mostrarErro(mensagem) {
+   erro.textContent = mensagem || '';
+   erro.hidden = !mensagem;
+@@ -36,7 +46,7 @@ function paraLocal(iso) {
+ }
+ 
+ async function chamar(metodo, url, corpo) {
+-  const opcoes = { method: metodo, headers: {} };
++  const opcoes = { method: metodo, headers: cabecalhos() };
+   if (corpo) {
+     opcoes.headers['Content-Type'] = 'application/json';
+     opcoes.body = JSON.stringify(corpo);
+@@ -138,7 +148,7 @@ async function carregar() {
+     params.set('ordenar', 'vencimento');
+     params.set('direcao', ordenar.value);
+   }
+-  const resposta = await fetch(`${API}?${params}`);
++  const resposta = await fetch(`${API}?${params}`, { headers: cabecalhos() });
+   const tarefas = await resposta.json();
+   if (!resposta.ok) throw new Error(tarefas.mensagem || 'erro inesperado');
+   if (minha !== versao) return;
+@@ -180,6 +190,23 @@ form.addEventListener('submit', (evento) => {
+ 
+ cancelar.addEventListener('click', limparFormulario);
+ 
++let empresaExibida = empresaAtual();
++function trocarEmpresa() {
++  if (empresaAtual() === empresaExibida) return;
++  empresaExibida = empresaAtual();
++  limparFormulario();
++  resultadoImportacao.hidden = true;
++  lista.replaceChildren();
++  listaAvisos.replaceChildren();
++  recarregarDoInicio();
++  atualizarAvisos();
++}
++empresaInput.addEventListener('input', () => {
++  clearTimeout(temporizadorEmpresa);
++  temporizadorEmpresa = setTimeout(trocarEmpresa, 250);
++});
++empresaInput.addEventListener('change', trocarEmpresa);
++
+ carregar().catch((e) => mostrarErro(e.message));
+ 
+ const listaAvisos = document.getElementById('lista-avisos');
+@@ -196,9 +223,11 @@ function desenharAviso(a) {
+ }
+ 
+ async function carregarAvisos() {
+-  const resposta = await fetch('/avisos');
++  const empresa = empresaAtual();
++  const resposta = await fetch('/avisos', { headers: cabecalhos(empresa) });
+   if (!resposta.ok) return;
+   const avisos = await resposta.json();
++  if (empresa !== empresaAtual()) return;
+   listaAvisos.replaceChildren(...avisos.slice(0, MAX_AVISOS_EXIBIDOS).map(desenharAviso));
+ }
+ 
+@@ -242,12 +271,12 @@ function mostrarResultadoImportacao(r) {
+   resultadoImportacao.hidden = false;
+ }
+ 
+-async function acompanharImportacao(id) {
++async function acompanharImportacao(id, empresa) {
+   let falhas = 0;
+   while (true) {
+     await pausa(INTERVALO_IMPORTACAO_MS);
+     try {
+-      const resposta = await fetch(`/importacoes/${id}`);
++      const resposta = await fetch(`/importacoes/${id}`, { headers: cabecalhos(empresa) });
+       const dados = await resposta.json();
+       if (!resposta.ok) throw new Error(dados.mensagem || 'erro inesperado');
+       falhas = 0;
+@@ -262,14 +291,15 @@ async function importarCsv() {
+   const arquivo = arquivoCsv.files[0];
+   if (!arquivo) throw new Error('selecione um arquivo CSV');
+   resultadoImportacao.hidden = true;
++  const empresa = empresaAtual();
+   const corpo = new FormData();
+   corpo.append('arquivo', arquivo);
+-  const resposta = await fetch('/importacoes', { method: 'POST', body: corpo });
++  const resposta = await fetch('/importacoes', { method: 'POST', body: corpo, headers: cabecalhos(empresa) });
+   const iniciada = await resposta.json();
+   if (!resposta.ok) throw new Error(iniciada.mensagem || 'erro inesperado');
+   statusImportacao.textContent = 'Importando… você pode continuar usando a tela.';
+-  const final = await acompanharImportacao(iniciada.id);
+-  mostrarResultadoImportacao(final);
++  const final = await acompanharImportacao(iniciada.id, empresa);
++  if (empresa === empresaAtual()) mostrarResultadoImportacao(final);
+   arquivoCsv.value = '';
+ }
+ 
+diff --git a/src/main/resources/static/index.html b/src/main/resources/static/index.html
+index 4cf3f45..1e5ab47 100644
+--- a/src/main/resources/static/index.html
++++ b/src/main/resources/static/index.html
+@@ -10,6 +10,10 @@
+   <main>
+     <h1>Tarefas</h1>
+ 
++    <label class="empresa">Empresa
++      <input id="empresa" data-testid="empresa-input" maxlength="80" autocomplete="off">
++    </label>
++
+     <form id="form" novalidate>
+       <h2 id="form-titulo-secao">Nova tarefa</h2>
+       <label>Título
+diff --git a/src/test/java/labexp/semente/adapter/web/ImportacaoControllerTest.java b/src/test/java/labexp/semente/adapter/web/ImportacaoControllerTest.java
+index 5749a3c..616f72f 100644
+--- a/src/test/java/labexp/semente/adapter/web/ImportacaoControllerTest.java
++++ b/src/test/java/labexp/semente/adapter/web/ImportacaoControllerTest.java
+@@ -1,6 +1,7 @@
+ package labexp.semente.adapter.web;
+ 
+ import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertTrue;
+ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+@@ -21,6 +22,7 @@ import labexp.semente.adapter.in.web.TratadorDeErros;
+ import labexp.semente.application.port.out.ImportacaoRepositorio;
+ import labexp.semente.application.port.out.TarefaRepositorio;
+ import labexp.semente.application.service.ImportacaoService;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.Importacao;
+ import labexp.semente.domain.Tarefa;
+ import org.junit.jupiter.api.BeforeEach;
+@@ -44,16 +46,16 @@ class ImportacaoControllerTest {
+                 return t;
+             }
+ 
+-            public Optional<Tarefa> buscar(UUID id) {
+-                return Optional.empty();
++            public Optional<Tarefa> buscar(Empresa empresa, UUID id) {
++                return salvas.stream().filter(t -> t.empresa().equals(empresa) && t.id().equals(id)).findFirst();
+             }
+ 
+-            public List<Tarefa> listar() {
+-                return salvas;
++            public List<Tarefa> listar(Empresa empresa) {
++                return salvas.stream().filter(t -> t.empresa().equals(empresa)).toList();
+             }
+ 
+-            public boolean excluir(UUID id) {
+-                return false;
++            public boolean excluir(Empresa empresa, UUID id) {
++                return salvas.removeIf(t -> t.empresa().equals(empresa) && t.id().equals(id));
+             }
+         };
+         ImportacaoRepositorio repo = new ImportacaoRepositorio() {
+@@ -65,8 +67,8 @@ class ImportacaoControllerTest {
+                 importacoes.put(i.id(), i);
+             }
+ 
+-            public Optional<Importacao> buscar(UUID id) {
+-                return Optional.ofNullable(importacoes.get(id));
++            public Optional<Importacao> buscar(Empresa empresa, UUID id) {
++                return Optional.ofNullable(importacoes.get(id)).filter(i -> i.empresa().equals(empresa));
+             }
+         };
+         var s = new ImportacaoService(tarefas, repo, fila::add, Clock.systemUTC());
+@@ -118,4 +120,49 @@ class ImportacaoControllerTest {
+         mvc.perform(get("/importacoes/" + UUID.randomUUID())).andExpect(status().isNotFound());
+         mvc.perform(get("/importacoes/abc")).andExpect(status().isNotFound());
+     }
++
++    private String iniciarComo(String empresa, String conteudo) throws Exception {
++        var req = multipart("/importacoes").file(csv(conteudo));
++        if (empresa != null) {
++            req.header("X-Empresa", empresa);
++        }
++        String corpo = mvc.perform(req).andExpect(status().isAccepted())
++                .andReturn().getResponse().getContentAsString();
++        return new ObjectMapper().readTree(corpo).get("id").asText();
++    }
++
++    @Test
++    void importacaoEhVisivelSomenteParaAEmpresaQueImportou() throws Exception {
++        String id = iniciarComo("A", "A,ana,2026-12-01\nB,ana,2026-12-02\n");
++        fila.forEach(Runnable::run);
++
++        mvc.perform(get("/importacoes/" + id).header("X-Empresa", "A"))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$.status").value("CONCLUIDA"))
++                .andExpect(jsonPath("$.importadas").value(2));
++        mvc.perform(get("/importacoes/" + id).header("X-Empresa", "B")).andExpect(status().isNotFound());
++        mvc.perform(get("/importacoes/" + id)).andExpect(status().isNotFound());
++        assertEquals(2, salvas.size());
++        assertTrue(salvas.stream().allMatch(t -> t.empresa().equals(Empresa.de("A"))));
++    }
++
++    @Test
++    void importacaoSemHeaderPertenceAoPadraoEHeaderPadraoEquivale() throws Exception {
++        String id = iniciarComo(null, "A,ana,2026-12-01\n");
++        fila.forEach(Runnable::run);
++
++        mvc.perform(get("/importacoes/" + id)).andExpect(status().isOk());
++        mvc.perform(get("/importacoes/" + id).header("X-Empresa", "padrao")).andExpect(status().isOk());
++        mvc.perform(get("/importacoes/" + id).header("X-Empresa", "  ")).andExpect(status().isOk());
++        mvc.perform(get("/importacoes/" + id).header("X-Empresa", "A")).andExpect(status().isNotFound());
++        assertEquals(Empresa.PADRAO, salvas.get(0).empresa());
++    }
++
++    @Test
++    void headerEmpresaLongoDemaisDevolve400() throws Exception {
++        mvc.perform(multipart("/importacoes").file(csv("A,ana,2026-12-01\n")).header("X-Empresa", "e".repeat(81)))
++                .andExpect(status().isBadRequest());
++        mvc.perform(get("/importacoes/" + UUID.randomUUID()).header("X-Empresa", "e".repeat(81)))
++                .andExpect(status().isBadRequest());
++    }
+ }
+diff --git a/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java b/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java
+index 6c5b72d..5fdafc4 100644
+--- a/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java
++++ b/src/test/java/labexp/semente/adapter/web/TarefaControllerTest.java
+@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
+ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
++import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+ 
+@@ -19,6 +21,7 @@ import labexp.semente.adapter.in.web.TarefaController;
+ import labexp.semente.adapter.in.web.TratadorDeErros;
+ import labexp.semente.application.port.out.TarefaRepositorio;
+ import labexp.semente.application.service.TarefaService;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.Tarefa;
+ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
+@@ -38,16 +41,16 @@ class TarefaControllerTest {
+             return t;
+         }
+ 
+-        public Optional<Tarefa> buscar(UUID id) {
+-            return tarefas.stream().filter(x -> x.id().equals(id)).findFirst();
++        public Optional<Tarefa> buscar(Empresa empresa, UUID id) {
++            return tarefas.stream().filter(x -> x.empresa().equals(empresa) && x.id().equals(id)).findFirst();
+         }
+ 
+-        public List<Tarefa> listar() {
+-            return List.copyOf(tarefas);
++        public List<Tarefa> listar(Empresa empresa) {
++            return tarefas.stream().filter(x -> x.empresa().equals(empresa)).toList();
+         }
+ 
+-        public boolean excluir(UUID id) {
+-            return tarefas.removeIf(x -> x.id().equals(id));
++        public boolean excluir(Empresa empresa, UUID id) {
++            return tarefas.removeIf(x -> x.empresa().equals(empresa) && x.id().equals(id));
+         }
+     }
+ 
+@@ -186,4 +189,112 @@ class TarefaControllerTest {
+         mvc.perform(delete("/tarefas/" + id)).andExpect(status().isNoContent());
+         mvc.perform(delete("/tarefas/" + id)).andExpect(status().isNotFound());
+     }
++
++    private String criarComo(String empresa) throws Exception {
++        var req = post("/tarefas").contentType(MediaType.APPLICATION_JSON).content(VALIDO);
++        if (empresa != null) {
++            req.header("X-Empresa", empresa);
++        }
++        String corpo = mvc.perform(req).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
++        return json.readTree(corpo).get("id").asText();
++    }
++
++    private void listaTem(String empresa, int total) throws Exception {
++        var req = get("/tarefas");
++        if (empresa != null) {
++            req.header("X-Empresa", empresa);
++        }
++        mvc.perform(req)
++                .andExpect(status().isOk())
++                .andExpect(header().string("X-Total-Count", String.valueOf(total)))
++                .andExpect(jsonPath("$.length()").value(total));
++    }
++
++    @Test
++    void empresaBNaoVeTarefasDeA() throws Exception {
++        criarComo("A");
++        mvc.perform(get("/tarefas").header("X-Empresa", "B"))
++                .andExpect(status().isOk())
++                .andExpect(header().string("X-Total-Count", "0"))
++                .andExpect(content().json("[]"));
++        listaTem("A", 1);
++        listaTem(null, 0);
++    }
++
++    @Test
++    void empresaBRecebe404EmTodasAsOperacoesSobreTarefaDeA() throws Exception {
++        String id = criarComo("A");
++        String corpo = "{\"titulo\":\"x\",\"responsavel\":\"bia\",\"vencimento\":\"2026-12-02T15:00:00Z\"}";
++
++        mvc.perform(get("/tarefas/" + id).header("X-Empresa", "B")).andExpect(status().isNotFound());
++        mvc.perform(put("/tarefas/" + id).header("X-Empresa", "B")
++                .contentType(MediaType.APPLICATION_JSON).content(corpo)).andExpect(status().isNotFound());
++        mvc.perform(post("/tarefas/" + id + "/concluir").header("X-Empresa", "B")).andExpect(status().isNotFound());
++        mvc.perform(delete("/tarefas/" + id).header("X-Empresa", "B")).andExpect(status().isNotFound());
++        mvc.perform(get("/tarefas/" + id)).andExpect(status().isNotFound());
++
++        mvc.perform(get("/tarefas/" + id).header("X-Empresa", "A"))
++                .andExpect(status().isOk())
++                .andExpect(jsonPath("$.titulo").value("Pagar"))
++                .andExpect(jsonPath("$.status").value("PENDENTE"));
++    }
++
++    @Test
++    void semHeaderVeTarefasCriadasSemHeader() throws Exception {
++        String id = criarComo(null);
++        listaTem(null, 1);
++        mvc.perform(get("/tarefas/" + id)).andExpect(status().isOk());
++        mvc.perform(get("/tarefas/" + id).header("X-Empresa", "A")).andExpect(status().isNotFound());
++        listaTem("A", 0);
++    }
++
++    @Test
++    void headerPadraoEquivaleASemHeader() throws Exception {
++        String semHeader = criarComo(null);
++        String comPadrao = criarComo("padrao");
++        listaTem(null, 2);
++        listaTem("padrao", 2);
++        mvc.perform(get("/tarefas/" + semHeader).header("X-Empresa", "padrao")).andExpect(status().isOk());
++        mvc.perform(get("/tarefas/" + comPadrao)).andExpect(status().isOk());
++    }
++
++    @Test
++    void headerEmBrancoEquivaleASemHeader() throws Exception {
++        String id = criarComo(null);
++        criarComo("   ");
++        listaTem("   ", 2);
++        listaTem(null, 2);
++        mvc.perform(get("/tarefas/" + id).header("X-Empresa", "  ")).andExpect(status().isOk());
++    }
++
++    @Test
++    void headerComEspacosNasPontasEhNormalizado() throws Exception {
++        String id = criarComo("A");
++        mvc.perform(get("/tarefas/" + id).header("X-Empresa", "  A ")).andExpect(status().isOk());
++    }
++
++    @Test
++    void headerComMaisDe80CaracteresDevolve400() throws Exception {
++        String longo = "e".repeat(81);
++        String id = criarComo(null);
++        erro400(mvc.perform(post("/tarefas").header("X-Empresa", longo)
++                .contentType(MediaType.APPLICATION_JSON).content(VALIDO)));
++        erro400(mvc.perform(get("/tarefas").header("X-Empresa", longo)));
++        erro400(mvc.perform(get("/tarefas/" + id).header("X-Empresa", longo)));
++        erro400(mvc.perform(put("/tarefas/" + id).header("X-Empresa", longo)
++                .contentType(MediaType.APPLICATION_JSON).content(VALIDO)));
++        erro400(mvc.perform(post("/tarefas/" + id + "/concluir").header("X-Empresa", longo)));
++        erro400(mvc.perform(delete("/tarefas/" + id).header("X-Empresa", longo)));
++        mvc.perform(post("/tarefas").header("X-Empresa", "e".repeat(80))
++                .contentType(MediaType.APPLICATION_JSON).content(VALIDO)).andExpect(status().isCreated());
++    }
++
++    @Test
++    void excluirDeBNaoRemoveTarefaDeA() throws Exception {
++        String id = criarComo("A");
++        mvc.perform(delete("/tarefas/" + id).header("X-Empresa", "B")).andExpect(status().isNotFound());
++        listaTem("A", 1);
++        mvc.perform(delete("/tarefas/" + id).header("X-Empresa", "A")).andExpect(status().isNoContent());
++        listaTem("A", 0);
++    }
+ }
+diff --git a/src/test/java/labexp/semente/application/AvisoServiceTest.java b/src/test/java/labexp/semente/application/AvisoServiceTest.java
+index e5ae280..5382346 100644
+--- a/src/test/java/labexp/semente/application/AvisoServiceTest.java
++++ b/src/test/java/labexp/semente/application/AvisoServiceTest.java
+@@ -13,6 +13,7 @@ import java.util.UUID;
+ import labexp.semente.application.port.out.AvisoRepositorio;
+ import labexp.semente.application.service.AvisoService;
+ import labexp.semente.domain.Aviso;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.StatusTarefa;
+ import labexp.semente.domain.Tarefa;
+ import org.junit.jupiter.api.Test;
+@@ -39,8 +40,11 @@ class AvisoServiceTest {
+             return avisos.add(a);
+         }
+ 
+-        public List<Aviso> listar(String responsavel) {
+-            return avisos.stream().filter(a -> responsavel == null || a.responsavel().equals(responsavel)).toList();
++        public List<Aviso> listar(Empresa empresa, String responsavel) {
++            return avisos.stream()
++                    .filter(a -> a.empresa().equals(empresa))
++                    .filter(a -> responsavel == null || a.responsavel().equals(responsavel))
++                    .toList();
+         }
+     }
+ 
+@@ -51,20 +55,24 @@ class AvisoServiceTest {
+     }
+ 
+     private Tarefa tarefa(Instant vencimento) {
+-        return new Tarefa(UUID.randomUUID(), "Pagar", null, "ana", vencimento, StatusTarefa.PENDENTE, T0);
++        return tarefa(Empresa.PADRAO, vencimento);
++    }
++
++    private Tarefa tarefa(Empresa empresa, Instant vencimento) {
++        return new Tarefa(UUID.randomUUID(), empresa, "Pagar", null, "ana", vencimento, StatusTarefa.PENDENTE, T0);
+     }
+ 
+     @Test
+     void naoAvisaAntesDoVencimento() {
+         repo.tarefas.add(tarefa(T0.plusSeconds(5)));
+         assertEquals(0, em(T0).gerar());
+-        assertTrue(em(T0).listar(null).isEmpty());
++        assertTrue(em(T0).listar(Empresa.PADRAO, null).isEmpty());
+     }
+ 
+     @Test
+     void avisaAposOVencimento() {
+         repo.tarefas.add(tarefa(T0.plusSeconds(5)));
+-        var avisos = em(T0.plusSeconds(6)).listar(null);
++        var avisos = em(T0.plusSeconds(6)).listar(Empresa.PADRAO, null);
+         assertEquals(1, avisos.size());
+         assertEquals("Pagar", avisos.get(0).titulo());
+     }
+@@ -72,7 +80,7 @@ class AvisoServiceTest {
+     @Test
+     void tarefaConcluidaNaoGeraAviso() {
+         repo.tarefas.add(tarefa(T0.plusSeconds(5)).concluida());
+-        assertTrue(em(T0.plus(Duration.ofHours(1))).listar(null).isEmpty());
++        assertTrue(em(T0.plus(Duration.ofHours(1))).listar(Empresa.PADRAO, null).isEmpty());
+     }
+ 
+     @Test
+@@ -81,8 +89,8 @@ class AvisoServiceTest {
+         var servico = em(T0.plusSeconds(60));
+         assertEquals(1, servico.gerar());
+         assertEquals(0, servico.gerar());
+-        servico.listar(null);
+-        assertEquals(1, servico.listar(null).size());
++        servico.listar(Empresa.PADRAO, null);
++        assertEquals(1, servico.listar(Empresa.PADRAO, null).size());
+     }
+ 
+     @Test
+@@ -92,4 +100,41 @@ class AvisoServiceTest {
+         }
+         assertEquals(250, em(T0.plusSeconds(10)).gerar());
+     }
++
++    @Test
++    void listaApenasAvisosDaEmpresaSolicitada() {
++        Empresa a = Empresa.de("A");
++        Empresa b = Empresa.de("B");
++        repo.tarefas.add(tarefa(a, T0.plusSeconds(1)));
++        repo.tarefas.add(tarefa(a, T0.plusSeconds(1)));
++        repo.tarefas.add(tarefa(b, T0.plusSeconds(1)));
++        var servico = em(T0.plusSeconds(10));
++
++        assertEquals(2, servico.listar(a, null).size());
++        assertEquals(1, servico.listar(b, null).size());
++        assertTrue(servico.listar(Empresa.PADRAO, null).isEmpty());
++        assertTrue(servico.listar(Empresa.de("C"), null).isEmpty());
++    }
++
++    @Test
++    void avisoHerdaEmpresaDaTarefa() {
++        Empresa a = Empresa.de("A");
++        Tarefa t = tarefa(a, T0.plusSeconds(1));
++        repo.tarefas.add(t);
++        em(T0.plusSeconds(10)).gerar();
++
++        assertEquals(1, repo.avisos.size());
++        assertEquals(a, repo.avisos.get(0).empresa());
++        assertEquals(t.id(), repo.avisos.get(0).tarefaId());
++        assertEquals(a, Aviso.de(t, T0).empresa());
++    }
++
++    @Test
++    void filtroPorResponsavelRespeitaAEmpresa() {
++        Empresa a = Empresa.de("A");
++        repo.tarefas.add(tarefa(a, T0.plusSeconds(1)));
++        var servico = em(T0.plusSeconds(10));
++        assertEquals(1, servico.listar(a, "ana").size());
++        assertTrue(servico.listar(Empresa.de("B"), "ana").isEmpty());
++    }
+ }
+diff --git a/src/test/java/labexp/semente/application/ImportacaoServiceTest.java b/src/test/java/labexp/semente/application/ImportacaoServiceTest.java
+index dd99d9c..576a6dc 100644
+--- a/src/test/java/labexp/semente/application/ImportacaoServiceTest.java
++++ b/src/test/java/labexp/semente/application/ImportacaoServiceTest.java
+@@ -15,9 +15,11 @@ import java.util.UUID;
+ import java.util.concurrent.Executor;
+ import java.util.concurrent.RejectedExecutionException;
+ import labexp.semente.application.port.in.ImportacaoIndisponivelException;
++import labexp.semente.application.port.in.ImportacaoNaoEncontradaException;
+ import labexp.semente.application.port.out.ImportacaoRepositorio;
+ import labexp.semente.application.port.out.TarefaRepositorio;
+ import labexp.semente.application.service.ImportacaoService;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.domain.ErroImportacao;
+ import labexp.semente.domain.Importacao;
+ import labexp.semente.domain.StatusImportacao;
+@@ -36,16 +38,16 @@ class ImportacaoServiceTest {
+             return t;
+         }
+ 
+-        public Optional<Tarefa> buscar(UUID id) {
+-            return Optional.empty();
++        public Optional<Tarefa> buscar(Empresa empresa, UUID id) {
++            return salvas.stream().filter(t -> t.empresa().equals(empresa) && t.id().equals(id)).findFirst();
+         }
+ 
+-        public List<Tarefa> listar() {
+-            return List.copyOf(salvas);
++        public List<Tarefa> listar(Empresa empresa) {
++            return salvas.stream().filter(t -> t.empresa().equals(empresa)).toList();
+         }
+ 
+-        public boolean excluir(UUID id) {
+-            return false;
++        public boolean excluir(Empresa empresa, UUID id) {
++            return salvas.removeIf(t -> t.empresa().equals(empresa) && t.id().equals(id));
+         }
+ 
+         @Override
+@@ -68,8 +70,8 @@ class ImportacaoServiceTest {
+             porId.put(i.id(), i);
+         }
+ 
+-        public Optional<Importacao> buscar(UUID id) {
+-            return Optional.ofNullable(porId.get(id));
++        public Optional<Importacao> buscar(Empresa empresa, UUID id) {
++            return Optional.ofNullable(porId.get(id)).filter(i -> i.empresa().equals(empresa));
+         }
+     }
+ 
+@@ -79,8 +81,12 @@ class ImportacaoServiceTest {
+             new ImportacaoService(tarefas, importacoes, Runnable::run, Clock.systemUTC());
+ 
+     private Importacao importar(String csv) {
+-        Importacao i = servico.iniciar(csv.getBytes(StandardCharsets.UTF_8));
+-        return servico.consultar(i.id());
++        return importar(Empresa.PADRAO, csv);
++    }
++
++    private Importacao importar(Empresa empresa, String csv) {
++        Importacao i = servico.iniciar(empresa, csv.getBytes(StandardCharsets.UTF_8));
++        return servico.consultar(empresa, i.id());
+     }
+ 
+     @Test
+@@ -157,7 +163,7 @@ class ImportacaoServiceTest {
+ 
+     @Test
+     void arquivoVazioEhRejeitado() {
+-        assertThrows(TarefaInvalidaException.class, () -> servico.iniciar(new byte[0]));
++        assertThrows(TarefaInvalidaException.class, () -> servico.iniciar(Empresa.PADRAO, new byte[0]));
+     }
+ 
+     @Test
+@@ -165,12 +171,12 @@ class ImportacaoServiceTest {
+         List<Runnable> fila = new ArrayList<>();
+         Executor adiado = fila::add;
+         var s = new ImportacaoService(tarefas, importacoes, adiado, Clock.systemUTC());
+-        Importacao i = s.iniciar("Pagar,ana,2026-12-01\n".getBytes(StandardCharsets.UTF_8));
++        Importacao i = s.iniciar(Empresa.PADRAO, "Pagar,ana,2026-12-01\n".getBytes(StandardCharsets.UTF_8));
+ 
+-        assertEquals(StatusImportacao.PROCESSANDO, s.consultar(i.id()).status());
++        assertEquals(StatusImportacao.PROCESSANDO, s.consultar(Empresa.PADRAO, i.id()).status());
+         assertTrue(tarefas.salvas.isEmpty());
+         fila.forEach(Runnable::run);
+-        assertEquals(StatusImportacao.CONCLUIDA, s.consultar(i.id()).status());
++        assertEquals(StatusImportacao.CONCLUIDA, s.consultar(Empresa.PADRAO, i.id()).status());
+     }
+ 
+     @Test
+@@ -180,6 +186,37 @@ class ImportacaoServiceTest {
+         };
+         var s = new ImportacaoService(tarefas, importacoes, cheio, Clock.systemUTC());
+         assertThrows(ImportacaoIndisponivelException.class,
+-                () -> s.iniciar("Pagar,ana,2026-12-01\n".getBytes(StandardCharsets.UTF_8)));
++                () -> s.iniciar(Empresa.PADRAO, "Pagar,ana,2026-12-01\n".getBytes(StandardCharsets.UTF_8)));
++    }
++
++    @Test
++    void importacaoDaEmpresaACriaTarefasSomenteEmA() {
++        Empresa a = Empresa.de("A");
++        Empresa b = Empresa.de("B");
++        Importacao r = importar(a, "Pagar,ana,2026-12-01\nLer,bia,2026-12-02\n");
++
++        assertEquals(StatusImportacao.CONCLUIDA, r.status());
++        assertEquals(a, r.empresa());
++        assertEquals(2, tarefas.listar(a).size());
++        assertTrue(tarefas.listar(b).isEmpty());
++        assertTrue(tarefas.listar(Empresa.PADRAO).isEmpty());
++        assertTrue(tarefas.salvas.stream().allMatch(t -> t.empresa().equals(a)));
++    }
++
++    @Test
++    void importacaoSemEmpresaUsaPadrao() {
++        importar("Pagar,ana,2026-12-01\n");
++        assertEquals(1, tarefas.listar(Empresa.PADRAO).size());
++        assertTrue(tarefas.listar(Empresa.de("A")).isEmpty());
++    }
++
++    @Test
++    void consultarImportacaoDeOutraEmpresaLancaNaoEncontrada() {
++        Empresa a = Empresa.de("A");
++        Importacao i = servico.iniciar(a, "Pagar,ana,2026-12-01\n".getBytes(StandardCharsets.UTF_8));
++
++        assertEquals(i.id(), servico.consultar(a, i.id()).id());
++        assertThrows(ImportacaoNaoEncontradaException.class, () -> servico.consultar(Empresa.de("B"), i.id()));
++        assertThrows(ImportacaoNaoEncontradaException.class, () -> servico.consultar(Empresa.PADRAO, i.id()));
+     }
+ }
+diff --git a/src/test/java/labexp/semente/application/TarefaServiceTest.java b/src/test/java/labexp/semente/application/TarefaServiceTest.java
+index 99de25c..ae1b3eb 100644
+--- a/src/test/java/labexp/semente/application/TarefaServiceTest.java
++++ b/src/test/java/labexp/semente/application/TarefaServiceTest.java
+@@ -10,6 +10,7 @@ import java.util.List;
+ import java.util.Optional;
+ import java.util.UUID;
+ import labexp.semente.domain.ConsultaTarefas;
++import labexp.semente.domain.Empresa;
+ import labexp.semente.application.port.in.DadosTarefa;
+ import labexp.semente.domain.OrdemTarefas;
+ import labexp.semente.application.port.in.TarefaNaoEncontradaException;
+@@ -33,18 +34,19 @@ class TarefaServiceTest {
+             return t;
+         }
+ 
+-        public Optional<Tarefa> buscar(UUID id) {
+-            return tarefas.stream().filter(x -> x.id().equals(id)).findFirst();
++        public Optional<Tarefa> buscar(Empresa empresa, UUID id) {
++            return tarefas.stream().filter(x -> x.empresa().equals(empresa) && x.id().equals(id)).findFirst();
+         }
+ 
+-        public List<Tarefa> listar() {
++        public List<Tarefa> listar(Empresa empresa) {
+             return tarefas.stream()
++                    .filter(x -> x.empresa().equals(empresa))
+                     .sorted(Comparator.comparing(Tarefa::criadaEm).thenComparing(Tarefa::id))
+                     .toList();
+         }
+ 
+-        public boolean excluir(UUID id) {
+-            return tarefas.removeIf(x -> x.id().equals(id));
++        public boolean excluir(Empresa empresa, UUID id) {
++            return tarefas.removeIf(x -> x.empresa().equals(empresa) && x.id().equals(id));
+         }
+     }
+ 
+@@ -52,13 +54,13 @@ class TarefaServiceTest {
+     private final TarefaService servico = new TarefaService(repo);
+ 
+     private Tarefa criar(String titulo) {
+-        return servico.criar(new DadosTarefa(titulo, null, "ana", VENC));
++        return servico.criar(Empresa.PADRAO, new DadosTarefa(titulo, null, "ana", VENC));
+     }
+ 
+     @Test
+     void criaESalva() {
+         Tarefa t = criar("Pagar");
+-        assertEquals(t, repo.buscar(t.id()).orElseThrow());
++        assertEquals(t, repo.buscar(Empresa.PADRAO, t.id()).orElseThrow());
+     }
+ 
+     @Test
+@@ -66,41 +68,41 @@ class TarefaServiceTest {
+         Tarefa a = criar("a");
+         Thread.sleep(2);
+         Tarefa b = criar("b");
+-        assertEquals(List.of(a, b), servico.listar());
++        assertEquals(List.of(a, b), servico.listar(Empresa.PADRAO));
+     }
+ 
+     @Test
+     void filtraPorResponsavelEStatusOrdenaPorVencimentoEPagina() {
+         Instant base = Instant.parse("2026-12-01T00:00:00Z");
+         for (int i = 0; i < 5; i++) {
+-            servico.criar(new DadosTarefa("t" + i, null, "ana", base.plusSeconds(10 - i)));
++            servico.criar(Empresa.PADRAO, new DadosTarefa("t" + i, null, "ana", base.plusSeconds(10 - i)));
+         }
+-        servico.criar(new DadosTarefa("outra", null, "bia", base));
+-        Tarefa feita = servico.criar(new DadosTarefa("feita", null, "ana", base));
+-        servico.concluir(feita.id());
++        servico.criar(Empresa.PADRAO, new DadosTarefa("outra", null, "bia", base));
++        Tarefa feita = servico.criar(Empresa.PADRAO, new DadosTarefa("feita", null, "ana", base));
++        servico.concluir(Empresa.PADRAO, feita.id());
+ 
+-        var p1 = servico.listar(new ConsultaTarefas(StatusTarefa.PENDENTE, "ana",
++        var p1 = servico.listar(Empresa.PADRAO, new ConsultaTarefas(StatusTarefa.PENDENTE, "ana",
+                 OrdemTarefas.VENCIMENTO_CRESCENTE, 1, 2));
+-        var p3 = servico.listar(new ConsultaTarefas(StatusTarefa.PENDENTE, "ana",
++        var p3 = servico.listar(Empresa.PADRAO, new ConsultaTarefas(StatusTarefa.PENDENTE, "ana",
+                 OrdemTarefas.VENCIMENTO_CRESCENTE, 3, 2));
+         assertEquals(5, p1.total());
+         assertEquals(List.of("t4", "t3"), p1.itens().stream().map(Tarefa::titulo).toList());
+         assertEquals(List.of("t0"), p3.itens().stream().map(Tarefa::titulo).toList());
+ 
+-        var desc = servico.listar(new ConsultaTarefas(null, "ana", OrdemTarefas.VENCIMENTO_DECRESCENTE, 1, 1));
++        var desc = servico.listar(Empresa.PADRAO, new ConsultaTarefas(null, "ana", OrdemTarefas.VENCIMENTO_DECRESCENTE, 1, 1));
+         assertEquals("t0", desc.itens().get(0).titulo());
+     }
+ 
+     @Test
+     void consultaInexistenteLancaNaoEncontrada() {
+-        assertThrows(TarefaNaoEncontradaException.class, () -> servico.consultar(UUID.randomUUID()));
++        assertThrows(TarefaNaoEncontradaException.class, () -> servico.consultar(Empresa.PADRAO, UUID.randomUUID()));
+     }
+ 
+     @Test
+     void atualizaCamposEditaveisSemMudarStatus() {
+         Tarefa t = criar("a");
+-        Tarefa concluida = servico.concluir(t.id());
+-        Tarefa a = servico.atualizar(t.id(), new DadosTarefa("novo", "d", "bia", VENC.plusSeconds(1)));
++        Tarefa concluida = servico.concluir(Empresa.PADRAO, t.id());
++        Tarefa a = servico.atualizar(Empresa.PADRAO, t.id(), new DadosTarefa("novo", "d", "bia", VENC.plusSeconds(1)));
+         assertEquals("novo", a.titulo());
+         assertEquals("bia", a.responsavel());
+         assertEquals(concluida.status(), a.status());
+@@ -109,36 +111,74 @@ class TarefaServiceTest {
+     @Test
+     void atualizarInexistenteLancaNaoEncontrada() {
+         assertThrows(TarefaNaoEncontradaException.class,
+-                () -> servico.atualizar(UUID.randomUUID(), new DadosTarefa("x", null, "ana", VENC)));
++                () -> servico.atualizar(Empresa.PADRAO, UUID.randomUUID(), new DadosTarefa("x", null, "ana", VENC)));
+     }
+ 
+     @Test
+     void concluiTarefa() {
+         Tarefa t = criar("a");
+-        assertEquals(StatusTarefa.CONCLUIDA, servico.concluir(t.id()).status());
++        assertEquals(StatusTarefa.CONCLUIDA, servico.concluir(Empresa.PADRAO, t.id()).status());
+     }
+ 
+     @Test
+     void concluirDuasVezesNaoMuda() {
+         Tarefa t = criar("a");
+-        assertEquals(servico.concluir(t.id()), servico.concluir(t.id()));
++        assertEquals(servico.concluir(Empresa.PADRAO, t.id()), servico.concluir(Empresa.PADRAO, t.id()));
+     }
+ 
+     @Test
+     void concluirInexistenteLancaNaoEncontrada() {
+-        assertThrows(TarefaNaoEncontradaException.class, () -> servico.concluir(UUID.randomUUID()));
++        assertThrows(TarefaNaoEncontradaException.class, () -> servico.concluir(Empresa.PADRAO, UUID.randomUUID()));
+     }
+ 
+     @Test
+     void excluiEDepoisLancaNaoEncontrada() {
+         Tarefa t = criar("a");
+-        servico.excluir(t.id());
++        servico.excluir(Empresa.PADRAO, t.id());
+         assertEquals(0, repo.tarefas.size());
+-        assertThrows(TarefaNaoEncontradaException.class, () -> servico.excluir(t.id()));
++        assertThrows(TarefaNaoEncontradaException.class, () -> servico.excluir(Empresa.PADRAO, t.id()));
+     }
+ 
+     @Test
+     void criarComTituloVazioPropagaTarefaInvalida() {
+         assertThrows(TarefaInvalidaException.class, () -> criar(" "));
+     }
++
++    private static final Empresa A = Empresa.de("A");
++    private static final Empresa B = Empresa.de("B");
++
++    private Tarefa criarEm(Empresa empresa, String titulo) {
++        return servico.criar(empresa, new DadosTarefa(titulo, null, "ana", VENC));
++    }
++
++    @Test
++    void empresaBNaoVeTarefasDeA() {
++        for (int i = 0; i < 3; i++) {
++            criarEm(A, "t" + i);
++        }
++        assertEquals(3, servico.listar(A).size());
++        assertEquals(0, servico.listar(B).size());
++        assertEquals(0, servico.listar(Empresa.PADRAO).size());
++        assertEquals(0, servico.listar(B, new ConsultaTarefas(null, null, OrdemTarefas.CRIACAO, 1, 10)).total());
++        assertEquals(3, servico.listar(A, new ConsultaTarefas(null, null, OrdemTarefas.CRIACAO, 1, 10)).total());
++    }
++
++    @Test
++    void empresaBNaoConsultaNemAlteraTarefaDeA() {
++        Tarefa t = criarEm(A, "a");
++        assertThrows(TarefaNaoEncontradaException.class, () -> servico.consultar(B, t.id()));
++        assertThrows(TarefaNaoEncontradaException.class,
++                () -> servico.atualizar(B, t.id(), new DadosTarefa("x", "y", "bia", VENC.plusSeconds(1))));
++        assertThrows(TarefaNaoEncontradaException.class, () -> servico.concluir(B, t.id()));
++        assertThrows(TarefaNaoEncontradaException.class, () -> servico.excluir(B, t.id()));
++        assertEquals(t, servico.consultar(A, t.id()));
++        assertEquals(List.of(t), servico.listar(A));
++        assertEquals(StatusTarefa.PENDENTE, repo.tarefas.get(0).status());
++    }
++
++    @Test
++    void tarefaCriadaHerdaAEmpresa() {
++        assertEquals(A, criarEm(A, "a").empresa());
++        assertEquals(Empresa.PADRAO, criar("p").empresa());
++    }
+ }
+diff --git a/src/test/java/labexp/semente/domain/EmpresaTest.java b/src/test/java/labexp/semente/domain/EmpresaTest.java
+new file mode 100644
+index 0000000..2afb1e3
+--- /dev/null
++++ b/src/test/java/labexp/semente/domain/EmpresaTest.java
+@@ -0,0 +1,46 @@
++package labexp.semente.domain;
++
++import static org.junit.jupiter.api.Assertions.assertEquals;
++import static org.junit.jupiter.api.Assertions.assertNotEquals;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++
++import org.junit.jupiter.api.Test;
++
++class EmpresaTest {
++
++    @Test
++    void nuloOuEmBrancoViraPadrao() {
++        for (String nome : new String[] {null, "", "   "}) {
++            assertEquals(Empresa.PADRAO, Empresa.de(nome));
++        }
++        assertEquals("padrao", Empresa.PADRAO.nome());
++    }
++
++    @Test
++    void removeEspacosDasPontas() {
++        assertEquals("acme", Empresa.de("  acme ").nome());
++        assertEquals(Empresa.de("acme"), Empresa.de(" acme"));
++    }
++
++    @Test
++    void nomesDiferentesSaoEmpresasDiferentes() {
++        assertNotEquals(Empresa.de("A"), Empresa.de("B"));
++    }
++
++    @Test
++    void aceita80ECaracteresERejeitaMais() {
++        assertEquals(80, Empresa.de("e".repeat(80)).nome().length());
++        assertThrows(TarefaInvalidaException.class, () -> Empresa.de("e".repeat(81)));
++    }
++
++    @Test
++    void limiteConsideraONomeJaSemEspacos() {
++        assertEquals(80, Empresa.de(" " + "e".repeat(80) + " ").nome().length());
++    }
++
++    @Test
++    void construtorRejeitaNomeVazio() {
++        assertThrows(TarefaInvalidaException.class, () -> new Empresa(" "));
++        assertThrows(TarefaInvalidaException.class, () -> new Empresa(null));
++    }
++}
+diff --git a/src/test/java/labexp/semente/domain/TarefaTest.java b/src/test/java/labexp/semente/domain/TarefaTest.java
+index eeeed08..d350429 100644
+--- a/src/test/java/labexp/semente/domain/TarefaTest.java
++++ b/src/test/java/labexp/semente/domain/TarefaTest.java
+@@ -13,7 +13,7 @@ class TarefaTest {
+ 
+     @Test
+     void criaTarefaPendenteComIdECriadaEm() {
+-        Tarefa t = Tarefa.nova("Pagar", null, "ana", VENC);
++        Tarefa t = Tarefa.nova(Empresa.PADRAO, "Pagar", null, "ana", VENC);
+         assertEquals(StatusTarefa.PENDENTE, t.status());
+         assertNotNull(t.id());
+         assertNotNull(t.criadaEm());
+@@ -22,47 +22,47 @@ class TarefaTest {
+     @Test
+     void rejeitaTituloVazioOuSoEspacos() {
+         for (String titulo : new String[] {"", "   ", null}) {
+-            assertThrows(TarefaInvalidaException.class, () -> Tarefa.nova(titulo, null, "ana", VENC));
++            assertThrows(TarefaInvalidaException.class, () -> Tarefa.nova(Empresa.PADRAO, titulo, null, "ana", VENC));
+         }
+     }
+ 
+     @Test
+     void rejeitaTitulo121Caracteres() {
+-        assertThrows(TarefaInvalidaException.class, () -> Tarefa.nova("a".repeat(121), null, "ana", VENC));
++        assertThrows(TarefaInvalidaException.class, () -> Tarefa.nova(Empresa.PADRAO, "a".repeat(121), null, "ana", VENC));
+     }
+ 
+     @Test
+     void aceitaTitulo120Caracteres() {
+-        assertEquals(120, Tarefa.nova("a".repeat(120), null, "ana", VENC).titulo().length());
++        assertEquals(120, Tarefa.nova(Empresa.PADRAO, "a".repeat(120), null, "ana", VENC).titulo().length());
+     }
+ 
+     @Test
+     void rejeitaResponsavelVazioOuLongoDemais() {
+-        assertThrows(TarefaInvalidaException.class, () -> Tarefa.nova("t", null, " ", VENC));
+-        assertThrows(TarefaInvalidaException.class, () -> Tarefa.nova("t", null, "r".repeat(81), VENC));
++        assertThrows(TarefaInvalidaException.class, () -> Tarefa.nova(Empresa.PADRAO, "t", null, " ", VENC));
++        assertThrows(TarefaInvalidaException.class, () -> Tarefa.nova(Empresa.PADRAO, "t", null, "r".repeat(81), VENC));
+     }
+ 
+     @Test
+     void rejeitaDescricaoComMaisDe2000() {
+-        assertThrows(TarefaInvalidaException.class, () -> Tarefa.nova("t", "d".repeat(2001), "ana", VENC));
++        assertThrows(TarefaInvalidaException.class, () -> Tarefa.nova(Empresa.PADRAO, "t", "d".repeat(2001), "ana", VENC));
+     }
+ 
+     @Test
+     void rejeitaVencimentoNulo() {
+-        assertThrows(TarefaInvalidaException.class, () -> Tarefa.nova("t", null, "ana", null));
++        assertThrows(TarefaInvalidaException.class, () -> Tarefa.nova(Empresa.PADRAO, "t", null, "ana", null));
+     }
+ 
+     @Test
+     void truncaInstantesParaMicrossegundos() {
+         Instant comNanos = Instant.parse("2026-12-01T15:00:00.123456789Z");
+-        Tarefa t = Tarefa.nova("t", null, "ana", comNanos);
++        Tarefa t = Tarefa.nova(Empresa.PADRAO, "t", null, "ana", comNanos);
+         assertEquals(Instant.parse("2026-12-01T15:00:00.123456Z"), t.vencimento());
+         assertEquals(0, t.criadaEm().getNano() % 1000);
+     }
+ 
+     @Test
+     void atualizadaPreservaIdStatusECriadaEm() {
+-        Tarefa t = Tarefa.nova("t", null, "ana", VENC).concluida();
++        Tarefa t = Tarefa.nova(Empresa.PADRAO, "t", null, "ana", VENC).concluida();
+         Tarefa a = t.atualizada("novo", "desc", "bia", VENC.plusSeconds(60));
+         assertEquals(t.id(), a.id());
+         assertEquals(t.status(), a.status());
+@@ -73,8 +73,18 @@ class TarefaTest {
+ 
+     @Test
+     void concluidaMudaStatusEEhIdempotente() {
+-        Tarefa t = Tarefa.nova("t", null, "ana", VENC);
++        Tarefa t = Tarefa.nova(Empresa.PADRAO, "t", null, "ana", VENC);
+         assertEquals(StatusTarefa.CONCLUIDA, t.concluida().status());
+         assertEquals(t.concluida(), t.concluida().concluida());
+     }
++
++    @Test
++    void carregaEmpresaERejeitaNula() {
++        Empresa acme = Empresa.de("acme");
++        Tarefa t = Tarefa.nova(acme, "t", null, "ana", VENC);
++        assertEquals(acme, t.empresa());
++        assertEquals(acme, t.concluida().empresa());
++        assertEquals(acme, t.atualizada("n", null, "ana", VENC).empresa());
++        assertThrows(TarefaInvalidaException.class, () -> Tarefa.nova(null, "t", null, "ana", VENC));
++    }
+ }

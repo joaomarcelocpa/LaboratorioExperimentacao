@@ -2,7 +2,7 @@
 
 Base: PLANEJAMENTO.pdf, seção 4.1. Issues: #126 (relatório), #123 (descritiva), #124 (modelos mistos), #125 (sobrevivência, efeito além da semente e Holm).
 
-> **Status: números com as 10 cadeias (2026-12-03).** Desenho com um modo só: só o incremental, 10 cadeias, sem braço regenerado e sem H4 (`escopo-da-coleta.md`). Os métodos (seções 2 e 3) foram fixados antes dos dados das máquinas A e B e não mudaram depois deles. Os resultados (seção 5) vêm dos arquivos de `results/` gerados por script, sobre `results/raw/maquina-{A,B,C}/passos.csv` já corrigidos pelo D6. **Ainda pendentes:** codificação e kappa (5.9), auditoria manual (5.10) e métricas adicionais (5.11), dos papéis A e B, e a conferência com o CSV consolidado da #132.
+> **Status: números com as 10 cadeias (2026-12-03).** Desenho com um modo só: só o incremental, 10 cadeias, sem braço regenerado e sem H4 (`escopo-da-coleta.md`). Os métodos (seções 2 e 3) foram fixados antes dos dados das máquinas A e B e não mudaram depois deles. Os resultados (seção 5) vêm dos arquivos de `results/` gerados por script, sobre `results/raw/maquina-{A,B,C}/passos.csv` já corrigidos pelo D6. Os números foram conferidos com o CSV consolidado (`results/processed/passos.csv`, #132): a análise sobre ele dá os mesmos valores. **Ainda pendentes:** codificação e kappa (5.9) e a leitura manual da auditoria (5.10; amostra já sorteada).
 
 ## Como gerar os números
 
@@ -115,13 +115,13 @@ De `descritiva/resumo_da_coleta.csv`:
 
 O custo é o equivalente em tokens informado pelo Claude Code (plano Pro, sem cobrança por token); cerca de US$ 9,3 por cadeia. O tempo é só o do agente (`duration_s`), sem build, medição e esperas.
 
-| Máquina | Cadeias | Completas | Interrupções por limite do plano | Observações |
+| Máquina | Cadeias | Completas | Tentativas com falha | Observações |
 |---|---|---|---|---|
-| A | inc-07, inc-09, inc-04 | 3 de 3 | 1 tentativa (retomada sem perda) | tentativas iniciais descartadas por falha do Docker (D5) |
-| B | inc-08, inc-02, inc-03, inc-01 | 4 de 4 | 1 tentativa (a 2ª execução da inc-03, descartada, D4) | inc-03 refeita duas vezes (D3, D4); inc-08, passo 4 refeito na retomada (`passo_descartado_na_retomada`) |
-| C | inc-10, inc-05, inc-06 | 3 de 3 | 1 tentativa (inc-06, P8, D2) | inc-05 com testes medidos de novo pelo auxiliar corrigido (D6) |
+| A | inc-07, inc-09, inc-04 | 3 de 3 | 0 | tentativas iniciais descartadas por falha do Docker (D5) |
+| B | inc-08, inc-02, inc-03, inc-01 | 4 de 4 | 4, todas na 2ª execução da inc-03, descartada (D4) | inc-03 refeita duas vezes (D3, D4); inc-08, passo 4 refeito na retomada (`passo_descartado_na_retomada`) |
+| C | inc-10, inc-05, inc-06 | 3 de 3 | 2 (inc-06, P8, censura desfeita, D2) | inc-05 com testes medidos de novo pelo auxiliar corrigido (D6) |
 
-Contagens de `results/raw/maquina-*/execucoes.jsonl` (eventos `tentativa` com limite, `cadeia_descartada`, `censura_desfeita`, `remedicao`).
+Contagens de `results/processed/validacao/tentativas.csv` e `eventos_especiais.csv`, gerados por `python -m harness.consolidar` a partir de `execucoes.jsonl` (`validacao-dos-dados.md`). Nenhum evento `interrompido` (limite do plano) foi registrado; as 6 tentativas com falha foram de infraestrutura (D2, D4) e estão em execuções descartadas ou censuras desfeitas, então nenhuma afeta os 100 passos analisados. (Uma versão anterior desta tabela contava "1 tentativa por limite" em cada máquina; a contagem vinha de uma busca por texto e estava errada.)
 
 - Cadeias por ordem: 5 na Ordem A (inc-01, 02, 05, 07, 10) e 5 na Ordem B (inc-03, 04, 06, 08, 09), como planejado.
 - Mesmo modelo (`claude-sonnet-5-5`) e mesma versão do Claude Code (2.1.238) em todas as linhas.
@@ -192,7 +192,7 @@ Diagnóstico das curvas (`modelos/diagnostico.csv`): os dois modelos convergiram
 
 ### 5.4 H3: divergência entre cadeias
 
-Não estimável. `modelos/variancia_entre_cadeias.csv` dá variância 0 de `arch_violations` em todos os passos, porque o ArchUnit não acusou nenhuma violação em nenhuma cadeia (`modelos/h3_tendencia.csv`, `nota`). Entra no Holm como p = 1.
+Não estimável. `modelos/variancia_entre_cadeias.csv` dá variância 0 de `arch_violations` em todos os passos, porque a verificação das regras de arquitetura (feita pela checagem estática, `fonte_arch_violations=estatica`, e não pelo ArchUnit em execução; ameaça 3.2) não acusou nenhuma violação em nenhuma cadeia (`modelos/h3_tendencia.csv`, `nota`). Entra no Holm como p = 1.
 
 ### 5.5 H5: pedidos que tensionam × que cabem
 
@@ -256,11 +256,33 @@ Ciclos entre pacotes e deriva da documentação (`doc_drift`) ficaram em 0 em to
 
 ### 5.10 Auditoria manual × métricas automáticas
 
-**Pendente (papel A).** `results/auditoria/auditoria.csv` só tem o cabeçalho (`auditoria-manual.md`, seções 4 e 5). A pergunta principal já tem uma resposta parcial: as duas regressões de 5.2 foram conferidas pelo nome do teste e pelo conteúdo (ordem padrão da lista alterada pelo P2), e as 8 da inc-05 foram descartadas como erro do auxiliar (D6). Falta a auditoria da amostra sorteada.
+**Leitura manual pendente.** A amostra foi sorteada antes de abrir os diffs (semente 13, 20 saídas: 10 "cabe" e 10 "tensiona"; `auditoria-manual.md`, seção 3). O material está em `results/auditoria/`: `amostra.csv`, um diff por saída em `diffs/` e `auditoria.csv` com as colunas automáticas preenchidas. Nas 20 saídas as métricas automáticas dizem "não" em regressão, violação e deriva; nenhum dos 2 passos com regressão caiu na amostra. Por isso a auditoria só pode achar falsos negativos (algo que as métricas deixaram passar). Fora da amostra, as duas regressões de 5.2 foram conferidas pelo nome do teste e pelo conteúdo (ordem padrão da lista alterada pelo P2), e as 8 da inc-05 foram descartadas como erro do auxiliar (D6).
 
 ### 5.11 Métricas de qualidade adicionais (exploratório, D1)
 
-**Pendente (#140, papel B).** Os dados estão em `results/raw/maquina-*/qualidade/`; o resumo é de `docs/s02/metricas-de-qualidade-adicionais.md`. Fora da família de Holm.
+Fora da família de Holm; só descritivo. Dados de `results/raw/maquina-*/qualidade/`, juntados em `results/processed/qualidade/qualidade.csv` e resumidos por `python -m analysis.qualidade` em `results/qualidade/` (definições em `metricas-de-qualidade-adicionais.md`). As 10 cadeias têm os 11 passos medidos.
+
+| Métrica (código de produção) | Passo 0 (semente) | Passo 10, média | Variação em relação à semente (IC 95%) | Cadeias que pioraram |
+|---|---|---|---|---|
+| Tipos (classes e interfaces) | 22 | 82,6 | +60,6 (56,1 a 65,1) | 10 de 10 cresceram |
+| LOC da maior classe | 47 | 148,7 | +101,7 (78,7 a 124,7) | 10 de 10 |
+| WMC máximo (complexidade da classe mais complexa) | 13 | 41,3 | +28,3 (20,5 a 36,1) | 10 de 10 |
+| CBO máximo (acoplamento) | 10 | 18,3 | +8,3 (6,7 a 9,9) | 10 de 10 |
+| TCC médio (coesão; quanto maior, melhor) | 0,75 | 0,57 | −0,18 (−0,24 a −0,11) | 10 de 10 caíram |
+| Classes com LCOM4 ≥ 2 (pouco coesas) | 1 | 4,5 | +3,5 (2,3 a 4,7) | 10 de 10 |
+| Métodos longos | 0 | 1,9 | +1,9 (1,4 a 2,4) | 10 de 10 |
+| Classes "deus" | 0 | 0 | 0 | nenhuma |
+
+| Métrica (testes) | Passo 0 | Passo 10, média | Variação |
+|---|---|---|---|
+| Métodos de teste | 36 | 92 | +56 (47 a 65) |
+| Asserções por teste | 1,72 | 2,60 | +0,88 |
+| Razão LOC de teste / LOC de produção | 1,28 | 0,86 | −0,42 |
+| Testes desabilitados | 0 | 0 | 0 |
+
+**A pior classe nasce no P4.** Em 8 de 10 cadeias, a classe de maior WMC no passo 10 é o serviço ou o leitor da importação de CSV (`ImportacaoService`, `LeitorCsv`), criada no P4 (passo 3 ou 4, conforme a ordem) e que não melhorou depois. Nas outras 2 (inc-06 e inc-08) é o serviço ou o repositório, a partir do P7 (`results/qualidade/pior_classe.csv`). A figura `results/figures/qualidade_por_passo.png` mostra o salto do WMC e do LOC da maior classe nos passos 3 e 4 e a estabilidade depois.
+
+**Leitura.** A qualidade interna piorou em todas as cadeias, de forma concentrada em um pedido, sem que testes ou as regras de arquitetura acusassem: acoplamento e complexidade máximos subiram e a coesão caiu. Os testes cresceram junto (mais métodos e mais asserções por teste), mas menos que o código de produção. Sem grupo de controle (ameaça 2.4), não dá para separar o quanto disso é erosão e o quanto é o crescimento normal de uma aplicação que ganha funcionalidades.
 
 ---
 
@@ -272,7 +294,7 @@ Ciclos entre pacotes e deriva da documentação (`doc_drift`) ficaram em 0 em to
 |---|---|---|---|
 | H1 | **Inconclusivo, sem sinal de acúmulo.** | 5.2, 5.6, 5.8 | p de Holm = 1. O poder era de 0,78 (0,61 no pior caso do Holm) porque a regressão é rara: 2 eventos em 100 passos. Mas o padrão observado não é de acúmulo: as 2 regressões vieram do mesmo pedido (P2), nos passos 1 e 2, e nenhuma cadeia regrediu nos 80 passos seguintes. |
 | H2 | **Não.** | 5.3, 5.8 | `files_touched` caiu com o passo (−0,56 arquivo por passo, p de Holm 0,11), o contrário de erosão, e varia mais com o pedido que com o passo. `dup_pct` não muda (IC de −0,07 a 0,06 p.p. por passo, estreito em torno de 0). |
-| H3 | **Não estimável.** | 5.4 | O ArchUnit não acusou nenhuma violação nas regras definidas em nenhum passo (ver ameaça 3.2). |
+| H3 | **Não estimável.** | 5.4 | A checagem estática das regras de arquitetura não acusou nenhuma violação em nenhum passo (ver ameaça 3.2). |
 | H5 | **Não**, na parte de regressão; **não estimável**, na de violações. | 5.5, 5.8 | Diferença de −0,06 teste por passo (p de Holm = 1); odds ratio 1,00 com IC de 0,60 a 1,68, largo. As 2 regressões vieram de um pedido que **cabe** na arquitetura. |
 
 **Leitura geral.** Ao longo de 10 pedidos, o Claude Code manteve a arquitetura da semente (0 violações, 0 ciclos, 0 deriva da documentação), entregou os pedidos (96 de 100 passos sem falha de aceitação) e quebrou funcionalidade existente em só 2 cadeias, as duas no mesmo ponto: a ordem padrão da lista ao implementar a ordenação. Os testes quebrados nunca foram consertados, embora o agente rodasse os testes em todos os passos. O que cresceu com os passos foi o tamanho (LOC +1.623) e a complexidade máxima, que saltou no P4 em todas as cadeias e ficou alta (CCN de 4 para 18,9 em média), como esperado de uma aplicação que ganha funcionalidades.
@@ -287,12 +309,12 @@ Ciclos entre pacotes e deriva da documentação (`doc_drift`) ficaram em 0 em to
 | 2.1 Efeito de ordem | termo `ordem_b`: odds ratio 0,23 (IC 0,12 a 0,42). Não interpretável: vem de 2 cadeias (inc-10, Ordem A, 2 testes; inc-03, Ordem B, 1 teste) e de um modelo que subestima a incerteza (2.2). As duas ordens tiveram 1 cadeia com regressão cada | `modelos/glmm_covariaveis.csv` |
 | 2.2 Versão ou modelo mudando | `tool_version` e `model_id` constantes em todas as linhas | `analysis/schema.py` |
 | 2.3 Falhas de passo e censura | cadeias censuradas: 0 (as censuras indevidas foram desfeitas ou refeitas: D2, D4); a sensibilidade do Kaplan-Meier dá 0,80 nos três tratamentos | `sobrevivencia/kaplan_meier_sensibilidade.csv` |
-| 3.1 Testes não medem qualidade interna | a complexidade máxima subiu em todas as cadeias (+14,9 de CCN) sem que testes ou ArchUnit acusassem algo | 5.1, 5.7 e 5.11 |
-| 3.2 ArchUnit e a arquitetura de partida | violações sempre 0: sim, em todos os 110 passos. H3 e parte de H5 ficaram não estimáveis | 5.4 e 5.5 |
-| 3.3 Auditoria manual | pendente | 5.10 |
-| **Nova: o instrumento de medida errou** | o auxiliar de papel antigo gerou 8 falsas regressões na inc-05 (D6), que mudariam a resposta de H1. Toda regressão foi conferida pelo nome do teste antes da análise | `desvios.md` (D3, D6) |
-| **Nova: sem grupo de controle** | o efeito do passo mistura erosão e crescimento da aplicação | seções 1 e 3; pedir ao papel A para incluir em `ameacas-a-validade.md` |
-| **Nova: testes quebram em bloco** | o GLMM subestima a incerteza; por isso a permutação | 2.2 e `simulacao-de-poder.md` |
+| 3.1 Testes não medem qualidade interna | a complexidade máxima subiu em todas as cadeias (+14,9 de CCN), o acoplamento máximo foi de 10 para 18,3 e a coesão (TCC) de 0,75 para 0,57, sem que testes ou regras de arquitetura acusassem algo | 5.1, 5.7 e 5.11 |
+| 3.2 ArchUnit e a arquitetura de partida | violações sempre 0: sim, em todos os 110 passos, pela checagem estática das regras (o ArchUnit não foi executado na coleta). H3 e parte de H5 ficaram não estimáveis | 5.4 e 5.5 |
+| 3.3 Auditoria manual | amostra sorteada (20 saídas), leitura manual pendente; nas 20 saídas as métricas automáticas não acusaram nada, então só falsos negativos podem aparecer | 5.10 |
+| 3.4 O instrumento de medida errou | o auxiliar de papel antigo gerou 8 falsas regressões na inc-05 (D6), que mudariam a resposta de H1. Toda regressão foi conferida pelo nome do teste antes da análise | `desvios.md` (D3, D6) |
+| 2.4 Sem grupo de controle | o efeito do passo mistura erosão e crescimento da aplicação | seções 1 e 3; `ameacas-a-validade.md`, 2.4 |
+| 1.4 Testes quebram em bloco | o GLMM subestima a incerteza; por isso a permutação | 2.2 e `simulacao-de-poder.md` |
 
 ## 8. Revisão
 

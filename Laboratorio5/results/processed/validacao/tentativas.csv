@@ -1,0 +1,7 @@
+maquina,ok,motivo,execucao_descartada,tentativas
+A,True,ok,False,30
+B,False,erro_do_agente,True,4
+B,True,ok,False,41
+B,True,ok,True,7
+C,False,erro_do_agente,False,2
+C,True,ok,False,30

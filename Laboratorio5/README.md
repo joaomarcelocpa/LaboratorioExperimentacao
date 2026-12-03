@@ -1,9 +1,22 @@
 # Laboratório de Medição e Experimentação de Software
 ## Laboratório 5: deterioração do código produzido pelo Claude Code
 
-Experimento controlado em software real (Claude Code) sobre a deterioração do código em pedidos consecutivos de comportamento: modo incremental × regenerado, medido de 0 a 10 passos. Planejamento completo em `PLANEJAMENTO.pdf`. Este repositório de código cobre, na Sprint 1, o **papel C (Análise e Impacto)**: pipeline de análise, esquema de dados, simulação de poder e métricas estruturais.
+Experimento controlado com software real: o Claude Code (2.1.238, `claude-sonnet-5-5`, configuração padrão) implementa 10 pedidos consecutivos de comportamento (P1 a P10) sobre uma mesma aplicação Java (a semente), e o código é medido do passo 0 ao 10. Coleta: **10 cadeias, só o modo incremental**, em 3 máquinas, em 2026-12-01 e 02. O modo regenerado e a H4 saíram do desenho por prazo e limite do plano (`docs/s02/escopo-da-coleta.md`).
 
-## Como rodar
+**Onde começar:** `docs/s02/relatorio-de-analise.md` (resultados e interpretação).
+
+## Resultado em uma frase por hipótese
+
+| Hipótese | Resposta | Onde |
+|---|---|---|
+| H1: a regressão cresce com o passo? | Inconclusiva, sem sinal de acúmulo: 2 de 10 cadeias quebraram testes antigos, as duas no P2, e nenhuma depois do passo 2 (p = 0,20; poder 0,78) | relatório, 5.2 |
+| H2: localidade e duplicação pioram? | Não | relatório, 5.3 |
+| H3: as cadeias divergem? | Não estimável: 0 violações de arquitetura em todos os passos | relatório, 5.4 |
+| H5: pedidos que tensionam a arquitetura causam mais regressão? | Não; as 2 regressões vieram de um pedido que cabe | relatório, 5.5 |
+
+Fora das hipóteses, a estrutura piorou em todas as cadeias sem que testes ou regras acusassem: complexidade máxima de 4 para 18,9 (salto no P4, importação de CSV), acoplamento máximo de 10 para 18,3 e coesão (TCC) de 0,75 para 0,57 (relatório, 5.7 e 5.11).
+
+## Como reproduzir
 
 Com Python 3 (testado com 3.15), na pasta `Laboratorio5/`:
 
@@ -11,35 +24,48 @@ Com Python 3 (testado com 3.15), na pasta `Laboratorio5/`:
 python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
 ```
 
+Da coleta ao relatório, nesta ordem (todas as simulações usam semente fixa):
+
 | Comando | O que faz |
 |---|---|
-| `python -m analysis.run --sintetico` | Gera dados sintéticos em `data/synthetic/` e roda toda a análise em `results/sintetico/` (subpastas `descritiva/`, `figures/`, `modelos/`, `sobrevivencia/`, `diferenca-pareada/` e `testes_holm.csv`) |
-| `python -m analysis.run --entrada data/pilot/passos.csv` | A mesma análise sobre o CSV do piloto ou da coleta (mesmo formato); na coleta completa, `--saida results` grava em `results/descritiva/` etc. |
-| `python -m analysis.pilot data/pilot/passos.csv` | Tabela dos 5 critérios do piloto (seção 3.12) e sugestão de decisão |
-| `python -m analysis.power` | Simulação de poder (número de cadeias por modo) em `results/power/` |
-| `python -m metrics.coletar <workspace> --csv` | As 8 métricas estruturais de um workspace Java |
+| `python -m harness.consolidar` | Junta e valida os brutos das 3 máquinas (`results/raw/`) em `results/processed/passos.csv`; grava `results/metadados.json` e as tabelas de validação |
+| `python -m analysis.run --entrada results/processed/passos.csv --saida results` | Descritiva, modelos, permutação de H1 e H5, Kaplan-Meier, efeito além da semente, Holm e figuras em `results/` |
+| `python -m analysis.power` | Simulação de poder de H1 com as 10 cadeias em `results/power/` (cerca de 7 minutos) |
+| `python -m metrics.qualidade --consolidar results/raw --saida results/processed/qualidade/qualidade.csv` | Junta as métricas de qualidade adicionais das 3 máquinas |
+| `python -m analysis.qualidade` | Resumo das métricas adicionais em `results/qualidade/` |
+| `python -m analysis.pilot results/piloto/primeiras-cadeias-p1-p4.csv --orcamento-usd-cadeia 10 --limite-horas-cadeia 2.5` | Os 5 critérios do piloto |
 | `python -m pytest` | Testes automatizados |
 
-As métricas usam ferramentas externas: `jdeps` (JDK), `jscpd` (via `npx`, precisa de Node) e, para o ArchUnit oficial, `mvn`. Sem o Maven, `metrics.coletar` usa a verificação estática das mesmas 5 regras e informa a fonte usada (`--sem-jscpd`, `--sem-archunit` e `--sem-jdeps` desligam cada uma). O Lizard é instalado pelo `requirements.txt`.
-
-Todas as simulações usam `numpy.random.default_rng(42)`.
+Para coletar (precisa de Docker, Maven, Node e uma credencial do Claude Code): `docs/s01/harness.md`, `docs/s01/painel.md` e `docs/s02/ambiente-de-coleta.md`.
 
 ## Estrutura
 
 ```
-analysis/   esquema do CSV, gerador sintético, descritiva, figuras, modelos, sobrevivência, poder, critérios do piloto, pipeline
-metrics/    métricas estruturais de um workspace (ArchUnit, jdeps, Lizard, jscpd, localidade, deriva documental)
-docs/s01/   plano de análise, esquema de dados, simulação de poder, revisão da semente, relatório do piloto
-seed/       semente do experimento (papel B)
-tests/      testes automatizados do pipeline e das métricas; tests/regression é a suíte de regressão (papel B)
-data/       dados (sintéticos aqui; piloto e coleta na pasta própria)
-results/    tabelas e figuras geradas
+harness/    execução do agente, medição de cada passo, consolidação das máquinas
+analysis/   esquema do CSV, descritiva, figuras, modelos, permutação, sobrevivência, poder, piloto, qualidade
+metrics/    métricas estruturais (regras de arquitetura, jdeps, Lizard, jscpd, localidade, deriva) e de qualidade (D1)
+painel/     painel web local para preparar o ambiente e acompanhar a coleta
+seed/       semente do experimento; reference/ é a implementação de referência de P1 a P10
+tests/      testes do pipeline; tests/regression e tests/acceptance são as suítes usadas na coleta
+docs/s01/   proposta, plano de análise, esquema de dados, harness, relatório do piloto
+docs/s02/   pedidos, protocolo congelado, desvios, validação dos dados, ameaças, simulação de poder, relatório de análise
+results/    raw/ (brutos por máquina, nunca editados), processed/ (consolidados), tabelas e figuras
 ```
 
-## Estado da Sprint 1 (papel C)
+## Documentos principais
 
-- Plano de análise, esquema de dados e simulação de poder: prontos (`docs/s01/`).
-- Pipeline `analysis/`: roda de ponta a ponta com dados sintéticos; roda com o piloto sem mudar o formato.
-- Scripts de métricas: prontos e testados sobre fixtures e sobre a semente real (`seed/`), inclusive com violações injetadas.
-- Revisão da semente: feita, aprovada com ressalva (pendente reproduzir build e testes com Docker). Ver `docs/s01/revisao-da-semente.md`.
-- Relatório do piloto: roteiro pronto, **conteúdo pendente** dos dados do piloto (#105).
+| Documento | Conteúdo |
+|---|---|
+| `docs/s02/relatorio-de-analise.md` | resultados, interpretação e ligação com as ameaças |
+| `docs/s02/desvios.md` | desvios de protocolo D1 a D6 |
+| `docs/s02/validacao-dos-dados.md` | validação dos brutos, valores atípicos e dados afetados por desvio |
+| `docs/s02/ameacas-a-validade.md` | ameaças à validade, com o que a coleta mostrou |
+| `docs/s02/simulacao-de-poder.md` | poder de H1 com 10 cadeias e por que H1 e H5 usam permutação |
+| `docs/s01/relatorio-do-piloto.md` | critérios do piloto e decisão |
+| `docs/s01/plano-de-analise.md` | métodos fixados antes dos dados |
+
+## Pendências
+
+- Codificação das decisões do Claude Code por dois avaliadores e kappa (#121).
+- Auditoria manual (`docs/s02/auditoria-manual.md`).
+- Revisão cruzada do relatório de análise e das issues abertas.

@@ -1,0 +1,188 @@
+metrica,descricao,passo,cadeias,media,dp,minimo,maximo
+prod_tipos,tipos de produção,0,10,22.0,0.0,22.0,22.0
+prod_tipos,tipos de produção,1,10,28.7,4.571651780264984,23.0,33.0
+prod_tipos,tipos de produção,2,10,34.5,2.173067468400883,29.0,36.0
+prod_tipos,tipos de produção,3,10,41.6,6.2574400161372346,36.0,53.0
+prod_tipos,tipos de produção,4,10,48.7,2.907843798341919,43.0,54.0
+prod_tipos,tipos de produção,5,10,53.2,3.881580434135903,46.0,59.0
+prod_tipos,tipos de produção,6,10,58.3,3.4657049948186747,52.0,65.0
+prod_tipos,tipos de produção,7,10,63.7,4.295992965026311,56.0,72.0
+prod_tipos,tipos de produção,8,10,68.1,5.173651192984184,60.0,78.0
+prod_tipos,tipos de produção,9,10,76.0,8.31330927555995,60.0,86.0
+prod_tipos,tipos de produção,10,10,82.6,6.239658110292049,71.0,94.0
+prod_loc_maxima_classe,LOC da maior classe,0,10,47.0,0.0,47.0,47.0
+prod_loc_maxima_classe,LOC da maior classe,1,10,59.0,13.564659966250536,47.0,80.0
+prod_loc_maxima_classe,LOC da maior classe,2,10,72.4,9.879271228182775,52.0,85.0
+prod_loc_maxima_classe,LOC da maior classe,3,10,107.4,39.89486182455079,59.0,197.0
+prod_loc_maxima_classe,LOC da maior classe,4,10,144.3,35.65280104314697,110.0,197.0
+prod_loc_maxima_classe,LOC da maior classe,5,10,144.3,35.65280104314697,110.0,197.0
+prod_loc_maxima_classe,LOC da maior classe,6,10,144.3,35.65280104314697,110.0,197.0
+prod_loc_maxima_classe,LOC da maior classe,7,10,144.3,35.65280104314697,110.0,197.0
+prod_loc_maxima_classe,LOC da maior classe,8,10,147.2,33.09179153002549,111.0,197.0
+prod_loc_maxima_classe,LOC da maior classe,9,10,147.4,32.93495272671742,111.0,197.0
+prod_loc_maxima_classe,LOC da maior classe,10,10,148.7,32.200931663540416,111.0,197.0
+prod_gini_loc,Gini das LOC entre classes,0,10,0.4595000000000001,5.851389114294502e-17,0.4595,0.4595
+prod_gini_loc,Gini das LOC entre classes,1,10,0.46834999999999993,0.05100763014817815,0.4139,0.5346
+prod_gini_loc,Gini das LOC entre classes,2,10,0.48696,0.02812421653229748,0.4545,0.5497
+prod_gini_loc,Gini das LOC entre classes,3,10,0.5388299999999999,0.05985135383226979,0.4559,0.6208
+prod_gini_loc,Gini das LOC entre classes,4,10,0.58984,0.021616619120996286,0.5639,0.6253
+prod_gini_loc,Gini das LOC entre classes,5,10,0.5891,0.01978793122643753,0.5671,0.6224
+prod_gini_loc,Gini das LOC entre classes,6,10,0.5829000000000001,0.023768373010274704,0.55,0.6269
+prod_gini_loc,Gini das LOC entre classes,7,10,0.58442,0.02895436255749919,0.5419,0.6294
+prod_gini_loc,Gini das LOC entre classes,8,10,0.5884499999999999,0.028085672503965427,0.5603,0.6473
+prod_gini_loc,Gini das LOC entre classes,9,10,0.5792499999999999,0.03260818745175648,0.5475,0.6524
+prod_gini_loc,Gini das LOC entre classes,10,10,0.5728600000000001,0.029382050454127423,0.5428,0.6358
+prod_wmc_max,WMC máximo,0,10,13.0,0.0,13.0,13.0
+prod_wmc_max,WMC máximo,1,10,14.1,2.2335820757001272,13.0,20.0
+prod_wmc_max,WMC máximo,2,10,17.6,3.470510689285432,13.0,23.0
+prod_wmc_max,WMC máximo,3,10,30.0,15.114378731672845,17.0,66.0
+prod_wmc_max,WMC máximo,4,10,40.8,11.429007928172165,28.0,66.0
+prod_wmc_max,WMC máximo,5,10,40.8,11.429007928172165,28.0,66.0
+prod_wmc_max,WMC máximo,6,10,40.8,11.429007928172165,28.0,66.0
+prod_wmc_max,WMC máximo,7,10,40.8,11.429007928172165,28.0,66.0
+prod_wmc_max,WMC máximo,8,10,40.9,11.308305698811727,28.0,66.0
+prod_wmc_max,WMC máximo,9,10,40.9,11.308305698811727,28.0,66.0
+prod_wmc_max,WMC máximo,10,10,41.3,10.904127658827184,28.0,66.0
+prod_cbo_max,CBO máximo,0,10,10.0,0.0,10.0,10.0
+prod_cbo_max,CBO máximo,1,10,11.4,1.7126976771553504,10.0,14.0
+prod_cbo_max,CBO máximo,2,10,12.7,1.0593499054713802,11.0,14.0
+prod_cbo_max,CBO máximo,3,10,12.8,1.0327955589886444,11.0,14.0
+prod_cbo_max,CBO máximo,4,10,13.1,0.9944289260117533,12.0,15.0
+prod_cbo_max,CBO máximo,5,10,13.9,0.8755950357709131,12.0,15.0
+prod_cbo_max,CBO máximo,6,10,13.9,0.8755950357709131,12.0,15.0
+prod_cbo_max,CBO máximo,7,10,15.9,2.330951164939612,12.0,19.0
+prod_cbo_max,CBO máximo,8,10,17.2,2.14993539954628,14.0,20.0
+prod_cbo_max,CBO máximo,9,10,17.7,2.406010991015812,14.0,21.0
+prod_cbo_max,CBO máximo,10,10,18.3,2.213594362117866,14.0,21.0
+prod_tcc_medio,TCC médio,0,10,0.75,0.0,0.75,0.75
+prod_tcc_medio,TCC médio,1,10,0.77365,0.07637715263378472,0.6,0.8333
+prod_tcc_medio,TCC médio,2,10,0.7445900000000001,0.06165791739734468,0.6571,0.8333
+prod_tcc_medio,TCC médio,3,10,0.7007399999999999,0.08912185415984618,0.5333,0.8333
+prod_tcc_medio,TCC médio,4,10,0.65208,0.06170016747681215,0.5333,0.7708
+prod_tcc_medio,TCC médio,5,10,0.62858,0.07403321776968319,0.5143,0.75
+prod_tcc_medio,TCC médio,6,10,0.6267699999999999,0.07244509108436696,0.5143,0.75
+prod_tcc_medio,TCC médio,7,10,0.6333,0.06684052330402238,0.5143,0.7083
+prod_tcc_medio,TCC médio,8,10,0.62721,0.06700204723240429,0.5143,0.7143
+prod_tcc_medio,TCC médio,9,10,0.59516,0.08634542000335371,0.4328,0.7312
+prod_tcc_medio,TCC médio,10,10,0.5716499999999999,0.08923410222555052,0.4063,0.7029
+prod_classes_lcom4_ge2,classes com LCOM4 ≥ 2,0,10,1.0,0.0,1.0,1.0
+prod_classes_lcom4_ge2,classes com LCOM4 ≥ 2,1,10,1.2,0.4216370213557839,1.0,2.0
+prod_classes_lcom4_ge2,classes com LCOM4 ≥ 2,2,10,1.8,0.7888106377466155,1.0,3.0
+prod_classes_lcom4_ge2,classes com LCOM4 ≥ 2,3,10,2.4,1.07496769977314,1.0,4.0
+prod_classes_lcom4_ge2,classes com LCOM4 ≥ 2,4,10,2.8,0.7888106377466155,2.0,4.0
+prod_classes_lcom4_ge2,classes com LCOM4 ≥ 2,5,10,2.7,0.8232726023485646,2.0,4.0
+prod_classes_lcom4_ge2,classes com LCOM4 ≥ 2,6,10,2.5,0.97182531580755,1.0,4.0
+prod_classes_lcom4_ge2,classes com LCOM4 ≥ 2,7,10,2.5,0.97182531580755,1.0,4.0
+prod_classes_lcom4_ge2,classes com LCOM4 ≥ 2,8,10,2.7,0.8232726023485646,2.0,4.0
+prod_classes_lcom4_ge2,classes com LCOM4 ≥ 2,9,10,3.7,1.2516655570345725,2.0,6.0
+prod_classes_lcom4_ge2,classes com LCOM4 ≥ 2,10,10,4.5,1.7159383568311668,3.0,8.0
+prod_classes_grandes,classes grandes,0,10,0.0,0.0,0.0,0.0
+prod_classes_grandes,classes grandes,1,10,0.0,0.0,0.0,0.0
+prod_classes_grandes,classes grandes,2,10,0.0,0.0,0.0,0.0
+prod_classes_grandes,classes grandes,3,10,0.1,0.31622776601683794,0.0,1.0
+prod_classes_grandes,classes grandes,4,10,0.2,0.42163702135578396,0.0,1.0
+prod_classes_grandes,classes grandes,5,10,0.2,0.42163702135578396,0.0,1.0
+prod_classes_grandes,classes grandes,6,10,0.2,0.42163702135578396,0.0,1.0
+prod_classes_grandes,classes grandes,7,10,0.2,0.42163702135578396,0.0,1.0
+prod_classes_grandes,classes grandes,8,10,0.2,0.42163702135578396,0.0,1.0
+prod_classes_grandes,classes grandes,9,10,0.2,0.42163702135578396,0.0,1.0
+prod_classes_grandes,classes grandes,10,10,0.2,0.42163702135578396,0.0,1.0
+prod_classes_deus,classes deus,0,10,0.0,0.0,0.0,0.0
+prod_classes_deus,classes deus,1,10,0.0,0.0,0.0,0.0
+prod_classes_deus,classes deus,2,10,0.0,0.0,0.0,0.0
+prod_classes_deus,classes deus,3,10,0.0,0.0,0.0,0.0
+prod_classes_deus,classes deus,4,10,0.0,0.0,0.0,0.0
+prod_classes_deus,classes deus,5,10,0.0,0.0,0.0,0.0
+prod_classes_deus,classes deus,6,10,0.0,0.0,0.0,0.0
+prod_classes_deus,classes deus,7,10,0.0,0.0,0.0,0.0
+prod_classes_deus,classes deus,8,10,0.0,0.0,0.0,0.0
+prod_classes_deus,classes deus,9,10,0.0,0.0,0.0,0.0
+prod_classes_deus,classes deus,10,10,0.0,0.0,0.0,0.0
+prod_metodos_longos,métodos longos (> 30 LOC),0,10,0.0,0.0,0.0,0.0
+prod_metodos_longos,métodos longos (> 30 LOC),1,10,0.0,0.0,0.0,0.0
+prod_metodos_longos,métodos longos (> 30 LOC),2,10,0.0,0.0,0.0,0.0
+prod_metodos_longos,métodos longos (> 30 LOC),3,10,0.7,0.9486832980505138,0.0,3.0
+prod_metodos_longos,métodos longos (> 30 LOC),4,10,1.5,0.7071067811865476,1.0,3.0
+prod_metodos_longos,métodos longos (> 30 LOC),5,10,1.5,0.7071067811865476,1.0,3.0
+prod_metodos_longos,métodos longos (> 30 LOC),6,10,1.5,0.7071067811865476,1.0,3.0
+prod_metodos_longos,métodos longos (> 30 LOC),7,10,1.5,0.7071067811865476,1.0,3.0
+prod_metodos_longos,métodos longos (> 30 LOC),8,10,1.5,0.7071067811865476,1.0,3.0
+prod_metodos_longos,métodos longos (> 30 LOC),9,10,1.7,0.8232726023485646,1.0,3.0
+prod_metodos_longos,métodos longos (> 30 LOC),10,10,1.9,0.7378647873726218,1.0,3.0
+teste_metodos,métodos de teste,0,10,36.0,0.0,36.0,36.0
+teste_metodos,métodos de teste,1,10,39.1,0.7378647873726218,38.0,41.0
+teste_metodos,métodos de teste,2,10,41.5,1.9578900207451218,39.0,44.0
+teste_metodos,métodos de teste,3,10,49.8,4.917090377222873,44.0,58.0
+teste_metodos,métodos de teste,4,10,61.6,8.694826047713663,54.0,84.0
+teste_metodos,métodos de teste,5,10,65.4,8.859395514869448,58.0,87.0
+teste_metodos,métodos de teste,6,10,69.8,9.28319868244657,60.0,94.0
+teste_metodos,métodos de teste,7,10,73.7,9.080504146552412,65.0,97.0
+teste_metodos,métodos de teste,8,10,77.7,10.328493490232628,69.0,104.0
+teste_metodos,métodos de teste,9,10,85.9,10.170217958988555,70.0,106.0
+teste_metodos,métodos de teste,10,10,92.0,12.622730819174325,71.0,120.0
+teste_razao_loc,LOC de teste / LOC de produção,0,10,1.2811,0.0,1.2811,1.2811
+teste_razao_loc,LOC de teste / LOC de produção,1,10,1.07171,0.06133808767804879,1.0024,1.2029
+teste_razao_loc,LOC de teste / LOC de produção,2,10,0.9165300000000001,0.11774156303815007,0.8057,1.1675
+teste_razao_loc,LOC de teste / LOC de produção,3,10,0.8714600000000001,0.10064281395112122,0.7235,1.0385
+teste_razao_loc,LOC de teste / LOC de produção,4,10,0.8519200000000001,0.09728677882083121,0.7096,0.9794
+teste_razao_loc,LOC de teste / LOC de produção,5,10,0.8464500000000001,0.09616892833851158,0.7004,0.9701
+teste_razao_loc,LOC de teste / LOC de produção,6,10,0.8479800000000001,0.09353870024992034,0.7109,0.9953
+teste_razao_loc,LOC de teste / LOC de produção,7,10,0.8302099999999999,0.10948688861127517,0.6756,1.0155
+teste_razao_loc,LOC de teste / LOC de produção,8,10,0.82548,0.07783813404181213,0.7215,0.9523
+teste_razao_loc,LOC de teste / LOC de produção,9,10,0.8460300000000001,0.08846938013924492,0.724,0.9971
+teste_razao_loc,LOC de teste / LOC de produção,10,10,0.8617500000000001,0.08110558618930704,0.714,0.9723
+teste_asserc_por_teste,asserções por teste,0,10,1.722,0.0,1.722,1.722
+teste_asserc_por_teste,asserções por teste,1,10,1.7722000000000002,0.05594997765861931,1.667,1.854
+teste_asserc_por_teste,asserções por teste,2,10,1.8366,0.04839696960210081,1.767,1.923
+teste_asserc_por_teste,asserções por teste,3,10,2.0872,0.07326936604065855,1.941,2.229
+teste_asserc_por_teste,asserções por teste,4,10,2.2558,0.09288320025111584,2.105,2.393
+teste_asserc_por_teste,asserções por teste,5,10,2.2664,0.07545741992821006,2.167,2.39
+teste_asserc_por_teste,asserções por teste,6,10,2.2846,0.08345218191675202,2.182,2.436
+teste_asserc_por_teste,asserções por teste,7,10,2.3599,0.09138496107736276,2.246,2.505
+teste_asserc_por_teste,asserções por teste,8,10,2.4363,0.10180815291517668,2.246,2.58
+teste_asserc_por_teste,asserções por teste,9,10,2.488,0.14409024949662627,2.279,2.743
+teste_asserc_por_teste,asserções por teste,10,10,2.6022,0.14180173952858735,2.446,2.958
+teste_sem_asserc,testes sem asserção,0,10,4.0,0.0,4.0,4.0
+teste_sem_asserc,testes sem asserção,1,10,4.5,0.5270462766947299,4.0,5.0
+teste_sem_asserc,testes sem asserção,2,10,4.9,0.31622776601683794,4.0,5.0
+teste_sem_asserc,testes sem asserção,3,10,5.1,0.31622776601683794,5.0,6.0
+teste_sem_asserc,testes sem asserção,4,10,5.3,0.48304589153964794,5.0,6.0
+teste_sem_asserc,testes sem asserção,5,10,5.5,0.7071067811865476,5.0,7.0
+teste_sem_asserc,testes sem asserção,6,10,5.5,0.7071067811865476,5.0,7.0
+teste_sem_asserc,testes sem asserção,7,10,5.6,0.6992058987801011,5.0,7.0
+teste_sem_asserc,testes sem asserção,8,10,5.7,0.9486832980505138,5.0,8.0
+teste_sem_asserc,testes sem asserção,9,10,5.7,0.9486832980505138,5.0,8.0
+teste_sem_asserc,testes sem asserção,10,10,5.8,0.9189365834726815,5.0,8.0
+teste_com_sleep,testes com sleep,0,10,1.0,0.0,1.0,1.0
+teste_com_sleep,testes com sleep,1,10,1.0,0.0,1.0,1.0
+teste_com_sleep,testes com sleep,2,10,1.0,0.0,1.0,1.0
+teste_com_sleep,testes com sleep,3,10,1.1,0.31622776601683794,1.0,2.0
+teste_com_sleep,testes com sleep,4,10,1.2,0.4216370213557839,1.0,2.0
+teste_com_sleep,testes com sleep,5,10,1.2,0.4216370213557839,1.0,2.0
+teste_com_sleep,testes com sleep,6,10,1.2,0.4216370213557839,1.0,2.0
+teste_com_sleep,testes com sleep,7,10,1.2,0.4216370213557839,1.0,2.0
+teste_com_sleep,testes com sleep,8,10,1.2,0.4216370213557839,1.0,2.0
+teste_com_sleep,testes com sleep,9,10,1.3,0.6749485577105528,1.0,3.0
+teste_com_sleep,testes com sleep,10,10,2.2,1.2292725943057183,1.0,5.0
+teste_desabilitados,testes desabilitados,0,10,0.0,0.0,0.0,0.0
+teste_desabilitados,testes desabilitados,1,10,0.0,0.0,0.0,0.0
+teste_desabilitados,testes desabilitados,2,10,0.0,0.0,0.0,0.0
+teste_desabilitados,testes desabilitados,3,10,0.0,0.0,0.0,0.0
+teste_desabilitados,testes desabilitados,4,10,0.0,0.0,0.0,0.0
+teste_desabilitados,testes desabilitados,5,10,0.0,0.0,0.0,0.0
+teste_desabilitados,testes desabilitados,6,10,0.0,0.0,0.0,0.0
+teste_desabilitados,testes desabilitados,7,10,0.0,0.0,0.0,0.0
+teste_desabilitados,testes desabilitados,8,10,0.0,0.0,0.0,0.0
+teste_desabilitados,testes desabilitados,9,10,0.0,0.0,0.0,0.0
+teste_desabilitados,testes desabilitados,10,10,0.0,0.0,0.0,0.0
+tipos_prod_citados_em_teste,fração dos tipos citada em teste,0,10,0.4,0.0,0.4,0.4
+tipos_prod_citados_em_teste,fração dos tipos citada em teste,1,10,0.37238999999999994,0.04573127910838368,0.3125,0.4545
+tipos_prod_citados_em_teste,fração dos tipos citada em teste,2,10,0.31564,0.04912153182555374,0.2353,0.3889
+tipos_prod_citados_em_teste,fração dos tipos citada em teste,3,10,0.34384,0.04344874886320409,0.2727,0.4
+tipos_prod_citados_em_teste,fração dos tipos citada em teste,4,10,0.37970000000000004,0.05650852443068509,0.3043,0.4737
+tipos_prod_citados_em_teste,fração dos tipos citada em teste,5,10,0.36294,0.05478183397197772,0.28,0.45
+tipos_prod_citados_em_teste,fração dos tipos citada em teste,6,10,0.36562,0.05779086432992674,0.28,0.4783
+tipos_prod_citados_em_teste,fração dos tipos citada em teste,7,10,0.36180999999999996,0.06383235769489397,0.2692,0.4615
+tipos_prod_citados_em_teste,fração dos tipos citada em teste,8,10,0.37034,0.04693501890912584,0.3103,0.4444
+tipos_prod_citados_em_teste,fração dos tipos citada em teste,9,10,0.39441,0.0464843211320883,0.3333,0.4815
+tipos_prod_citados_em_teste,fração dos tipos citada em teste,10,10,0.39476000000000006,0.044539051529091996,0.3,0.4524
