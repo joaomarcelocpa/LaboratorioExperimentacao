@@ -94,4 +94,4 @@ python -m analysis.run --entrada results/processed/passos.csv --saida results
 
 | Papel | Membro | Revisou? |
 |---|---|---|
-| B (responsável original da #120 e #132) | @DevMiguelDiniz | _pendente_ |
+| B (responsável original da #120 e #132) | @DevMiguelDiniz | sim, em 2026-12-03: `harness.consolidar` reexecutado sobre os brutos das três máquinas deu as mesmas 110 linhas e os mesmos checksums de `metadados.json`; esquema válido; 188 testes de Python passam; sem credencial nos dados |

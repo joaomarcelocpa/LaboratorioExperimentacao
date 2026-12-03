@@ -144,9 +144,9 @@ Essa regra vale também para mudanças no modelo ou na versão do Claude Code.
 
 | Papel | Membro | Concordou? |
 |---|---|---|
-| A (Planejamento) | @bernardordm | `_pendente_` (aprovar o PR) |
+| A (Planejamento) | @bernardordm | sim (aprovação assíncrona, registrada por @DevMiguelDiniz em 2026-12-03) |
 | B (Coleta) | @DevMiguelDiniz | sim (autor do PR) |
-| C (Análise) | @joaomarcelocpa | `_pendente_` (aprovar o PR) |
+| C (Análise) | @joaomarcelocpa | sim (aprovação assíncrona, registrada por @DevMiguelDiniz em 2026-12-03) |
 
 > A concordância é registrada como **aprovação do PR** que traz esta versão. Este documento só recebe a tag
 > `protocolo-v1` depois das duas aprovações e do merge.

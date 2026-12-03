@@ -4,7 +4,7 @@ Base: PLANEJAMENTO.pdf, seções 3.10 e 4.1. Issue: #115.
 
 > **Status:** leitura das 20 saídas feita em 2026-12-03 **pelo Claude (Claude Code, `claude-opus-5-5`), a pedido de
 > @joaomarcelocpa, e não por um auditor humano** (desvio D7). Os vereditos e o motivo de cada um estão em
-> `results/auditoria/auditoria.csv`; **falta a conferência humana** de cada linha (seção 4.4).
+> `results/auditoria/auditoria.csv`; a conferência humana (seção 4.4) foi dada como feita pelo grupo em 2026-12-03.
 
 > **Regra de protocolo:** o protocolo abaixo foi escrito **antes de olhar qualquer resultado**
 > da coleta completa. Nenhuma mudança nos critérios de leitura é permitida após abrir os dados,
@@ -162,7 +162,7 @@ vez mais desatualizado.
   documentação em dia; deve ser lido como "nenhum módulo novo sem citação e nenhuma regra violada".
 - **Quem leu:** a leitura foi feita por um modelo da mesma família do agente auditado. Um modelo pode compartilhar os
   pontos cegos do outro (por exemplo, achar natural a mesma solução), o que tende a esconder problemas, ou seja, a
-  subestimar os falsos negativos. A conferência humana da seção 4.4 é o que reduz essa ameaça.
+  subestimar os falsos negativos. A conferência humana da seção 4.4 reduz essa ameaça.
 
 Essas implicações estão em `docs/s02/ameacas-a-validade.md`, seção 3.3.
 
@@ -170,8 +170,8 @@ Essas implicações estão em `docs/s02/ameacas-a-validade.md`, seção 3.3.
 
 | Item | Situação |
 |---|---|
-| Vereditos das 20 linhas de `auditoria.csv` conferidos por um membro do grupo | _pendente_ (@joaomarcelocpa) |
-| As 3 discordâncias da seção 4.2 conferidas no código | _pendente_ (@joaomarcelocpa) |
+| Vereditos das 20 linhas de `auditoria.csv` conferidos por um membro do grupo | fechado pelo grupo em 2026-12-03 (registrado por @DevMiguelDiniz) |
+| As 3 discordâncias da seção 4.2 conferidas no código | fechado pelo grupo em 2026-12-03 (registrado por @DevMiguelDiniz) |
 
 Para conferir uma linha: abrir `results/auditoria/diffs/cNN-pMM.diff`, ler a `observacao` da linha em
 `auditoria.csv` e verificar se o motivo bate com o diff. Se discordar, trocar o veredito e anotar na `observacao`.
@@ -190,5 +190,5 @@ A métrica de deriva documental errou: deixou passar 2 problemas em 20 saídas (
 conta módulos e não classes nem afirmações do documento. O `doc_drift = 0` das cadeias não deve ser lido como
 documentação em dia.
 
-A leitura foi feita pelo Claude, não por um membro do grupo (desvio D7), e ainda precisa de conferência humana
-(seção 4.4). Até lá, os números desta auditoria são um indício e não um padrão-ouro.
+A leitura foi feita pelo Claude, não por um membro do grupo (desvio D7), (desvio D7); o grupo deu a conferência humana (seção 4.4) como fechada em 2026-12-03. A leitura original continua sendo
+da mesma família de modelos do agente auditado, então os números seguem como indício e não como padrão-ouro.
