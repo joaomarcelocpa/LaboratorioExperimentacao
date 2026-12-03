@@ -232,16 +232,21 @@ td.obs { font-size: 12.5px; color: var(--ink-secondary); min-width: 280px; }
 .ex-chip.on { background: var(--accent); color: #fff; opacity: 1; }
 .ex-pedido { margin-top: 14px; font-size: 15px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .ex-barras { display: grid; gap: 11px; margin-top: 8px; }
-.ex-linha { display: grid; grid-template-columns: 128px 1fr 74px; gap: 10px; align-items: center; font-size: 12.5px; }
+.ex-linha { display: grid; grid-template-columns: 150px 1fr 96px; gap: 10px; align-items: center; font-size: 12.5px; }
 .ex-nome { color: var(--ink-secondary); }
 .ex-trilho { position: relative; height: 12px; background: var(--surface-sunken); border-radius: 6px; }
 .ex-barra { height: 100%; border-radius: 6px; background: var(--accent); transition: width .55s cubic-bezier(.22,.8,.3,1), background .3s; }
-.ex-barra.cresceu { background: var(--tens); }
+.ex-barra.ok { background: var(--accent); } .ex-barra.ruim { background: var(--reg); } .ex-barra.neutra { background: var(--ink-muted); opacity: .6; }
 .ex-semente { position: absolute; top: -3px; width: 2px; height: 18px; background: var(--ink); opacity: .55; transition: left .55s; }
 .ex-num { font-weight: 700; text-align: right; }
+.ex-num.ruim { color: var(--reg); } .ex-resumo { padding: 10px 12px; border-radius: 10px; font-size: 13.5px; background: var(--surface-sunken); color: var(--ink-secondary); margin-bottom: 4px; transition: background .3s; }
+.ex-resumo small { display: block; font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; }
+.ex-resumo.meio { background: color-mix(in srgb, var(--tens) 16%, transparent); } .ex-resumo.mau { background: color-mix(in srgb, var(--reg) 16%, transparent); } .ex-resumo.bom { background: var(--accent-wash); }
 .ex-num small { display: block; font-size: 10.5px; font-weight: 600; color: var(--ink-muted); }
 .axis-label.ex-sel { fill: var(--accent-strong); font-weight: 700; }
-@media (max-width: 560px) { .ex-linha { grid-template-columns: 96px 1fr 60px; } .ex-play { margin-left: 0; } }
+@media (max-width: 560px) { .ex-linha { grid-template-columns: 104px 1fr 78px; } .ex-play { margin-left: 0; } }
+.argumento { margin-top: 14px; } .ex-aviso { margin: 14px 0 0; padding: 12px 14px; border-left: 3px solid var(--accent); background: var(--surface-sunken); border-radius: 0 8px 8px 0; font-size: 14px; color: var(--ink-secondary); }
+.ex-aviso strong { color: var(--ink); }
 </style>
 </head>
 <body>
@@ -261,14 +266,14 @@ td.obs { font-size: 12.5px; color: var(--ink-secondary); min-width: 280px; }
         <button class="step-btn" id="prevBtn" aria-label="Seção anterior">‹</button>
         <div class="tabs" role="tablist" aria-label="Seções do dashboard">
           <button class="tab-btn" role="tab" data-tab="experimento">1 · Experimento<small>desenho</small></button>
-          <button class="tab-btn" role="tab" data-tab="explorar">2 · Explorar<small>passo a passo</small></button>
-          <button class="tab-btn" role="tab" data-tab="regressao">3 · Regressão<small>H1</small></button>
-          <button class="tab-btn" role="tab" data-tab="estrutura">4 · Estrutura<small>H2, H3</small></button>
-          <button class="tab-btn" role="tab" data-tab="pedidos">5 · Tipo de pedido<small>H5</small></button>
-          <button class="tab-btn" role="tab" data-tab="qualidade">6 · Qualidade interna<small>exploratório</small></button>
-          <button class="tab-btn" role="tab" data-tab="custo">7 · Custo<small>esforço do agente</small></button>
-          <button class="tab-btn" role="tab" data-tab="auditoria">8 · Auditoria<small>leitura do código</small></button>
-          <button class="tab-btn" role="tab" data-tab="conclusao">9 · Conclusão<small>respostas e limites</small></button>
+          <button class="tab-btn" role="tab" data-tab="regressao">2 · Regressão<small>H1</small></button>
+          <button class="tab-btn" role="tab" data-tab="estrutura">3 · Estrutura<small>H2, H3</small></button>
+          <button class="tab-btn" role="tab" data-tab="pedidos">4 · Tipo de pedido<small>H5</small></button>
+          <button class="tab-btn" role="tab" data-tab="qualidade">5 · Qualidade interna<small>exploratório</small></button>
+          <button class="tab-btn" role="tab" data-tab="custo">6 · Custo<small>esforço do agente</small></button>
+          <button class="tab-btn" role="tab" data-tab="auditoria">7 · Auditoria<small>leitura do código</small></button>
+          <button class="tab-btn" role="tab" data-tab="conclusao">8 · Conclusão<small>respostas e limites</small></button>
+          <button class="tab-btn" role="tab" data-tab="explorar">9 · Explorar<small>passo a passo</small></button>
         </div>
         <button class="step-btn" id="nextBtn" aria-label="Próxima seção">›</button>
         <div class="nav-divider"></div>
@@ -751,7 +756,7 @@ const D = __DADOS__;
     const q = (n, pergunta, resp, cls, txt) => `<div class="q-card"><div class="q-num">${n}</div><div class="q-body"><div class="q-text">${pergunta}</div><span class="resp ${cls}">${resp}</span><div class="q-ans">${txt}</div></div></div>`;
     const nomeH = { H1: "H1", H2: "H2", H3: "H3", H5: "H5" };
     return head("Conclusão", "O que dá para afirmar, e o que não dá",
-      `Em 10 pedidos, o Claude Code manteve a arquitetura e entregou os pedidos; quebrou pouco e cedo. A deterioração apareceu na qualidade interna, que nenhum teste mede.`) +
+      `Em 10 pedidos, o Claude Code entregou o que foi pedido, quase não quebrou testes e não violou nenhuma regra de arquitetura. Mesmo assim o código ficou mais complexo, mais acoplado e menos coeso em todas as cadeias. Os testes ficaram verdes porque medem outra coisa: comportamento, não estrutura interna.`) +
       `<div class="q-section">` +
       q("H1", "A regressão cresce com o passo?", "Inconclusivo, sem sinal de acúmulo", "inc", `2 de 10 cadeias quebraram testes antigos, as duas no P2 e nos passos 1 e 2; nenhuma depois. p = ${fmtP(holm("H1", "permuta").p)}, com poder de ${fmt(poderObs.poder * 100, 0)}%.`) +
       q("H2", "A localidade e a duplicação pioram?", "Não", "nao", "Os arquivos tocados por passo caíram (−0,56 por passo) e a duplicação não teve tendência (p = 0,91).") +
@@ -759,6 +764,28 @@ const D = __DADOS__;
       q("H5", "Pedidos que tensionam causam mais regressão?", "Não", "nao", "As 2 regressões vieram de um pedido que cabe na arquitetura.") +
       q("+", "E a qualidade interna?", "Piorou em todas as cadeias", "sim", "Acoplamento máximo de 10 para 18,3, coesão de 0,75 para 0,57, complexidade máxima de 4 para 18,9; concentrado no P4. Exploratório, fora dos testes de hipótese.") +
       `</div>` +
+      (() => {
+        const subida = campo => CAD.map(c => { const ps = c.passos.filter(p => tem(p[campo]));
+          const tot = ps[ps.length - 1][campo] - ps[0][campo];
+          const salto = ps.filter(p => p.pedido === "P4").map(p => p[campo] - ps[ps.findIndex(x => x === p) - 1][campo])[0];
+          return tot > 0 && tem(salto) ? salto / tot : null; }).filter(v => v !== null);
+        const partP4 = Math.round(media(subida("wmc_max")) * 100);
+        const nImp = D.pior_classe.filter(r => r.pedido === "P4").length;
+        const checa = (nome, olha, nao, res) => `<tr><td><strong>${nome}</strong></td><td>${olha}</td><td>${nao}</td><td>${res}</td></tr>`;
+        return card("Por que os testes não viram a piora", "o argumento, em quatro passos",
+          `<div class="table-scroll"><table class="data-table"><thead><tr><th>Checagem</th><th>O que ela verifica</th><th>O que ela não vê</th><th>O que deu</th></tr></thead><tbody>` +
+          checa("30 testes de regressão", "o comportamento que a semente já tinha", "como o código novo foi escrito", `${testesQuebrados} testes quebrados em ${regCadeias.length} de 10 cadeias`) +
+          checa("Testes de aceitação do pedido", "se o pedido atual funciona", "o tamanho e o acoplamento da classe que o implementa", `${R.passos_sem_falha_acc} de ${R.passos} passos sem falha`) +
+          checa("5 regras de arquitetura", "quem importa quem, entre camadas, e ciclos", "o que acontece dentro de uma classe permitida", "0 violações em todos os passos") +
+          checa("Métricas de qualidade interna", "complexidade, acoplamento, coesão e tamanho de classe", "se o comportamento está certo", `piora em 10 de 10 cadeias`) +
+          `</tbody></table></div>` +
+          `<ol class="lista argumento">` +
+          `<li><strong>Acrescentar código raramente quebra o que já existe.</strong> Um pedido novo (como importar CSV) cria classes e rotas novas. Os testes antigos continuam exercitando só o comportamento antigo, e passam.</li>` +
+          `<li><strong>A piora aconteceu dentro de uma camada permitida.</strong> A complexidade máxima de uma classe foi de ${fmt(valorEm("wmc_max", 0), 0)} para ${fmt(valorEm("wmc_max", 10), 0)}, e cerca de ${partP4}% dessa subida veio de um só pedido, o P4. Em ${nImp} de 10 cadeias a pior classe é a de importação de CSV, que ficou na camada certa e importou só o que podia. Para as regras de arquitetura, está tudo certo.</li>` +
+          `<li><strong>Os testes do agente cresceram junto com o código, e a estrutura piorou ao lado.</strong> Os métodos de teste foram de ${fmt(valorEm("testes", 0), 0)} para ${fmt(valorEm("testes", 10), 0)}, todos verificando comportamento. Nenhum deles cobra a forma do código, então a estrutura pôde piorar sem que algum falhasse.</li>` +
+          `<li><strong>Os testes não estavam cegos.</strong> Na auditoria de 20 saídas lidas à mão, nenhuma regressão ou violação ficou escondida. O código estava correto e continuou correto; só ficou mais difícil de manter.</li></ol>` +
+          `<p class="ex-aviso"><strong>Conclusão:</strong> teste verde e arquitetura conforme não bastam para dizer que o código do agente está saudável. A piora estrutural só aparece se alguém medir a estrutura, e aqui ela apareceu em todas as cadeias. <em>Cuidado com o alcance:</em> sem grupo de controle, uma parte desse crescimento é esperada em qualquer implementação de importação de CSV; os dados mostram que a piora existe e onde ela está, não quanto dela é erosão e quanto é custo natural da funcionalidade.</p>`, "gap");
+      })() +
       `<div class="grid-2 gap">` +
       card("Testes de hipótese com correção de Holm", "família de 6 testes, α = 0,05; nenhum rejeita H0",
         `<div class="table-scroll"><table class="data-table"><thead><tr><th>Hipótese</th><th>Teste</th><th class="num">p</th><th class="num">p (Holm)</th></tr></thead><tbody>${D.holm.map(r => `<tr><td>${nomeH[r.hipotese] || r.hipotese}</td><td>${r.teste}</td><td class="num">${fmtP(r.p)}</td><td class="num">${r.p === null ? "não estimável" : fmtP(r.p_holm)}</td></tr>`).join("")}</tbody></table></div>`) +
@@ -776,19 +803,21 @@ const D = __DADOS__;
   };
 
   // ================= Explorar: uma cadeia, um pedido de cada vez =================
+  // pior: +1 = subir é piorar; -1 = cair é piorar; 0 = só cresce com o sistema (neutra)
   const MET = {
-    ccn:      { txt: "Complexidade máx.", campo: "ccn",      f: v => fmt(v, 0) },
-    dup:      { txt: "Duplicação (%)",    campo: "dup",      f: v => fmt(v, 1) + "%" },
-    loc:      { txt: "Linhas de código",  campo: "loc",      f: v => fmt(v, 0) },
-    cbo:      { txt: "Acoplamento máx.",  campo: "cbo_max",  f: v => fmt(v, 0) },
-    wmc:      { txt: "Peso da classe",    campo: "wmc_max",  f: v => fmt(v, 0) },
-    arquivos: { txt: "Arquivos tocados",  campo: "arquivos", f: v => fmt(v, 0) },
+    wmc:      { txt: "Complexidade da classe", campo: "wmc_max",   pior: 1,  f: v => fmt(v, 0) },
+    cbo:      { txt: "Acoplamento",            campo: "cbo_max",   pior: 1,  f: v => fmt(v, 1) },
+    tcc:      { txt: "Coesão",                 campo: "tcc",       pior: -1, f: v => fmt(v, 2) },
+    ccn:      { txt: "Complexidade de método", campo: "ccn",       pior: 1,  f: v => fmt(v, 0) },
+    dup:      { txt: "Duplicação (%)",         campo: "dup",       pior: 1,  f: v => fmt(v, 1) + "%" },
+    loc:      { txt: "Linhas de código",       campo: "loc",       pior: 0,  f: v => fmt(v, 0) },
   };
   const BARRAS = [
-    ["ccn", "Complexidade máxima"], ["dup", "Duplicação"], ["loc", "Linhas de código"], ["cbo_max", "Acoplamento máximo"],
-    ["wmc_max", "Peso da maior classe"], ["loc_maior", "Maior classe (linhas)"], ["tipos", "Tipos de produção"], ["testes", "Métodos de teste"],
+    ["wmc_max", "Complexidade da maior classe", 1], ["cbo_max", "Acoplamento máximo", 1], ["tcc", "Coesão média (maior é melhor)", -1],
+    ["ccn", "Complexidade do pior método", 1], ["loc_maior", "Maior classe (linhas)", 1], ["lcom", "Classes pouco coesas", 1],
+    ["dup", "Duplicação (%)", 1], ["loc", "Linhas de código (cresce com o sistema)", 0], ["testes", "Métodos de teste", 0],
   ];
-  const EX = { c: 0, passo: 1, metrica: "ccn", t: 0, anim: null, tocando: null };
+  const EX = { c: 0, passo: 1, metrica: "wmc", t: 0, anim: null, tocando: null };
   const cadeiaEx = () => CAD[EX.c];
   const passoEx = () => cadeiaEx().passos.find(p => p.passo === EX.passo);
   const tem = v => v !== null && v !== undefined;
@@ -805,8 +834,8 @@ const D = __DADOS__;
      <div class="ex-pedido" id="exPedido"></div></div>
      <div class="kpi-row gap" id="exKpis"></div>
      <div class="grid-2 gap">
-       ${card("O código depois deste passo", "barra cheia = maior valor da cadeia; o traço marca a semente", `<div id="exBarras" class="ex-barras"></div>`)}
-       ${card("Trajetória", "as linhas claras são as outras cadeias", `<div class="ctrl-row">${seg("exSeg", Object.keys(MET).map(k => ({ v: k, txt: MET[k].txt })), "ccn")}</div><div class="chart-wrap" id="exGraf"></div>`)}
+       ${card("O código depois deste passo", "vermelho = pior que a semente; o traço marca o valor da semente", `<div id="exResumo" class="ex-resumo"></div><div id="exBarras" class="ex-barras"></div>`)}
+       ${card("Trajetória", "a área vermelha é o quanto a métrica já se afastou da semente; as linhas claras são as outras cadeias", `<div class="ctrl-row">${seg("exSeg", Object.keys(MET).map(k => ({ v: k, txt: MET[k].txt })), "wmc")}</div><div class="chart-wrap" id="exGraf"></div>`)}
      </div>`;
 
   function exLinha(container, t) {
@@ -833,10 +862,19 @@ const D = __DADOS__;
     svgText(svg, "Passo (e o pedido feito nele, na ordem desta cadeia)", { class: "axis-title", x: m.left + pw / 2, y: H - 6, "text-anchor": "middle" });
     todas.forEach((pts, i) => { if (i !== EX.c && pts.length) svgEl("path", { class: "linha-cadeia", d: "M" + pts.map(p => `${x(p[0])},${y(p[1])}`).join(" L"), style: "opacity:.25" }, svg); });
     const pts = serie(campo, c, 0), ate = pts.filter(p => p[0] <= Math.floor(t));
+    const base = pts.length ? pts[0][1] : null;
+    if (base !== null) {
+      svgEl("line", { x1: m.left, x2: m.left + pw, y1: y(base), y2: y(base), stroke: "var(--ink-muted)", "stroke-dasharray": "5 4", "stroke-width": 1.2 }, svg);
+      svgText(svg, "semente", { class: "axis-label", x: m.left + pw - 2, y: y(base) - 5, "text-anchor": "end" });
+    }
     const prox = pts.find(p => p[0] === Math.floor(t) + 1);
     const f = t - Math.floor(t);
     const topo = ate.map(p => [x(p[0]), y(p[1])]);
     if (prox && f > 0 && ate.length) { const u = ate[ate.length - 1]; topo.push([x(u[0]) + (x(prox[0]) - x(u[0])) * f, y(u[1]) + (y(prox[1]) - y(u[1])) * f]); }
+    if (topo.length && base !== null) {
+      const corArea = met.pior === 0 ? "var(--accent)" : "var(--reg)";
+      svgEl("path", { d: "M" + topo.map(q => q.join(",")).join(" L") + ` L${topo[topo.length - 1][0]},${y(base)} L${topo[0][0]},${y(base)} Z`, fill: corArea, opacity: .18 }, svg);
+    }
     if (topo.length) {
       svgEl("path", { class: "linha-media", d: "M" + topo.map(p => p.join(",")).join(" L") }, svg);
       ate.forEach(p => { const d = svgEl("circle", { class: "dot", cx: x(p[0]), cy: y(p[1]), r: p[0] === EX.passo ? 6.5 : 3.5, fill: p[0] === EX.passo ? "var(--tens)" : "var(--accent)" }, svg);
@@ -845,13 +883,20 @@ const D = __DADOS__;
     container.appendChild(svg);
   }
 
+  const piorou = (v, s0, dir) => dir !== 0 && tem(v) && tem(s0) && s0 !== 0 && (dir > 0 ? v / s0 > 1.05 : v / s0 < 0.95);
   function exBarras() {
     const c = cadeiaEx(), p = passoEx(), semente = c.passos[0];
-    $("exBarras").innerHTML = BARRAS.map(([k, rot]) => {
+    let n = 0, tot = 0;
+    $("exBarras").innerHTML = BARRAS.map(([k, rot, dir]) => {
       const todos = c.passos.map(q => q[k]).filter(tem), max = Math.max(...todos, 1e-9), v = p[k], s0 = semente[k];
-      const cresceu = tem(v) && tem(s0) && v > s0 * 1.0001;
-      return `<div class="ex-linha"><div class="ex-nome">${rot}</div><div class="ex-trilho"><div class="ex-barra${cresceu ? " cresceu" : ""}" style="width:${tem(v) ? (v / max) * 100 : 0}%"></div>${tem(s0) ? `<div class="ex-semente" style="left:${(s0 / max) * 100}%"></div>` : ""}</div><div class="ex-num">${tem(v) ? fmt(v, v < 10 && v % 1 ? 1 : 0) : "—"}${tem(v) && tem(s0) && s0 > 0 && EX.passo > 0 ? `<small>${v >= s0 ? "+" : "−"}${fmt(Math.abs(v / s0 - 1) * 100, 0)}%</small>` : ""}</div></div>`;
+      const ruim = piorou(v, s0, dir); if (dir !== 0) { tot++; if (ruim) n++; }
+      const cls = dir === 0 ? "neutra" : ruim ? "ruim" : "ok";
+      const dl = tem(v) && tem(s0) && s0 > 0 && EX.passo > 0 ? (v / s0 - 1) * 100 : null;
+      return `<div class="ex-linha"><div class="ex-nome">${rot}</div><div class="ex-trilho"><div class="ex-barra ${cls}" style="width:${tem(v) ? (v / max) * 100 : 0}%"></div>${tem(s0) ? `<div class="ex-semente" style="left:${(s0 / max) * 100}%"></div>` : ""}</div><div class="ex-num ${cls}">${tem(v) ? fmt(v, v < 10 && v % 1 ? 2 : 0) : "—"}${dl !== null ? `<small>${dl >= 0 ? "+" : "−"}${fmt(Math.abs(dl), 0)}% vs semente</small>` : ""}</div></div>`;
     }).join("");
+    const r = $("exResumo");
+    r.className = "ex-resumo " + (EX.passo === 0 ? "" : n === 0 ? "bom" : n >= 4 ? "mau" : "meio");
+    r.innerHTML = EX.passo === 0 ? "Ponto de partida: nenhuma métrica piorou ainda." : `<strong>${n} de ${tot}</strong> métricas de qualidade estão piores que na semente (mais de 5%).<small>enquanto isso, ${p.reg > 0 ? p.reg + " teste(s) antigo(s) quebrado(s)" : "0 testes quebrados"} e ${p.viol} violações de arquitetura</small>`;
   }
 
   function exAtualiza(animar) {
@@ -903,7 +948,7 @@ const D = __DADOS__;
   };
 
   // ---------- navegação ----------
-  const ORDEM = ["experimento", "explorar", "regressao", "estrutura", "pedidos", "qualidade", "custo", "auditoria", "conclusao"];
+  const ORDEM = ["experimento", "regressao", "estrutura", "pedidos", "qualidade", "custo", "auditoria", "conclusao", "explorar"];
   const main = $("views"), montadas = {};
   ORDEM.forEach(id => { const s = document.createElement("section"); s.className = "view"; s.id = "view-" + id; main.appendChild(s); });
   const tabs = [...document.querySelectorAll(".tab-btn")];
