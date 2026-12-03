@@ -744,7 +744,7 @@ const D = {"links":{"repositorio":"https://github.com/joaomarcelocpa/Laboratorio
           <li><strong>O instrumento errou uma vez</strong>: 8 falsas regressões na inc-05 (desvio D6), corrigidas antes da análise.</li>
           <li><strong>Um modelo, uma semente, um modo</strong>: o resultado vale para este agente e esta aplicação.</li>
           <li><strong>Auditoria de 20 saídas</strong>: nenhuma regressão ou violação escondida; a métrica de deriva da documentação deixou passar 2 problemas. ${AUD.conferencia_pendente ? "A leitura foi feita pelo Claude e ainda precisa de conferência humana (desvio D7)." : "Lida pelo Claude e conferida por um membro do grupo (desvio D7)."}</li>
-          <li><strong>Ainda pendente</strong>: a codificação das decisões do agente com kappa (dois avaliadores).</li>
+          <li><strong>Codificação das decisões</strong>: só a calibração foi feita (20 commits, três avaliadores, desvio D8). Kappa de Fleiss de 0,62 a 1,00 em LOC, EST-C, TST e DOC, mas 0,31 em EST-I, abaixo do limiar de 0,60; a codificação completa não foi feita e a categoria EST-I não deve ser lida como confiável.</li>
         </ul>`) +
       `</div>`;
   };
