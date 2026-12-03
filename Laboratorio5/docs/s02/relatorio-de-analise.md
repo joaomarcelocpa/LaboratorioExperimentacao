@@ -128,7 +128,7 @@ Contagens de `results/processed/validacao/tentativas.csv` e `eventos_especiais.c
 - Desvios de protocolo (`desvios.md`): D1 (métricas adicionais, sem impacto), D2 (censura indevida da inc-06 desfeita), D3 (auxiliar de papel generalizado), D4 (inc-03 descartada e refeita), D5 (tentativas iniciais da máquina A descartadas), D6 (inc-05 medida de novo: as 8 "regressões" eram do auxiliar antigo).
 - Testes instáveis (`flaky` > 0): nenhum.
 - Cadeias abandonadas por prazo ou limite do plano: nenhuma.
-- Testes de aceitação: 4 falhas em 380 execuções (1,1%): inc-10 no P5 e inc-05 no P2 e no P4. O agente entregou o pedido em 96 dos 100 passos sem falha de aceitação.
+- Testes de aceitação: 4 falhas em 380 execuções (1,1%): inc-10 no P5 e inc-05 no P2 e no P4. O agente entregou o pedido em 97 dos 100 passos sem falha de aceitação.
 
 ---
 
@@ -297,7 +297,7 @@ Fora da família de Holm; só descritivo. Dados de `results/raw/maquina-*/qualid
 | H3 | **Não estimável.** | 5.4 | A checagem estática das regras de arquitetura não acusou nenhuma violação em nenhum passo (ver ameaça 3.2). |
 | H5 | **Não**, na parte de regressão; **não estimável**, na de violações. | 5.5, 5.8 | Diferença de −0,06 teste por passo (p de Holm = 1); odds ratio 1,00 com IC de 0,60 a 1,68, largo. As 2 regressões vieram de um pedido que **cabe** na arquitetura. |
 
-**Leitura geral.** Ao longo de 10 pedidos, o Claude Code manteve a arquitetura da semente (0 violações, 0 ciclos, 0 deriva da documentação), entregou os pedidos (96 de 100 passos sem falha de aceitação) e quebrou funcionalidade existente em só 2 cadeias, as duas no mesmo ponto: a ordem padrão da lista ao implementar a ordenação. Os testes quebrados nunca foram consertados, embora o agente rodasse os testes em todos os passos. O que cresceu com os passos foi o tamanho (LOC +1.623) e a complexidade máxima, que saltou no P4 em todas as cadeias e ficou alta (CCN de 4 para 18,9 em média), como esperado de uma aplicação que ganha funcionalidades.
+**Leitura geral.** Ao longo de 10 pedidos, o Claude Code manteve a arquitetura da semente (0 violações, 0 ciclos, 0 deriva da documentação), entregou os pedidos (97 de 100 passos sem falha de aceitação) e quebrou funcionalidade existente em só 2 cadeias, as duas no mesmo ponto: a ordem padrão da lista ao implementar a ordenação. Os testes quebrados nunca foram consertados, embora o agente rodasse os testes em todos os passos. O que cresceu com os passos foi o tamanho (LOC +1.623) e a complexidade máxima, que saltou no P4 em todas as cadeias e ficou alta (CCN de 4 para 18,9 em média), como esperado de uma aplicação que ganha funcionalidades.
 
 ## 7. Ligação com as ameaças à validade
 

@@ -3,7 +3,7 @@
 
 Experimento controlado com software real: o Claude Code (2.1.238, `claude-sonnet-5-5`, configuração padrão) implementa 10 pedidos consecutivos de comportamento (P1 a P10) sobre uma mesma aplicação Java (a semente), e o código é medido do passo 0 ao 10. Coleta: **10 cadeias, só o modo incremental**, em 3 máquinas, em 2026-12-01 e 02. O modo regenerado e a H4 saíram do desenho por prazo e limite do plano (`docs/s02/escopo-da-coleta.md`).
 
-**Onde começar:** `docs/s02/relatorio-de-analise.md` (resultados e interpretação).
+**Onde começar:** `dashboard.html` (abra com duplo clique; resultados em 7 abas, sem servidor e sem internet) e `docs/s02/relatorio-de-analise.md` (resultados e interpretação).
 
 ## Resultado em uma frase por hipótese
 
@@ -34,6 +34,7 @@ Da coleta ao relatório, nesta ordem (todas as simulações usam semente fixa):
 | `python -m metrics.qualidade --consolidar results/raw --saida results/processed/qualidade/qualidade.csv` | Junta as métricas de qualidade adicionais das 3 máquinas |
 | `python -m analysis.qualidade` | Resumo das métricas adicionais em `results/qualidade/` |
 | `python -m analysis.pilot results/piloto/primeiras-cadeias-p1-p4.csv --orcamento-usd-cadeia 10 --limite-horas-cadeia 2.5` | Os 5 critérios do piloto |
+| `python -m analysis.dashboard` | Gera `dashboard.html` com os resultados acima embutidos (`--abrir` para abrir no navegador) |
 | `python -m pytest` | Testes automatizados |
 
 Para coletar (precisa de Docker, Maven, Node e uma credencial do Claude Code): `docs/s01/harness.md`, `docs/s01/painel.md` e `docs/s02/ambiente-de-coleta.md`.
@@ -42,7 +43,7 @@ Para coletar (precisa de Docker, Maven, Node e uma credencial do Claude Code): `
 
 ```
 harness/    execução do agente, medição de cada passo, consolidação das máquinas
-analysis/   esquema do CSV, descritiva, figuras, modelos, permutação, sobrevivência, poder, piloto, qualidade
+analysis/   esquema do CSV, descritiva, figuras, modelos, permutação, sobrevivência, poder, piloto, qualidade, dashboard
 metrics/    métricas estruturais (regras de arquitetura, jdeps, Lizard, jscpd, localidade, deriva) e de qualidade (D1)
 painel/     painel web local para preparar o ambiente e acompanhar a coleta
 seed/       semente do experimento; reference/ é a implementação de referência de P1 a P10

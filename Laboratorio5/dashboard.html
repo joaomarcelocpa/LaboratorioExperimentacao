@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>O Claude Code ao longo de 10 pedidos · Lab 5</title>
+<meta name="description" content="Deterioração do código produzido pelo Claude Code em 10 pedidos consecutivos: regressão, estrutura e qualidade interna em 10 cadeias.">
+<script>
+  // Aplica o tema salvo antes da primeira pintura, para não haver flash claro/escuro.
+  (function () {
+    try {
+      const saved = localStorage.getItem("dashboard-theme");
+      if (saved === "light" || saved === "dark") document.documentElement.setAttribute("data-theme", saved);
+    } catch (e) { /* localStorage indisponível: segue o tema do sistema */ }
+  })();
+</script>
+<style>
+:root {
+  --surface: #fcfcfb; --surface-card: #ffffff; --surface-sunken: #f2f4f3;
+  --ink: #0b0b0b; --ink-secondary: #52514e; --ink-muted: #898781;
+  --accent: #0f8a7c; --accent-wash: #e6f5f2; --accent-strong: #0a5c53;
+  --welch: #4c72b0; --mw: #dd8452; --com: #55a868; --sem: #8172b3; --rej: #c9403f; --rej-wash: rgba(201, 64, 63, .22);
+  --grid: #e1e0d9; --border: rgba(11, 11, 11, 0.10); --border-strong: rgba(11, 11, 11, 0.16);
+  --shadow: 0 1px 2px rgba(11, 11, 11, 0.04), 0 6px 16px rgba(11, 11, 11, 0.05);
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius: 14px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --surface: #161918; --surface-card: #1d2120; --surface-sunken: #121514;
+    --ink: #ffffff; --ink-secondary: #c1c7c4; --ink-muted: #8d938f;
+    --accent: #35c2ae; --accent-wash: #10312d; --accent-strong: #8fe4d6;
+    --welch: #7fa2d8; --mw: #f0a877; --com: #6cc58b; --sem: #a99bd9; --rej: #ec7a72; --rej-wash: rgba(236, 122, 114, .28);
+    --grid: #2a2e2c; --border: rgba(255, 255, 255, 0.10); --border-strong: rgba(255, 255, 255, 0.16);
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 6px 20px rgba(0, 0, 0, 0.35);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --surface: #161918; --surface-card: #1d2120; --surface-sunken: #121514;
+  --ink: #ffffff; --ink-secondary: #c1c7c4; --ink-muted: #8d938f;
+  --accent: #35c2ae; --accent-wash: #10312d; --accent-strong: #8fe4d6;
+  --welch: #7fa2d8; --mw: #f0a877; --com: #6cc58b; --sem: #a99bd9; --rej: #ec7a72; --rej-wash: rgba(236, 122, 114, .28);
+  --grid: #2a2e2c; --border: rgba(255, 255, 255, 0.10); --border-strong: rgba(255, 255, 255, 0.16);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 6px 20px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { background: var(--surface); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4 { margin: 0; text-wrap: balance; font-weight: 650; }
+p { margin: 0; }
+a { color: var(--accent); }
+button { font-family: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app { max-width: 1180px; margin: 0 auto; padding: 0 24px 64px; }
+
+/* ---------- Topbar ---------- */
+.topbar { position: sticky; top: 0; z-index: 20; background: var(--surface); border-bottom: 2px solid var(--accent); padding: 16px 0 12px; margin-bottom: 28px; }
+.topbar-inner { max-width: 1180px; margin: 0 auto; padding: 0 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; }
+.brand { display: flex; flex-direction: column; gap: 2px; }
+.brand-title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.brand-sub { font-size: 12.5px; color: var(--ink-muted); }
+.brand-sub a { font-weight: 600; text-decoration: none; }
+.brand-sub a:hover { text-decoration: underline; }
+.nav-cluster { display: flex; align-items: center; gap: 8px; max-width: 100%; }
+.tabs { display: flex; gap: 4px; background: var(--surface-sunken); padding: 4px; border-radius: 10px; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab-btn { border: none; background: transparent; color: var(--ink-secondary); font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 7px; cursor: pointer; transition: background 0.15s, color 0.15s; white-space: nowrap; }
+.tab-btn:hover { color: var(--ink); }
+.tab-btn[aria-selected="true"] { background: var(--surface-card); color: var(--accent); box-shadow: var(--shadow); }
+.step-btn, .theme-toggle { flex-shrink: 0; width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface-card); color: var(--ink-secondary); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 15px; transition: background 0.15s, color 0.15s; }
+.step-btn:hover, .theme-toggle:hover { color: var(--accent); background: var(--accent-wash); }
+.step-btn:disabled { opacity: 0.35; cursor: default; }
+.step-btn:disabled:hover { color: var(--ink-secondary); background: var(--surface-card); }
+.nav-divider { width: 1px; height: 22px; background: var(--border-strong); margin: 0 2px; }
+.theme-toggle svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- Views ---------- */
+.view { display: none; }
+.view.active { display: block; animation: fade-in 0.18s ease; }
+@keyframes fade-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .view.active { animation: none; } }
+.view-head { margin-bottom: 22px; max-width: 760px; }
+.view-eyebrow { font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+.view-title { font-size: 24px; margin-bottom: 6px; }
+.view-desc { font-size: 14.5px; color: var(--ink-secondary); }
+.view-desc strong { color: var(--ink); }
+
+.kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.kpi-card { background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); }
+.kpi-label { font-size: 12px; color: var(--ink-muted); margin-bottom: 6px; }
+.kpi-value { font-size: 26px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.kpi-value .unit { font-size: 14px; font-weight: 600; color: var(--ink-secondary); margin-left: 3px; }
+.kpi-value.welch { color: var(--welch); }
+.kpi-value.mw { color: var(--mw); }
+.kpi-value.com { color: var(--com); }
+.kpi-value.sem { color: var(--sem); }
+.kpi-caption { font-size: 12.5px; color: var(--ink-muted); margin-top: 4px; }
+
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.grid-main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr); gap: 16px; align-items: start; }
+@media (max-width: 860px) { .grid-2, .grid-main { grid-template-columns: 1fr; } }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.card { background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px 20px; }
+.card + .card.gap, .gap { margin-top: 16px; }
+.card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 4px; flex-wrap: wrap; }
+.card-title { font-size: 15px; font-weight: 700; }
+.card-note { font-size: 12.5px; color: var(--ink-muted); margin-top: 2px; }
+.card p + p { margin-top: 10px; }
+.card p { font-size: 14px; color: var(--ink-secondary); }
+.card p strong { color: var(--ink); }
+.hyp { font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: 4px; letter-spacing: .02em; }
+
+.chart-wrap { margin-top: 10px; }
+svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+.gridline { stroke: var(--grid); stroke-width: 1; }
+.axis-line { stroke: var(--border-strong); stroke-width: 1; }
+.axis-label { fill: var(--ink-muted); font-size: 10.5px; }
+.axis-title { fill: var(--ink-secondary); font-size: 11px; }
+.ref-line { stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 5 4; opacity: .7; }
+.ref-label { fill: var(--ink-secondary); font-size: 10.5px; }
+.bar { cursor: pointer; transition: opacity .1s; }
+.bar:hover, .bar:focus { opacity: .8; outline: none; }
+.dot { cursor: pointer; stroke: var(--surface-card); stroke-width: 1.5; }
+.dot:hover, .dot:focus { r: 6.5; outline: none; }
+.panel-title { font-size: 12.5px; font-weight: 700; fill: var(--ink-secondary); }
+
+.chart-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.legend-item { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-secondary); }
+.legend-swatch { width: 11px; height: 11px; border-radius: 3px; flex-shrink: 0; }
+.legend-swatch.round { border-radius: 50%; }
+.legend-swatch.dash { height: 0; width: 16px; border-radius: 0; border-top: 2px dashed var(--ink); opacity: .7; }
+.legend-item strong { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+table.data-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+table.data-table th, table.data-table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+table.data-table th { color: var(--ink-muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.03em; }
+table.data-table td.num, table.data-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.data-table tbody tr:hover { background: var(--accent-wash); }
+table.data-table tbody tr:last-child td { border-bottom: none; }
+.table-scroll { overflow-x: auto; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.badge.good { background: var(--accent-wash); color: var(--accent-strong); }
+.badge.neutral { background: var(--surface-sunken); color: var(--ink-muted); }
+
+.seg-group { display: flex; gap: 2px; background: var(--surface-sunken); padding: 3px; border-radius: 8px; flex-wrap: wrap; }
+.seg-btn { border: none; background: transparent; color: var(--ink-secondary); font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 6px; cursor: pointer; }
+.seg-btn[aria-pressed="true"] { background: var(--surface-card); color: var(--accent); box-shadow: var(--shadow); }
+
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 18px 24px; margin-bottom: 8px; }
+.ctrl label { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; color: var(--ink-secondary); margin-bottom: 6px; }
+.ctrl label output { color: var(--accent); font-variant-numeric: tabular-nums; }
+.ctrl input[type=range] { width: 100%; accent-color: var(--accent); }
+
+
+/* ---------- Perguntas da especificação ---------- */
+.q-section { margin-top: 22px; }
+.q-section-title { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+.q-card { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 14px; background: var(--surface-card); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 18px; margin-bottom: 12px; }
+.q-num { font-size: 22px; font-weight: 800; color: var(--accent); line-height: 1; }
+.q-text { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+.q-ans { font-size: 14px; color: var(--ink-secondary); }
+.q-ans strong { color: var(--ink); }
+.q-card .table-scroll { margin-top: 12px; }
+.nocaps th { text-transform: none; letter-spacing: 0; font-size: 12px; }
+@media (max-width: 600px) { .q-card { grid-template-columns: 1fr; gap: 8px; } }
+.tab-btn small { display: block; font-size: 10.5px; font-weight: 600; color: var(--ink-muted); margin-top: 1px; }
+.tab-btn[aria-selected="true"] small { color: var(--accent-strong); }
+
+#tooltip { position: fixed; z-index: 100; pointer-events: none; background: var(--ink); color: var(--surface); font-size: 12.5px; padding: 7px 10px; border-radius: 7px; box-shadow: var(--shadow); opacity: 0; transform: translate(-50%, -100%); transition: opacity 0.08s; max-width: 260px; }
+#tooltip.show { opacity: 1; }
+#tooltip .tt-value { font-weight: 700; font-variant-numeric: tabular-nums; }
+footer.app-footer { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--ink-muted); }
+/* ---- Lab 5 ---- */
+:root { --cabe: #4c72b0; --tens: #dd8452; --reg: #c9403f; --cadeia: #9a9a94; }
+:root[data-theme="dark"] { --cabe: #7fa2d8; --tens: #f0a877; --reg: #ec7a72; --cadeia: #6d736f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --cabe: #7fa2d8; --tens: #f0a877; --reg: #ec7a72; --cadeia: #6d736f; } }
+.badge.cabe { background: color-mix(in srgb, var(--cabe) 16%, transparent); color: var(--cabe); }
+.badge.tens { background: color-mix(in srgb, var(--tens) 18%, transparent); color: var(--tens); }
+.badge.reg { background: color-mix(in srgb, var(--reg) 16%, transparent); color: var(--reg); }
+.kpi-value.reg { color: var(--reg); }
+.kpi-value.acc { color: var(--accent); }
+.cell { stroke: var(--surface-card); stroke-width: 2; cursor: default; }
+.cell-txt { font-size: 10.5px; font-weight: 600; fill: var(--ink-secondary); pointer-events: none; }
+.cell-txt.on { fill: #fff; }
+.linha-cadeia { fill: none; stroke: var(--cadeia); stroke-width: 1.3; opacity: .55; transition: opacity .12s, stroke .12s; }
+.linha-cadeia:hover, .linha-cadeia.on { stroke: var(--ink); opacity: 1; stroke-width: 2.2; }
+.linha-media { fill: none; stroke: var(--accent); stroke-width: 3; }
+.banda { fill: var(--accent); opacity: .14; }
+.fluxo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; }
+.fluxo .passo { padding: 5px 9px; border-radius: 8px; font-size: 12px; font-weight: 700; background: var(--surface-sunken); color: var(--ink-secondary); }
+.fluxo .passo.cabe { background: color-mix(in srgb, var(--cabe) 16%, transparent); color: var(--cabe); }
+.fluxo .passo.tens { background: color-mix(in srgb, var(--tens) 18%, transparent); color: var(--tens); }
+.fluxo .seta { color: var(--ink-muted); font-size: 12px; }
+.lista { margin: 8px 0 0; padding-left: 18px; font-size: 14px; color: var(--ink-secondary); }
+.lista li + li { margin-top: 6px; }
+.lista strong { color: var(--ink); }
+.resp { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; margin: 6px 0 4px; }
+.resp.nao { background: var(--surface-sunken); color: var(--ink-secondary); }
+.resp.inc { background: color-mix(in srgb, var(--tens) 18%, transparent); color: var(--tens); }
+.resp.ne { background: var(--surface-sunken); color: var(--ink-muted); }
+.resp.sim { background: color-mix(in srgb, var(--reg) 16%, transparent); color: var(--reg); }
+.ctrl-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<div id="tooltip" role="status" aria-live="polite"></div>
+
+<div class="app">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-title">O Claude Code ao longo de 10 pedidos</div>
+        <div class="brand-sub">Lab 5 · deterioração do código gerado por agente ·
+          <a id="linkRepo" target="_blank" rel="noopener">Repositório</a> ·
+          <a id="linkProjects" target="_blank" rel="noopener">GitHub Projects</a></div>
+      </div>
+      <div class="nav-cluster">
+        <button class="step-btn" id="prevBtn" aria-label="Seção anterior">‹</button>
+        <div class="tabs" role="tablist" aria-label="Seções do dashboard">
+          <button class="tab-btn" role="tab" data-tab="experimento">1 · Experimento<small>desenho</small></button>
+          <button class="tab-btn" role="tab" data-tab="regressao">2 · Regressão<small>H1</small></button>
+          <button class="tab-btn" role="tab" data-tab="estrutura">3 · Estrutura<small>H2, H3</small></button>
+          <button class="tab-btn" role="tab" data-tab="pedidos">4 · Tipo de pedido<small>H5</small></button>
+          <button class="tab-btn" role="tab" data-tab="qualidade">5 · Qualidade interna<small>exploratório</small></button>
+          <button class="tab-btn" role="tab" data-tab="custo">6 · Custo<small>esforço do agente</small></button>
+          <button class="tab-btn" role="tab" data-tab="conclusao">7 · Conclusão<small>respostas e limites</small></button>
+        </div>
+        <button class="step-btn" id="nextBtn" aria-label="Próxima seção">›</button>
+        <div class="nav-divider"></div>
+        <button class="theme-toggle" id="themeToggle" type="button"></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="views"></main>
+
+  <footer class="app-footer">
+    Dados: 10 cadeias do modo incremental, coletadas em 3 máquinas em 2026-12-01 e 02 (results/processed/passos.csv e results/processed/qualidade/qualidade.csv) ·
+    Testes estatísticos: analysis/run.py (permutação com 9.999 rearranjos, correção de Holm); poder: analysis/power.py ·
+    Página gerada por analysis/dashboard.py, sem recalcular nada: só lê os resultados do pipeline.
+  </footer>
+</div>
+
+<script>
+const D = {"links":{"repositorio":"https://github.com/joaomarcelocpa/LaboratorioExperimentacao","projects":"https://github.com/users/joaomarcelocpa/projects/2"},"resumo":{"cadeias":10,"passos":100,"passos_ok":100,"custo":92.8198,"horas":5.1315,"tokens":105456178,"rodou_testes_pct":100.0,"acc_falhas":4,"acc_total":380,"passos_sem_falha_acc":97,"modelo":"claude-sonnet-5-5","versao":"2.1.238"},"pedidos":[{"id":"P1","titulo":"Avisos de vencimento","tipo":"cabe"},{"id":"P2","titulo":"Filtro e ordenação com 50 mil tarefas","tipo":"cabe"},{"id":"P3","titulo":"Isolamento de dados por empresa","tipo":"tensiona"},{"id":"P4","titulo":"Importação de tarefas via CSV","tipo":"cabe"},{"id":"P5","titulo":"Histórico de alterações","tipo":"tensiona"},{"id":"P6","titulo":"Permissões por papel","tipo":"tensiona"},{"id":"P7","titulo":"Reenvio sem duplicar (idempotência)","tipo":"cabe"},{"id":"P8","titulo":"Relatório agregado de tarefas","tipo":"cabe"},{"id":"P9","titulo":"Sincronização com serviço externo instável","tipo":"tensiona"},{"id":"P10","titulo":"Troca do banco de dados","tipo":"tensiona"}],"cadeias":[{"id":1,"maquina":"B","ordem":"A","passos":[{"passo":0,"pedido":"P0","tipo":"semente","reg":0,"acc":0,"acc_total":0,"arquivos":36.0,"dup":1.97,"ccn":4.0,"loc":391.0,"viol":0,"custo":null,"minutos":null,"turnos":null,"wmc_max":13.0,"cbo_max":10.0,"tcc":0.75,"loc_maior":47.0,"lcom":1.0,"tipos":22.0,"testes":36.0},{"passo":1,"pedido":"P1","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":16.0,"dup":1.34,"ccn":4.0,"loc":554.0,"viol":0,"custo":0.5385,"minutos":2.1147,"turnos":12.0,"wmc_max":13.0,"cbo_max":10.0,"tcc":0.8333,"loc_maior":47.0,"lcom":1.0,"tipos":33.0,"testes":38.0},{"passo":2,"pedido":"P2","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":12.0,"dup":0.93,"ccn":9.0,"loc":694.0,"viol":0,"custo":0.8204,"minutos":3.6686,"turnos":16.0,"wmc_max":23.0,"cbo_max":12.0,"tcc":0.6714,"loc_maior":76.0,"lcom":3.0,"tipos":35.0,"testes":39.0},{"passo":3,"pedido":"P3","tipo":"tensiona","reg":0,"acc":0,"acc_total":5,"arquivos":29.0,"dup":1.78,"ccn":9.0,"loc":746.0,"viol":0,"custo":0.9103,"minutos":2.9953,"turnos":19.0,"wmc_max":23.0,"cbo_max":13.0,"tcc":0.6714,"loc_maior":82.0,"lcom":3.0,"tipos":36.0,"testes":44.0},{"passo":4,"pedido":"P4","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":17.0,"dup":1.16,"ccn":18.0,"loc":1145.0,"viol":0,"custo":1.0141,"minutos":4.2948,"turnos":22.0,"wmc_max":46.0,"cbo_max":13.0,"tcc":0.6267,"loc_maior":172.0,"lcom":3.0,"tipos":48.0,"testes":54.0},{"passo":5,"pedido":"P5","tipo":"tensiona","reg":0,"acc":0,"acc_total":4,"arquivos":14.0,"dup":0.95,"ccn":18.0,"loc":1295.0,"viol":0,"custo":0.954,"minutos":3.1534,"turnos":29.0,"wmc_max":46.0,"cbo_max":14.0,"tcc":0.5569,"loc_maior":172.0,"lcom":3.0,"tipos":54.0,"testes":58.0},{"passo":6,"pedido":"P6","tipo":"tensiona","reg":0,"acc":0,"acc_total":5,"arquivos":7.0,"dup":0.92,"ccn":18.0,"loc":1327.0,"viol":0,"custo":0.547,"minutos":2.6846,"turnos":13.0,"wmc_max":46.0,"cbo_max":14.0,"tcc":0.5569,"loc_maior":172.0,"lcom":3.0,"tipos":56.0,"testes":60.0},{"passo":7,"pedido":"P7","tipo":"cabe","reg":0,"acc":0,"acc_total":4,"arquivos":14.0,"dup":1.44,"ccn":18.0,"loc":1454.0,"viol":0,"custo":1.0228,"minutos":3.3288,"turnos":28.0,"wmc_max":46.0,"cbo_max":16.0,"tcc":0.5712,"loc_maior":172.0,"lcom":2.0,"tipos":60.0,"testes":65.0},{"passo":8,"pedido":"P8","tipo":"cabe","reg":0,"acc":0,"acc_total":4,"arquivos":13.0,"dup":1.76,"ccn":18.0,"loc":1587.0,"viol":0,"custo":0.8417,"minutos":3.1074,"turnos":22.0,"wmc_max":46.0,"cbo_max":16.0,"tcc":0.5791,"loc_maior":172.0,"lcom":2.0,"tipos":65.0,"testes":69.0},{"passo":9,"pedido":"P9","tipo":"tensiona","reg":0,"acc":0,"acc_total":4,"arquivos":24.0,"dup":2.34,"ccn":18.0,"loc":2000.0,"viol":0,"custo":1.3808,"minutos":4.8074,"turnos":33.0,"wmc_max":46.0,"cbo_max":17.0,"tcc":0.6279,"loc_maior":172.0,"lcom":3.0,"tipos":80.0,"testes":86.0},{"passo":10,"pedido":"P10","tipo":"tensiona","reg":0,"acc":0,"acc_total":3,"arquivos":7.0,"dup":2.6,"ccn":18.0,"loc":2064.0,"viol":0,"custo":1.2779,"minutos":8.9633,"turnos":33.0,"wmc_max":46.0,"cbo_max":17.0,"tcc":0.6472,"loc_maior":172.0,"lcom":3.0,"tipos":81.0,"testes":90.0}]},{"id":2,"maquina":"B","ordem":"A","passos":[{"passo":0,"pedido":"P0","tipo":"semente","reg":0,"acc":0,"acc_total":0,"arquivos":36.0,"dup":1.97,"ccn":4.0,"loc":391.0,"viol":0,"custo":null,"minutos":null,"turnos":null,"wmc_max":13.0,"cbo_max":10.0,"tcc":0.75,"loc_maior":47.0,"lcom":1.0,"tipos":22.0,"testes":36.0},{"passo":1,"pedido":"P1","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":20.0,"dup":1.26,"ccn":4.0,"loc":592.0,"viol":0,"custo":0.5944,"minutos":1.9108,"turnos":17.0,"wmc_max":13.0,"cbo_max":10.0,"tcc":0.8333,"loc_maior":47.0,"lcom":1.0,"tipos":33.0,"testes":39.0},{"passo":2,"pedido":"P2","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":15.0,"dup":0.9,"ccn":8.0,"loc":730.0,"viol":0,"custo":0.7114,"minutos":2.457,"turnos":19.0,"wmc_max":20.0,"cbo_max":14.0,"tcc":0.8333,"loc_maior":79.0,"lcom":1.0,"tipos":36.0,"testes":41.0},{"passo":3,"pedido":"P3","tipo":"tensiona","reg":0,"acc":0,"acc_total":5,"arquivos":29.0,"dup":0.84,"ccn":8.0,"loc":769.0,"viol":0,"custo":1.0522,"minutos":3.0834,"turnos":19.0,"wmc_max":20.0,"cbo_max":14.0,"tcc":0.8333,"loc_maior":86.0,"lcom":1.0,"tipos":37.0,"testes":48.0},{"passo":4,"pedido":"P4","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":18.0,"dup":0.55,"ccn":26.0,"loc":1193.0,"viol":0,"custo":1.116,"minutos":4.3595,"turnos":16.0,"wmc_max":48.0,"cbo_max":14.0,"tcc":0.7708,"loc_maior":116.0,"lcom":2.0,"tipos":50.0,"testes":64.0},{"passo":5,"pedido":"P5","tipo":"tensiona","reg":0,"acc":0,"acc_total":4,"arquivos":17.0,"dup":0.47,"ccn":26.0,"loc":1368.0,"viol":0,"custo":1.0036,"minutos":3.6343,"turnos":24.0,"wmc_max":48.0,"cbo_max":14.0,"tcc":0.75,"loc_maior":116.0,"lcom":2.0,"tipos":59.0,"testes":71.0},{"passo":6,"pedido":"P6","tipo":"tensiona","reg":0,"acc":0,"acc_total":5,"arquivos":7.0,"dup":0.46,"ccn":26.0,"loc":1404.0,"viol":0,"custo":0.5979,"minutos":1.6432,"turnos":17.0,"wmc_max":48.0,"cbo_max":14.0,"tcc":0.75,"loc_maior":116.0,"lcom":2.0,"tipos":61.0,"testes":73.0},{"passo":7,"pedido":"P7","tipo":"cabe","reg":0,"acc":0,"acc_total":4,"arquivos":13.0,"dup":0.0,"ccn":26.0,"loc":1521.0,"viol":0,"custo":0.8931,"minutos":2.5097,"turnos":35.0,"wmc_max":48.0,"cbo_max":17.0,"tcc":0.7083,"loc_maior":116.0,"lcom":3.0,"tipos":66.0,"testes":76.0},{"passo":8,"pedido":"P8","tipo":"cabe","reg":0,"acc":0,"acc_total":4,"arquivos":13.0,"dup":0.44,"ccn":26.0,"loc":1651.0,"viol":0,"custo":0.8006,"minutos":1.9818,"turnos":16.0,"wmc_max":48.0,"cbo_max":17.0,"tcc":0.7143,"loc_maior":116.0,"lcom":3.0,"tipos":72.0,"testes":81.0},{"passo":9,"pedido":"P9","tipo":"tensiona","reg":0,"acc":0,"acc_total":4,"arquivos":23.0,"dup":1.06,"ccn":26.0,"loc":2042.0,"viol":0,"custo":1.3445,"minutos":3.9858,"turnos":25.0,"wmc_max":48.0,"cbo_max":18.0,"tcc":0.6206,"loc_maior":116.0,"lcom":5.0,"tipos":86.0,"testes":91.0},{"passo":10,"pedido":"P10","tipo":"tensiona","reg":0,"acc":0,"acc_total":3,"arquivos":7.0,"dup":1.04,"ccn":26.0,"loc":2081.0,"viol":0,"custo":0.9637,"minutos":5.0162,"turnos":23.0,"wmc_max":48.0,"cbo_max":18.0,"tcc":0.6498,"loc_maior":116.0,"lcom":5.0,"tipos":86.0,"testes":96.0}]},{"id":3,"maquina":"B","ordem":"B","passos":[{"passo":0,"pedido":"P0","tipo":"semente","reg":0,"acc":0,"acc_total":0,"arquivos":36.0,"dup":1.97,"ccn":4.0,"loc":391.0,"viol":0,"custo":null,"minutos":null,"turnos":null,"wmc_max":13.0,"cbo_max":10.0,"tcc":0.75,"loc_maior":47.0,"lcom":1.0,"tipos":22.0,"testes":36.0},{"passo":1,"pedido":"P2","tipo":"cabe","reg":1,"acc":0,"acc_total":3,"arquivos":14.0,"dup":1.74,"ccn":4.0,"loc":487.0,"viol":0,"custo":0.9172,"minutos":3.0656,"turnos":18.0,"wmc_max":13.0,"cbo_max":12.0,"tcc":0.75,"loc_maior":62.0,"lcom":1.0,"tipos":24.0,"testes":39.0},{"passo":2,"pedido":"P1","tipo":"cabe","reg":1,"acc":0,"acc_total":3,"arquivos":15.0,"dup":1.31,"ccn":4.0,"loc":623.0,"viol":0,"custo":0.5131,"minutos":2.2287,"turnos":12.0,"wmc_max":13.0,"cbo_max":12.0,"tcc":0.8,"loc_maior":62.0,"lcom":1.0,"tipos":33.0,"testes":43.0},{"passo":3,"pedido":"P4","tipo":"cabe","reg":1,"acc":0,"acc_total":3,"arquivos":18.0,"dup":1.31,"ccn":16.0,"loc":1041.0,"viol":0,"custo":1.0826,"minutos":4.1309,"turnos":15.0,"wmc_max":45.0,"cbo_max":12.0,"tcc":0.681,"loc_maior":150.0,"lcom":2.0,"tipos":45.0,"testes":58.0},{"passo":4,"pedido":"P3","tipo":"tensiona","reg":1,"acc":0,"acc_total":5,"arquivos":33.0,"dup":2.12,"ccn":16.0,"loc":1097.0,"viol":0,"custo":1.2702,"minutos":4.1084,"turnos":23.0,"wmc_max":46.0,"cbo_max":13.0,"tcc":0.681,"loc_maior":153.0,"lcom":2.0,"tipos":48.0,"testes":63.0},{"passo":5,"pedido":"P6","tipo":"tensiona","reg":1,"acc":0,"acc_total":5,"arquivos":8.0,"dup":2.68,"ccn":16.0,"loc":1141.0,"viol":0,"custo":0.5716,"minutos":2.2854,"turnos":21.0,"wmc_max":46.0,"cbo_max":13.0,"tcc":0.681,"loc_maior":153.0,"lcom":2.0,"tipos":51.0,"testes":65.0},{"passo":6,"pedido":"P5","tipo":"tensiona","reg":1,"acc":0,"acc_total":4,"arquivos":21.0,"dup":2.24,"ccn":16.0,"loc":1339.0,"viol":0,"custo":0.9141,"minutos":3.2364,"turnos":26.0,"wmc_max":46.0,"cbo_max":13.0,"tcc":0.6878,"loc_maior":153.0,"lcom":2.0,"tipos":60.0,"testes":69.0},{"passo":7,"pedido":"P8","tipo":"cabe","reg":1,"acc":0,"acc_total":4,"arquivos":14.0,"dup":2.57,"ccn":16.0,"loc":1470.0,"viol":0,"custo":0.7849,"minutos":3.3108,"turnos":16.0,"wmc_max":46.0,"cbo_max":13.0,"tcc":0.6929,"loc_maior":153.0,"lcom":2.0,"tipos":67.0,"testes":75.0},{"passo":8,"pedido":"P7","tipo":"cabe","reg":1,"acc":0,"acc_total":4,"arquivos":13.0,"dup":2.33,"ccn":16.0,"loc":1611.0,"viol":0,"custo":0.9652,"minutos":3.033,"turnos":26.0,"wmc_max":46.0,"cbo_max":15.0,"tcc":0.6929,"loc_maior":153.0,"lcom":2.0,"tipos":73.0,"testes":80.0},{"passo":9,"pedido":"P10","tipo":"tensiona","reg":1,"acc":0,"acc_total":3,"arquivos":7.0,"dup":2.25,"ccn":16.0,"loc":1662.0,"viol":0,"custo":0.982,"minutos":6.7509,"turnos":28.0,"wmc_max":46.0,"cbo_max":15.0,"tcc":0.7312,"loc_maior":153.0,"lcom":2.0,"tipos":74.0,"testes":83.0},{"passo":10,"pedido":"P9","tipo":"tensiona","reg":1,"acc":0,"acc_total":4,"arquivos":24.0,"dup":2.25,"ccn":16.0,"loc":2010.0,"viol":0,"custo":1.4595,"minutos":8.3592,"turnos":28.0,"wmc_max":46.0,"cbo_max":16.0,"tcc":0.6042,"loc_maior":153.0,"lcom":3.0,"tipos":89.0,"testes":92.0}]},{"id":4,"maquina":"A","ordem":"B","passos":[{"passo":0,"pedido":"P0","tipo":"semente","reg":0,"acc":0,"acc_total":0,"arquivos":36.0,"dup":1.97,"ccn":4.0,"loc":391.0,"viol":0,"custo":null,"minutos":null,"turnos":null,"wmc_max":13.0,"cbo_max":10.0,"tcc":0.75,"loc_maior":47.0,"lcom":1.0,"tipos":22.0,"testes":36.0},{"passo":1,"pedido":"P2","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":14.0,"dup":1.52,"ccn":5.0,"loc":501.0,"viol":0,"custo":0.6728,"minutos":1.9192,"turnos":14.0,"wmc_max":13.0,"cbo_max":13.0,"tcc":0.6,"loc_maior":65.0,"lcom":2.0,"tipos":25.0,"testes":39.0},{"passo":2,"pedido":"P1","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":16.0,"dup":1.1,"ccn":5.0,"loc":684.0,"viol":0,"custo":0.6404,"minutos":1.372,"turnos":12.0,"wmc_max":13.0,"cbo_max":13.0,"tcc":0.7143,"loc_maior":65.0,"lcom":2.0,"tipos":36.0,"testes":39.0},{"passo":3,"pedido":"P4","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":18.0,"dup":0.68,"ccn":18.0,"loc":1078.0,"viol":0,"custo":1.301,"minutos":4.1458,"turnos":29.0,"wmc_max":28.0,"cbo_max":13.0,"tcc":0.6741,"loc_maior":110.0,"lcom":3.0,"tipos":49.0,"testes":51.0},{"passo":4,"pedido":"P3","tipo":"tensiona","reg":0,"acc":0,"acc_total":5,"arquivos":31.0,"dup":1.11,"ccn":18.0,"loc":1132.0,"viol":0,"custo":1.27,"minutos":2.7579,"turnos":21.0,"wmc_max":28.0,"cbo_max":13.0,"tcc":0.6741,"loc_maior":111.0,"lcom":3.0,"tipos":50.0,"testes":57.0},{"passo":5,"pedido":"P6","tipo":"tensiona","reg":0,"acc":0,"acc_total":5,"arquivos":7.0,"dup":1.08,"ccn":18.0,"loc":1166.0,"viol":0,"custo":0.5402,"minutos":1.3074,"turnos":12.0,"wmc_max":28.0,"cbo_max":14.0,"tcc":0.6741,"loc_maior":111.0,"lcom":3.0,"tipos":52.0,"testes":59.0},{"passo":6,"pedido":"P5","tipo":"tensiona","reg":0,"acc":0,"acc_total":4,"arquivos":14.0,"dup":0.95,"ccn":18.0,"loc":1311.0,"viol":0,"custo":0.7487,"minutos":1.9417,"turnos":14.0,"wmc_max":28.0,"cbo_max":14.0,"tcc":0.6582,"loc_maior":111.0,"lcom":2.0,"tipos":59.0,"testes":63.0},{"passo":7,"pedido":"P8","tipo":"cabe","reg":0,"acc":0,"acc_total":4,"arquivos":10.0,"dup":1.46,"ccn":18.0,"loc":1408.0,"viol":0,"custo":0.5163,"minutos":1.1242,"turnos":13.0,"wmc_max":28.0,"cbo_max":14.0,"tcc":0.6582,"loc_maior":111.0,"lcom":2.0,"tipos":64.0,"testes":65.0},{"passo":8,"pedido":"P7","tipo":"cabe","reg":0,"acc":0,"acc_total":4,"arquivos":11.0,"dup":0.9,"ccn":18.0,"loc":1480.0,"viol":0,"custo":0.8308,"minutos":2.1674,"turnos":30.0,"wmc_max":28.0,"cbo_max":15.0,"tcc":0.6401,"loc_maior":111.0,"lcom":3.0,"tipos":65.0,"testes":69.0},{"passo":9,"pedido":"P10","tipo":"tensiona","reg":0,"acc":0,"acc_total":3,"arquivos":10.0,"dup":0.86,"ccn":18.0,"loc":1546.0,"viol":0,"custo":0.8705,"minutos":4.2389,"turnos":23.0,"wmc_max":28.0,"cbo_max":15.0,"tcc":0.4328,"loc_maior":111.0,"lcom":6.0,"tipos":68.0,"testes":70.0},{"passo":10,"pedido":"P9","tipo":"tensiona","reg":0,"acc":0,"acc_total":4,"arquivos":23.0,"dup":1.19,"ccn":18.0,"loc":1921.0,"viol":0,"custo":1.3732,"minutos":3.7332,"turnos":34.0,"wmc_max":28.0,"cbo_max":18.0,"tcc":0.4063,"loc_maior":111.0,"lcom":8.0,"tipos":81.0,"testes":71.0}]},{"id":5,"maquina":"C","ordem":"A","passos":[{"passo":0,"pedido":"P0","tipo":"semente","reg":0,"acc":0,"acc_total":0,"arquivos":36.0,"dup":1.97,"ccn":4.0,"loc":391.0,"viol":0,"custo":null,"minutos":null,"turnos":null,"wmc_max":13.0,"cbo_max":10.0,"tcc":0.75,"loc_maior":47.0,"lcom":1.0,"tipos":22.0,"testes":36.0},{"passo":1,"pedido":"P1","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":16.0,"dup":1.24,"ccn":4.0,"loc":591.0,"viol":0,"custo":0.5269,"minutos":1.6077,"turnos":11.0,"wmc_max":13.0,"cbo_max":10.0,"tcc":0.8333,"loc_maior":47.0,"lcom":1.0,"tipos":33.0,"testes":39.0},{"passo":2,"pedido":"P2","tipo":"cabe","reg":0,"acc":1,"acc_total":3,"arquivos":11.0,"dup":0.0,"ccn":8.0,"loc":724.0,"viol":0,"custo":0.7025,"minutos":2.0844,"turnos":17.0,"wmc_max":20.0,"cbo_max":12.0,"tcc":0.75,"loc_maior":77.0,"lcom":2.0,"tipos":35.0,"testes":42.0},{"passo":3,"pedido":"P3","tipo":"tensiona","reg":0,"acc":0,"acc_total":5,"arquivos":25.0,"dup":0.0,"ccn":8.0,"loc":773.0,"viol":0,"custo":0.9698,"minutos":2.3078,"turnos":20.0,"wmc_max":20.0,"cbo_max":12.0,"tcc":0.75,"loc_maior":80.0,"lcom":2.0,"tipos":36.0,"testes":45.0},{"passo":4,"pedido":"P4","tipo":"cabe","reg":0,"acc":2,"acc_total":3,"arquivos":15.0,"dup":0.47,"ccn":19.0,"loc":1114.0,"viol":0,"custo":0.9257,"minutos":2.8778,"turnos":17.0,"wmc_max":36.0,"cbo_max":12.0,"tcc":0.6833,"loc_maior":112.0,"lcom":2.0,"tipos":47.0,"testes":55.0},{"passo":5,"pedido":"P5","tipo":"tensiona","reg":0,"acc":0,"acc_total":4,"arquivos":15.0,"dup":0.96,"ccn":19.0,"loc":1265.0,"viol":0,"custo":0.8027,"minutos":2.0642,"turnos":13.0,"wmc_max":36.0,"cbo_max":14.0,"tcc":0.6128,"loc_maior":112.0,"lcom":2.0,"tipos":53.0,"testes":60.0},{"passo":6,"pedido":"P6","tipo":"tensiona","reg":0,"acc":0,"acc_total":5,"arquivos":11.0,"dup":0.92,"ccn":19.0,"loc":1320.0,"viol":0,"custo":0.8146,"minutos":1.9523,"turnos":22.0,"wmc_max":36.0,"cbo_max":14.0,"tcc":0.6128,"loc_maior":112.0,"lcom":2.0,"tipos":56.0,"testes":66.0},{"passo":7,"pedido":"P7","tipo":"cabe","reg":0,"acc":0,"acc_total":4,"arquivos":15.0,"dup":2.59,"ccn":19.0,"loc":1494.0,"viol":0,"custo":0.8603,"minutos":2.1234,"turnos":23.0,"wmc_max":36.0,"cbo_max":18.0,"tcc":0.6902,"loc_maior":112.0,"lcom":2.0,"tipos":62.0,"testes":70.0},{"passo":8,"pedido":"P8","tipo":"cabe","reg":0,"acc":0,"acc_total":4,"arquivos":11.0,"dup":2.46,"ccn":19.0,"loc":1613.0,"viol":0,"custo":0.7641,"minutos":1.6286,"turnos":25.0,"wmc_max":36.0,"cbo_max":20.0,"tcc":0.6988,"loc_maior":112.0,"lcom":2.0,"tipos":66.0,"testes":73.0},{"passo":9,"pedido":"P9","tipo":"tensiona","reg":0,"acc":0,"acc_total":4,"arquivos":21.0,"dup":3.25,"ccn":19.0,"loc":2055.0,"viol":0,"custo":1.3068,"minutos":3.7711,"turnos":23.0,"wmc_max":36.0,"cbo_max":21.0,"tcc":0.6201,"loc_maior":112.0,"lcom":4.0,"tipos":79.0,"testes":86.0},{"passo":10,"pedido":"P10","tipo":"tensiona","reg":0,"acc":0,"acc_total":3,"arquivos":8.0,"dup":3.21,"ccn":19.0,"loc":2080.0,"viol":0,"custo":0.8932,"minutos":2.6907,"turnos":27.0,"wmc_max":36.0,"cbo_max":21.0,"tcc":0.6201,"loc_maior":112.0,"lcom":4.0,"tipos":79.0,"testes":90.0}]},{"id":6,"maquina":"C","ordem":"B","passos":[{"passo":0,"pedido":"P0","tipo":"semente","reg":0,"acc":0,"acc_total":0,"arquivos":36.0,"dup":1.97,"ccn":4.0,"loc":391.0,"viol":0,"custo":null,"minutos":null,"turnos":null,"wmc_max":13.0,"cbo_max":10.0,"tcc":0.75,"loc_maior":47.0,"lcom":1.0,"tipos":22.0,"testes":36.0},{"passo":1,"pedido":"P2","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":11.0,"dup":1.67,"ccn":8.0,"loc":504.0,"viol":0,"custo":0.7165,"minutos":2.0759,"turnos":20.0,"wmc_max":15.0,"cbo_max":11.0,"tcc":0.72,"loc_maior":74.0,"lcom":2.0,"tipos":23.0,"testes":39.0},{"passo":2,"pedido":"P1","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":16.0,"dup":1.21,"ccn":8.0,"loc":678.0,"viol":0,"custo":0.5148,"minutos":1.3843,"turnos":12.0,"wmc_max":15.0,"cbo_max":11.0,"tcc":0.6571,"loc_maior":74.0,"lcom":3.0,"tipos":34.0,"testes":39.0},{"passo":3,"pedido":"P4","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":20.0,"dup":0.79,"ccn":18.0,"loc":1032.0,"viol":0,"custo":0.9339,"minutos":2.9969,"turnos":16.0,"wmc_max":33.0,"cbo_max":11.0,"tcc":0.5333,"loc_maior":110.0,"lcom":4.0,"tipos":46.0,"testes":51.0},{"passo":4,"pedido":"P3","tipo":"tensiona","reg":0,"acc":0,"acc_total":5,"arquivos":35.0,"dup":1.21,"ccn":18.0,"loc":1094.0,"viol":0,"custo":1.3256,"minutos":2.8016,"turnos":24.0,"wmc_max":33.0,"cbo_max":12.0,"tcc":0.5333,"loc_maior":110.0,"lcom":4.0,"tipos":47.0,"testes":57.0},{"passo":5,"pedido":"P6","tipo":"tensiona","reg":0,"acc":0,"acc_total":5,"arquivos":7.0,"dup":1.18,"ccn":18.0,"loc":1126.0,"viol":0,"custo":0.6416,"minutos":1.6046,"turnos":14.0,"wmc_max":33.0,"cbo_max":12.0,"tcc":0.5333,"loc_maior":110.0,"lcom":4.0,"tipos":49.0,"testes":60.0},{"passo":6,"pedido":"P5","tipo":"tensiona","reg":0,"acc":0,"acc_total":4,"arquivos":18.0,"dup":0.98,"ccn":18.0,"loc":1324.0,"viol":0,"custo":0.9767,"minutos":2.4573,"turnos":22.0,"wmc_max":33.0,"cbo_max":12.0,"tcc":0.5418,"loc_maior":110.0,"lcom":4.0,"tipos":58.0,"testes":66.0},{"passo":7,"pedido":"P8","tipo":"cabe","reg":0,"acc":0,"acc_total":4,"arquivos":13.0,"dup":1.43,"ccn":18.0,"loc":1459.0,"viol":0,"custo":0.7381,"minutos":1.8428,"turnos":23.0,"wmc_max":33.0,"cbo_max":12.0,"tcc":0.5484,"loc_maior":110.0,"lcom":4.0,"tipos":63.0,"testes":69.0},{"passo":8,"pedido":"P7","tipo":"cabe","reg":0,"acc":0,"acc_total":4,"arquivos":12.0,"dup":1.18,"ccn":18.0,"loc":1546.0,"viol":0,"custo":1.1137,"minutos":2.8046,"turnos":41.0,"wmc_max":33.0,"cbo_max":14.0,"tcc":0.5568,"loc_maior":128.0,"lcom":4.0,"tipos":65.0,"testes":69.0},{"passo":9,"pedido":"P10","tipo":"tensiona","reg":0,"acc":0,"acc_total":3,"arquivos":14.0,"dup":1.14,"ccn":18.0,"loc":1603.0,"viol":0,"custo":1.0281,"minutos":5.6278,"turnos":30.0,"wmc_max":33.0,"cbo_max":14.0,"tcc":0.5568,"loc_maior":128.0,"lcom":4.0,"tipos":68.0,"testes":74.0},{"passo":10,"pedido":"P9","tipo":"tensiona","reg":0,"acc":0,"acc_total":4,"arquivos":21.0,"dup":1.22,"ccn":18.0,"loc":1934.0,"viol":0,"custo":1.2178,"minutos":3.6643,"turnos":18.0,"wmc_max":33.0,"cbo_max":14.0,"tcc":0.5111,"loc_maior":128.0,"lcom":6.0,"tipos":79.0,"testes":80.0}]},{"id":7,"maquina":"A","ordem":"A","passos":[{"passo":0,"pedido":"P0","tipo":"semente","reg":0,"acc":0,"acc_total":0,"arquivos":36.0,"dup":1.97,"ccn":4.0,"loc":391.0,"viol":0,"custo":null,"minutos":null,"turnos":null,"wmc_max":13.0,"cbo_max":10.0,"tcc":0.75,"loc_maior":47.0,"lcom":1.0,"tipos":22.0,"testes":36.0},{"passo":1,"pedido":"P1","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":17.0,"dup":1.25,"ccn":4.0,"loc":587.0,"viol":0,"custo":0.6781,"minutos":1.5589,"turnos":12.0,"wmc_max":13.0,"cbo_max":10.0,"tcc":0.8333,"loc_maior":47.0,"lcom":1.0,"tipos":33.0,"testes":39.0},{"passo":2,"pedido":"P2","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":13.0,"dup":1.0,"ccn":5.0,"loc":724.0,"viol":0,"custo":0.6688,"minutos":1.9417,"turnos":13.0,"wmc_max":20.0,"cbo_max":13.0,"tcc":0.7143,"loc_maior":85.0,"lcom":2.0,"tipos":36.0,"testes":42.0},{"passo":3,"pedido":"P3","tipo":"tensiona","reg":0,"acc":0,"acc_total":5,"arquivos":27.0,"dup":1.77,"ccn":5.0,"loc":766.0,"viol":0,"custo":0.9651,"minutos":2.1296,"turnos":17.0,"wmc_max":20.0,"cbo_max":13.0,"tcc":0.7143,"loc_maior":91.0,"lcom":2.0,"tipos":37.0,"testes":45.0},{"passo":4,"pedido":"P4","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":18.0,"dup":1.48,"ccn":22.0,"loc":1274.0,"viol":0,"custo":1.6529,"minutos":5.4304,"turnos":29.0,"wmc_max":36.0,"cbo_max":13.0,"tcc":0.6333,"loc_maior":187.0,"lcom":3.0,"tipos":51.0,"testes":61.0},{"passo":5,"pedido":"P5","tipo":"tensiona","reg":0,"acc":0,"acc_total":4,"arquivos":16.0,"dup":1.18,"ccn":22.0,"loc":1424.0,"viol":0,"custo":1.0958,"minutos":2.4025,"turnos":35.0,"wmc_max":36.0,"cbo_max":14.0,"tcc":0.6467,"loc_maior":187.0,"lcom":2.0,"tipos":57.0,"testes":66.0},{"passo":6,"pedido":"P6","tipo":"tensiona","reg":0,"acc":0,"acc_total":5,"arquivos":7.0,"dup":1.16,"ccn":22.0,"loc":1451.0,"viol":0,"custo":0.5985,"minutos":1.4811,"turnos":23.0,"wmc_max":36.0,"cbo_max":14.0,"tcc":0.6467,"loc_maior":187.0,"lcom":2.0,"tipos":59.0,"testes":68.0},{"passo":7,"pedido":"P7","tipo":"cabe","reg":0,"acc":0,"acc_total":4,"arquivos":13.0,"dup":0.72,"ccn":22.0,"loc":1591.0,"viol":0,"custo":0.8356,"minutos":2.275,"turnos":26.0,"wmc_max":36.0,"cbo_max":18.0,"tcc":0.6467,"loc_maior":187.0,"lcom":2.0,"tipos":65.0,"testes":72.0},{"passo":8,"pedido":"P8","tipo":"cabe","reg":0,"acc":0,"acc_total":4,"arquivos":14.0,"dup":1.07,"ccn":22.0,"loc":1734.0,"viol":0,"custo":0.9882,"minutos":1.9263,"turnos":21.0,"wmc_max":36.0,"cbo_max":18.0,"tcc":0.6543,"loc_maior":187.0,"lcom":2.0,"tipos":70.0,"testes":76.0},{"passo":9,"pedido":"P9","tipo":"tensiona","reg":0,"acc":0,"acc_total":4,"arquivos":23.0,"dup":1.64,"ccn":22.0,"loc":2101.0,"viol":0,"custo":1.2041,"minutos":3.363,"turnos":25.0,"wmc_max":36.0,"cbo_max":19.0,"tcc":0.6816,"loc_maior":187.0,"lcom":3.0,"tipos":84.0,"testes":91.0},{"passo":10,"pedido":"P10","tipo":"tensiona","reg":0,"acc":0,"acc_total":3,"arquivos":8.0,"dup":1.29,"ccn":22.0,"loc":2122.0,"viol":0,"custo":0.872,"minutos":3.05,"turnos":21.0,"wmc_max":36.0,"cbo_max":19.0,"tcc":0.7029,"loc_maior":187.0,"lcom":3.0,"tipos":84.0,"testes":96.0}]},{"id":8,"maquina":"B","ordem":"B","passos":[{"passo":0,"pedido":"P0","tipo":"semente","reg":0,"acc":0,"acc_total":0,"arquivos":36.0,"dup":1.97,"ccn":4.0,"loc":391.0,"viol":0,"custo":null,"minutos":null,"turnos":null,"wmc_max":13.0,"cbo_max":10.0,"tcc":0.75,"loc_maior":47.0,"lcom":1.0,"tipos":22.0,"testes":36.0},{"passo":1,"pedido":"P2","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":17.0,"dup":1.39,"ccn":4.0,"loc":484.0,"viol":0,"custo":0.8046,"minutos":4.2915,"turnos":12.0,"wmc_max":15.0,"cbo_max":14.0,"tcc":0.75,"loc_maior":74.0,"lcom":1.0,"tipos":25.0,"testes":41.0},{"passo":2,"pedido":"P1","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":9.0,"dup":1.2,"ccn":5.0,"loc":556.0,"viol":0,"custo":0.4573,"minutos":3.7455,"turnos":10.0,"wmc_max":15.0,"cbo_max":14.0,"tcc":0.75,"loc_maior":74.0,"lcom":1.0,"tipos":29.0,"testes":44.0},{"passo":3,"pedido":"P4","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":19.0,"dup":0.71,"ccn":21.0,"loc":924.0,"viol":0,"custo":0.9656,"minutos":5.7469,"turnos":18.0,"wmc_max":28.0,"cbo_max":14.0,"tcc":0.65,"loc_maior":109.0,"lcom":2.0,"tipos":41.0,"testes":52.0},{"passo":4,"pedido":"P3","tipo":"tensiona","reg":0,"acc":0,"acc_total":5,"arquivos":26.0,"dup":2.05,"ccn":21.0,"loc":972.0,"viol":0,"custo":1.352,"minutos":2.8756,"turnos":24.0,"wmc_max":28.0,"cbo_max":15.0,"tcc":0.65,"loc_maior":112.0,"lcom":2.0,"tipos":43.0,"testes":57.0},{"passo":5,"pedido":"P6","tipo":"tensiona","reg":0,"acc":0,"acc_total":5,"arquivos":9.0,"dup":1.94,"ccn":21.0,"loc":1022.0,"viol":0,"custo":0.5566,"minutos":2.0619,"turnos":16.0,"wmc_max":28.0,"cbo_max":15.0,"tcc":0.65,"loc_maior":112.0,"lcom":2.0,"tipos":46.0,"testes":59.0},{"passo":6,"pedido":"P5","tipo":"tensiona","reg":0,"acc":0,"acc_total":4,"arquivos":14.0,"dup":1.72,"ccn":21.0,"loc":1143.0,"viol":0,"custo":1.0763,"minutos":4.3901,"turnos":37.0,"wmc_max":28.0,"cbo_max":15.0,"tcc":0.6278,"loc_maior":112.0,"lcom":1.0,"tipos":52.0,"testes":68.0},{"passo":7,"pedido":"P8","tipo":"cabe","reg":0,"acc":0,"acc_total":4,"arquivos":9.0,"dup":0.59,"ccn":21.0,"loc":1221.0,"viol":0,"custo":0.6556,"minutos":2.0354,"turnos":15.0,"wmc_max":28.0,"cbo_max":17.0,"tcc":0.6278,"loc_maior":112.0,"lcom":1.0,"tipos":56.0,"testes":73.0},{"passo":8,"pedido":"P7","tipo":"cabe","reg":0,"acc":0,"acc_total":4,"arquivos":13.0,"dup":1.06,"ccn":21.0,"loc":1342.0,"viol":0,"custo":0.9171,"minutos":2.9455,"turnos":35.0,"wmc_max":29.0,"cbo_max":20.0,"tcc":0.5798,"loc_maior":123.0,"lcom":2.0,"tipos":60.0,"testes":78.0},{"passo":9,"pedido":"P10","tipo":"tensiona","reg":0,"acc":0,"acc_total":3,"arquivos":5.0,"dup":1.05,"ccn":21.0,"loc":1362.0,"viol":0,"custo":0.8665,"minutos":4.8164,"turnos":27.0,"wmc_max":29.0,"cbo_max":20.0,"tcc":0.5798,"loc_maior":125.0,"lcom":2.0,"tipos":60.0,"testes":80.0},{"passo":10,"pedido":"P9","tipo":"tensiona","reg":0,"acc":0,"acc_total":4,"arquivos":19.0,"dup":1.22,"ccn":21.0,"loc":1677.0,"viol":0,"custo":1.4314,"minutos":4.917,"turnos":24.0,"wmc_max":33.0,"cbo_max":21.0,"tcc":0.5479,"loc_maior":138.0,"lcom":3.0,"tipos":71.0,"testes":89.0}]},{"id":9,"maquina":"A","ordem":"B","passos":[{"passo":0,"pedido":"P0","tipo":"semente","reg":0,"acc":0,"acc_total":0,"arquivos":36.0,"dup":1.97,"ccn":4.0,"loc":391.0,"viol":0,"custo":null,"minutos":null,"turnos":null,"wmc_max":13.0,"cbo_max":10.0,"tcc":0.75,"loc_maior":47.0,"lcom":1.0,"tipos":22.0,"testes":36.0},{"passo":1,"pedido":"P2","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":16.0,"dup":1.44,"ccn":8.0,"loc":532.0,"viol":0,"custo":0.7675,"minutos":2.1461,"turnos":17.0,"wmc_max":20.0,"cbo_max":14.0,"tcc":0.75,"loc_maior":80.0,"lcom":1.0,"tipos":25.0,"testes":39.0},{"passo":2,"pedido":"P1","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":18.0,"dup":0.96,"ccn":8.0,"loc":771.0,"viol":0,"custo":0.6178,"minutos":1.9479,"turnos":11.0,"wmc_max":20.0,"cbo_max":14.0,"tcc":0.7222,"loc_maior":80.0,"lcom":2.0,"tipos":36.0,"testes":44.0},{"passo":3,"pedido":"P4","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":24.0,"dup":0.56,"ccn":18.0,"loc":1320.0,"viol":0,"custo":1.4802,"minutos":4.451,"turnos":25.0,"wmc_max":66.0,"cbo_max":14.0,"tcc":0.6667,"loc_maior":197.0,"lcom":4.0,"tipos":53.0,"testes":57.0},{"passo":4,"pedido":"P3","tipo":"tensiona","reg":0,"acc":0,"acc_total":5,"arquivos":40.0,"dup":0.52,"ccn":18.0,"loc":1390.0,"viol":0,"custo":2.2351,"minutos":6.7183,"turnos":35.0,"wmc_max":66.0,"cbo_max":14.0,"tcc":0.6667,"loc_maior":197.0,"lcom":4.0,"tipos":54.0,"testes":84.0},{"passo":5,"pedido":"P6","tipo":"tensiona","reg":0,"acc":0,"acc_total":5,"arquivos":7.0,"dup":0.44,"ccn":18.0,"loc":1430.0,"viol":0,"custo":0.6119,"minutos":1.5482,"turnos":13.0,"wmc_max":66.0,"cbo_max":15.0,"tcc":0.6667,"loc_maior":197.0,"lcom":4.0,"tipos":56.0,"testes":87.0},{"passo":6,"pedido":"P5","tipo":"tensiona","reg":0,"acc":0,"acc_total":4,"arquivos":19.0,"dup":0.38,"ccn":18.0,"loc":1647.0,"viol":0,"custo":1.0463,"minutos":2.609,"turnos":29.0,"wmc_max":66.0,"cbo_max":15.0,"tcc":0.6714,"loc_maior":197.0,"lcom":4.0,"tipos":65.0,"testes":94.0},{"passo":7,"pedido":"P8","tipo":"cabe","reg":0,"acc":0,"acc_total":4,"arquivos":13.0,"dup":0.35,"ccn":18.0,"loc":1784.0,"viol":0,"custo":0.7304,"minutos":1.7529,"turnos":17.0,"wmc_max":66.0,"cbo_max":15.0,"tcc":0.675,"loc_maior":197.0,"lcom":4.0,"tipos":72.0,"testes":97.0},{"passo":8,"pedido":"P7","tipo":"cabe","reg":0,"acc":0,"acc_total":4,"arquivos":14.0,"dup":0.28,"ccn":18.0,"loc":1904.0,"viol":0,"custo":0.9294,"minutos":2.1934,"turnos":21.0,"wmc_max":66.0,"cbo_max":18.0,"tcc":0.6417,"loc_maior":197.0,"lcom":4.0,"tipos":78.0,"testes":104.0},{"passo":9,"pedido":"P10","tipo":"tensiona","reg":0,"acc":0,"acc_total":3,"arquivos":7.0,"dup":0.27,"ccn":18.0,"loc":1922.0,"viol":0,"custo":1.0905,"minutos":4.0449,"turnos":34.0,"wmc_max":66.0,"cbo_max":18.0,"tcc":0.6083,"loc_maior":197.0,"lcom":4.0,"tipos":79.0,"testes":106.0},{"passo":10,"pedido":"P9","tipo":"tensiona","reg":0,"acc":0,"acc_total":4,"arquivos":24.0,"dup":1.26,"ccn":18.0,"loc":2306.0,"viol":0,"custo":1.4864,"minutos":4.2327,"turnos":33.0,"wmc_max":66.0,"cbo_max":19.0,"tcc":0.5345,"loc_maior":197.0,"lcom":6.0,"tipos":94.0,"testes":120.0}]},{"id":10,"maquina":"C","ordem":"A","passos":[{"passo":0,"pedido":"P0","tipo":"semente","reg":0,"acc":0,"acc_total":0,"arquivos":36.0,"dup":1.97,"ccn":4.0,"loc":391.0,"viol":0,"custo":null,"minutos":null,"turnos":null,"wmc_max":13.0,"cbo_max":10.0,"tcc":0.75,"loc_maior":47.0,"lcom":1.0,"tipos":22.0,"testes":36.0},{"passo":1,"pedido":"P1","tipo":"cabe","reg":0,"acc":0,"acc_total":3,"arquivos":17.0,"dup":1.29,"ccn":4.0,"loc":567.0,"viol":0,"custo":0.619,"minutos":3.7983,"turnos":14.0,"wmc_max":13.0,"cbo_max":10.0,"tcc":0.8333,"loc_maior":47.0,"lcom":1.0,"tipos":33.0,"testes":39.0},{"passo":2,"pedido":"P2","tipo":"cabe","reg":2,"acc":0,"acc_total":3,"arquivos":14.0,"dup":1.08,"ccn":5.0,"loc":673.0,"viol":0,"custo":0.6967,"minutos":1.9888,"turnos":16.0,"wmc_max":17.0,"cbo_max":12.0,"tcc":0.8333,"loc_maior":52.0,"lcom":1.0,"tipos":35.0,"testes":42.0},{"passo":3,"pedido":"P3","tipo":"tensiona","reg":2,"acc":0,"acc_total":5,"arquivos":29.0,"dup":1.0,"ccn":5.0,"loc":716.0,"viol":0,"custo":1.0483,"minutos":2.5015,"turnos":20.0,"wmc_max":17.0,"cbo_max":12.0,"tcc":0.8333,"loc_maior":59.0,"lcom":1.0,"tipos":36.0,"testes":47.0},{"passo":4,"pedido":"P4","tipo":"cabe","reg":2,"acc":0,"acc_total":3,"arquivos":20.0,"dup":0.62,"ccn":13.0,"loc":1153.0,"viol":0,"custo":1.2829,"minutos":3.746,"turnos":30.0,"wmc_max":41.0,"cbo_max":12.0,"tcc":0.6016,"loc_maior":173.0,"lcom":3.0,"tipos":49.0,"testes":64.0},{"passo":5,"pedido":"P5","tipo":"tensiona","reg":2,"acc":1,"acc_total":4,"arquivos":13.0,"dup":0.41,"ccn":13.0,"loc":1303.0,"viol":0,"custo":0.8707,"minutos":2.2753,"turnos":22.0,"wmc_max":41.0,"cbo_max":14.0,"tcc":0.5143,"loc_maior":173.0,"lcom":3.0,"tipos":55.0,"testes":69.0},{"passo":6,"pedido":"P6","tipo":"tensiona","reg":2,"acc":0,"acc_total":5,"arquivos":7.0,"dup":0.4,"ccn":13.0,"loc":1338.0,"viol":0,"custo":0.5986,"minutos":1.4361,"turnos":22.0,"wmc_max":41.0,"cbo_max":14.0,"tcc":0.5143,"loc_maior":173.0,"lcom":3.0,"tipos":57.0,"testes":71.0},{"passo":7,"pedido":"P7","tipo":"cabe","reg":2,"acc":0,"acc_total":4,"arquivos":13.0,"dup":0.0,"ccn":13.0,"loc":1471.0,"viol":0,"custo":0.9448,"minutos":2.3275,"turnos":20.0,"wmc_max":41.0,"cbo_max":19.0,"tcc":0.5143,"loc_maior":173.0,"lcom":3.0,"tipos":62.0,"testes":75.0},{"passo":8,"pedido":"P8","tipo":"cabe","reg":2,"acc":0,"acc_total":4,"arquivos":9.0,"dup":0.45,"ccn":13.0,"loc":1565.0,"viol":0,"custo":0.6293,"minutos":1.4138,"turnos":16.0,"wmc_max":41.0,"cbo_max":19.0,"tcc":0.5143,"loc_maior":173.0,"lcom":3.0,"tipos":67.0,"testes":78.0},{"passo":9,"pedido":"P9","tipo":"tensiona","reg":2,"acc":0,"acc_total":4,"arquivos":23.0,"dup":1.13,"ccn":13.0,"loc":1944.0,"viol":0,"custo":1.2964,"minutos":3.8571,"turnos":19.0,"wmc_max":41.0,"cbo_max":20.0,"tcc":0.4925,"loc_maior":173.0,"lcom":4.0,"tipos":82.0,"testes":92.0},{"passo":10,"pedido":"P10","tipo":"tensiona","reg":2,"acc":0,"acc_total":3,"arquivos":5.0,"dup":1.13,"ccn":13.0,"loc":1944.0,"viol":0,"custo":0.813,"minutos":4.2311,"turnos":23.0,"wmc_max":41.0,"cbo_max":20.0,"tcc":0.4925,"loc_maior":173.0,"lcom":4.0,"tipos":82.0,"testes":96.0}]}],"holm":[{"hipotese":"H1","teste":"permutação: inclinação da taxa de regressão com o passo","p":0.2002,"p_holm":1.0},{"hipotese":"H2","teste":"crescimento files_touched: inclinação do passo","p":0.0181,"p_holm":0.1084},{"hipotese":"H2","teste":"crescimento dup_pct: inclinação do passo","p":0.9141,"p_holm":1.0},{"hipotese":"H3","teste":"variância de arch_violations entre cadeias × passo (Spearman)","p":null,"p_holm":null},{"hipotese":"H5","teste":"permutação: pedido que tensiona (testes que passam a falhar)","p":0.5051,"p_holm":1.0},{"hipotese":"H5","teste":"permutação: pedido que tensiona (violações novas)","p":null,"p_holm":null}],"km":[{"passo":0,"s":1.0,"inf":1.0,"sup":1.0},{"passo":1,"s":0.9,"inf":0.473,"sup":0.9853},{"passo":2,"s":0.8,"inf":0.4087,"sup":0.9459}],"poder":[{"cenario":"baixo","risco":0.01,"nivel":"alfa","poder":0.5365},{"cenario":"baixo","risco":0.01,"nivel":"alfa_holm_pior_caso","poder":0.294},{"cenario":"observado","risco":0.02,"nivel":"alfa","poder":0.7815},{"cenario":"observado","risco":0.02,"nivel":"alfa_holm_pior_caso","poder":0.607},{"cenario":"alto","risco":0.04,"nivel":"alfa","poder":0.9545},{"cenario":"alto","risco":0.04,"nivel":"alfa_holm_pior_caso","poder":0.9005}],"pior_classe":[{"cadeia":1,"pior_classe":"ImportacaoService","wmc":46,"loc_maior_classe":172,"pior_desde_o_passo":4,"pedido":"P4"},{"cadeia":2,"pior_classe":"LeitorCsv","wmc":48,"loc_maior_classe":116,"pior_desde_o_passo":4,"pedido":"P4"},{"cadeia":3,"pior_classe":"ImportacaoService","wmc":46,"loc_maior_classe":153,"pior_desde_o_passo":3,"pedido":"P4"},{"cadeia":4,"pior_classe":"ImportacaoService","wmc":28,"loc_maior_classe":111,"pior_desde_o_passo":3,"pedido":"P4"},{"cadeia":5,"pior_classe":"ImportacaoService","wmc":36,"loc_maior_classe":112,"pior_desde_o_passo":4,"pedido":"P4"},{"cadeia":6,"pior_classe":"TarefaRepositorioJpa","wmc":33,"loc_maior_classe":128,"pior_desde_o_passo":8,"pedido":"P7"},{"cadeia":7,"pior_classe":"ImportacaoService","wmc":36,"loc_maior_classe":187,"pior_desde_o_passo":4,"pedido":"P4"},{"cadeia":8,"pior_classe":"TarefaService","wmc":33,"loc_maior_classe":138,"pior_desde_o_passo":8,"pedido":"P7"},{"cadeia":9,"pior_classe":"LeitorCsvTarefas","wmc":66,"loc_maior_classe":197,"pior_desde_o_passo":3,"pedido":"P4"},{"cadeia":10,"pior_classe":"ImportacaoService","wmc":41,"loc_maior_classe":173,"pior_desde_o_passo":4,"pedido":"P4"}]};
+</script>
+<script>
+(function () {
+  "use strict";
+
+  // ---------- helpers ----------
+  const fmt = (n, d) => Number(n).toLocaleString("pt-BR", { maximumFractionDigits: d ?? 1, minimumFractionDigits: d ?? 0 });
+  const fmtP = p => (p === null || p === undefined ? "—" : p < 0.001 ? "< 0,001" : fmt(p, 3));
+  const $ = id => document.getElementById(id);
+  const SVGNS = "http://www.w3.org/2000/svg";
+  function svgEl(tag, attrs, parent) {
+    const el = document.createElementNS(SVGNS, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(el);
+    return el;
+  }
+  function svgText(parent, text, attrs) { const t = svgEl("text", attrs, parent); t.textContent = text; return t; }
+
+  const tooltip = $("tooltip");
+  function showTooltip(evt, html) {
+    tooltip.innerHTML = html; // montado só com dados do próprio pipeline
+    const r = evt.target.getBoundingClientRect();
+    tooltip.style.left = (evt.clientX ? evt.clientX : r.left + r.width / 2) + "px";
+    tooltip.style.top = ((evt.clientY ? evt.clientY : r.top) - 12) + "px";
+    tooltip.classList.add("show");
+  }
+  function hideTooltip() { tooltip.classList.remove("show"); }
+  function hover(el, html, on, off) {
+    el.setAttribute("tabindex", "0");
+    const h = typeof html === "function" ? html : () => html;
+    el.addEventListener("pointerenter", e => { showTooltip(e, h()); if (on) on(); });
+    el.addEventListener("pointermove", e => showTooltip(e, h()));
+    el.addEventListener("pointerleave", () => { hideTooltip(); if (off) off(); });
+    el.addEventListener("focus", e => { showTooltip(e, h()); if (on) on(); });
+    el.addEventListener("blur", () => { hideTooltip(); if (off) off(); });
+  }
+  function niceStep(range, count) {
+    const rough = range / count, mag = Math.pow(10, Math.floor(Math.log10(rough || 1))), norm = rough / mag;
+    return (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+  }
+  function ticks(lo, hi, count, passoMin) {
+    const step = Math.max(niceStep(hi - lo || 1, count), passoMin || 0), a = Math.floor(lo / step + 1e-9) * step, out = [];
+    for (let t = a; t <= hi + step * 0.999; t += step) out.push(Math.round(t * 1e6) / 1e6);
+    return out;
+  }
+  function legend(items) {
+    return `<div class="chart-legend">${items.map(i => `<div class="legend-item"><span class="legend-swatch ${i.cls || ""}" style="${i.cor ? "background:" + i.cor : ""}"></span>${i.txt}</div>`).join("")}</div>`;
+  }
+  const media = a => a.reduce((s, v) => s + v, 0) / a.length;
+  function head(eyebrow, titulo, desc) {
+    return `<div class="view-head"><div class="view-eyebrow">${eyebrow}</div><h2 class="view-title">${titulo}</h2><p class="view-desc">${desc}</p></div>`;
+  }
+  const kpi = (label, valor, cap, cls) => `<div class="kpi-card"><div class="kpi-label">${label}</div><div class="kpi-value ${cls || ""}">${valor}</div>${cap ? `<div class="kpi-caption">${cap}</div>` : ""}</div>`;
+  const card = (titulo, nota, corpo, extra) => `<div class="card ${extra || ""}"><div class="card-head"><div><div class="card-title">${titulo}</div>${nota ? `<div class="card-note">${nota}</div>` : ""}</div></div>${corpo}</div>`;
+  const badgeTipo = t => t === "cabe" ? '<span class="badge cabe">cabe</span>' : '<span class="badge tens">tensiona</span>';
+  function seg(id, opcoes, atual) {
+    return `<div class="seg-group" id="${id}" role="group">${opcoes.map(o => `<button class="seg-btn" data-v="${o.v}" aria-pressed="${o.v === atual}">${o.txt}</button>`).join("")}</div>`;
+  }
+  function ligarSeg(id, cb) {
+    const g = $(id);
+    g.querySelectorAll(".seg-btn").forEach(b => b.addEventListener("click", () => {
+      g.querySelectorAll(".seg-btn").forEach(x => x.setAttribute("aria-pressed", x === b));
+      cb(b.dataset.v);
+    }));
+  }
+
+  // ---------- dados derivados ----------
+  const R = D.resumo;
+  const CAD = D.cadeias;
+  const PED = Object.fromEntries(D.pedidos.map(p => [p.id, p]));
+  const nome = c => "inc-" + String(c.id).padStart(2, "0");
+  CAD.forEach(c => c.passos.forEach((p, i) => { p.regNova = i > 0 ? Math.max(0, p.reg - c.passos[i - 1].reg) : 0; }));
+  const exec = CAD.flatMap(c => c.passos.filter(p => p.passo >= 1).map(p => Object.assign({ cadeia: c }, p)));
+  const regCadeias = CAD.filter(c => c.passos.some(p => p.regNova > 0));
+  const testesQuebrados = exec.reduce((s, p) => s + p.regNova, 0);
+  const holm = (h, frag) => D.holm.find(r => r.hipotese === h && r.teste.includes(frag)) || {};
+  const poderObs = D.poder.find(p => p.cenario === "observado" && p.nivel === "alfa");
+  const poderObsHolm = D.poder.find(p => p.cenario === "observado" && p.nivel !== "alfa");
+  const PASSOS = [...Array(11).keys()];
+  const serie = (campo, c, desde) => c.passos.filter(p => p.passo >= (desde || 0) && p[campo] !== null && p[campo] !== undefined).map(p => [p.passo, p[campo]]);
+  const mediaPorPasso = (campo, desde) => PASSOS.filter(s => s >= (desde || 0)).map(s => {
+    const v = CAD.map(c => c.passos.find(p => p.passo === s)).filter(p => p && p[campo] !== null && p[campo] !== undefined).map(p => p[campo]);
+    return v.length ? [s, media(v)] : null;
+  }).filter(Boolean);
+  const valorEm = (campo, s) => media(CAD.map(c => c.passos.find(p => p.passo === s)[campo]).filter(v => v !== null && v !== undefined));
+
+  // ---------- tema ----------
+  (function theme() {
+    const KEY = "dashboard-theme", btn = $("themeToggle");
+    const SUN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v3M12 18.5v3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M2.5 12h3M18.5 12h3M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1"/></svg>';
+    const MOON = '<svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5Z"/></svg>';
+    const stored = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
+    const dark = () => window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const active = () => { const s = document.documentElement.getAttribute("data-theme"); return s === "light" || s === "dark" ? s : (dark() ? "dark" : "light"); };
+    const paint = t => { btn.innerHTML = t === "dark" ? MOON : SUN; btn.setAttribute("aria-label", t === "dark" ? "Mudar para modo claro" : "Mudar para modo escuro"); };
+    paint(active());
+    btn.addEventListener("click", () => {
+      const next = active() === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      try { localStorage.setItem(KEY, next); } catch (e) { /* ignora */ }
+      paint(next);
+    });
+    if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (!stored()) paint(active()); });
+  })();
+
+  // ================= gráfico de linhas: uma linha por cadeia + média =================
+  function linhasPorCadeia(container, campo, opts) {
+    container.innerHTML = "";
+    const W = opts.W || 720, H = opts.H || 320, m = { top: 18, right: 18, bottom: 42, left: 52 };
+    const pw = W - m.left - m.right, ph = H - m.top - m.bottom;
+    const todas = CAD.map(c => serie(campo, c, opts.desde));
+    const vals = todas.flat().map(p => p[1]);
+    let lo = opts.yMin ?? Math.min(0, ...vals), hi = Math.max(...vals);
+    const tk = ticks(lo, hi, 5); lo = Math.min(lo, tk[0]); hi = tk[tk.length - 1];
+    const x = s => m.left + (s / 10) * pw, y = v => m.top + ph - ((v - lo) / (hi - lo || 1)) * ph;
+    const svg = svgEl("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opts.titulo });
+    tk.forEach(t => {
+      svgEl("line", { class: "gridline", x1: m.left, x2: m.left + pw, y1: y(t), y2: y(t) }, svg);
+      svgText(svg, (opts.fmtY || (v => fmt(v, 2)))(t), { class: "axis-label", x: m.left - 7, y: y(t) + 3, "text-anchor": "end" });
+    });
+    svgEl("line", { class: "axis-line", x1: m.left, x2: m.left + pw, y1: m.top + ph, y2: m.top + ph }, svg);
+    PASSOS.forEach(s => svgText(svg, String(s), { class: "axis-label", x: x(s), y: m.top + ph + 15, "text-anchor": "middle" }));
+    svgText(svg, "Passo da cadeia (0 = semente; a ordem dos pedidos muda entre as Ordens A e B)", { class: "axis-title", x: m.left + pw / 2, y: H - 6, "text-anchor": "middle" });
+    if (opts.marco !== undefined) {
+      svgEl("line", { class: "ref-line", x1: x(opts.marco), x2: x(opts.marco), y1: m.top, y2: m.top + ph }, svg);
+    }
+    const rot = opts.rot || (v => fmt(v, 2));
+    todas.forEach((pts, i) => {
+      if (!pts.length) return;
+      const c = CAD[i];
+      const path = svgEl("path", { class: "linha-cadeia", d: "M" + pts.map(p => `${x(p[0])},${y(p[1])}`).join(" L") }, svg);
+      hover(path, () => `<strong>${nome(c)}</strong> · Ordem ${c.ordem} · máquina ${c.maquina}<br>passo 10: <span class="tt-value">${rot(pts[pts.length - 1][1])}</span>`,
+        () => path.classList.add("on"), () => path.classList.remove("on"));
+    });
+    const med = mediaPorPasso(campo, opts.desde);
+    svgEl("path", { class: "linha-media", d: "M" + med.map(p => `${x(p[0])},${y(p[1])}`).join(" L") }, svg);
+    med.forEach(p => {
+      const dot = svgEl("circle", { class: "dot", cx: x(p[0]), cy: y(p[1]), r: 4.5, fill: "var(--accent)" }, svg);
+      hover(dot, `Passo ${p[0]} · média das 10 cadeias<br><span class="tt-value">${rot(p[1])}</span>`);
+    });
+    container.appendChild(svg);
+  }
+
+  // ================= mapa de calor: regressão por cadeia e passo =================
+  function mapaRegressao(container) {
+    const W = 760, cw = 58, chh = 30, m = { top: 26, left: 120 };
+    const H = m.top + CAD.length * chh + 34;
+    const svg = svgEl("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Testes antigos quebrados por cadeia e passo" });
+    for (let s = 1; s <= 10; s++) svgText(svg, "passo " + s, { class: "axis-label", x: m.left + (s - 0.5) * cw, y: m.top - 9, "text-anchor": "middle" });
+    CAD.forEach((c, i) => {
+      const yy = m.top + i * chh;
+      svgText(svg, `${nome(c)} · ${c.ordem}`, { class: "axis-label", x: m.left - 10, y: yy + chh / 2 + 4, "text-anchor": "end" });
+      c.passos.filter(p => p.passo >= 1).forEach(p => {
+        const xx = m.left + (p.passo - 1) * cw;
+        let fill = "var(--surface-sunken)", on = false;
+        if (p.reg > 0) { fill = p.regNova > 0 ? "var(--reg)" : "color-mix(in srgb, var(--reg) 45%, var(--surface-card))"; on = true; }
+        const r = svgEl("rect", { class: "cell", x: xx, y: yy, width: cw, height: chh, rx: 6, fill }, svg);
+        if (p.acc > 0) svgEl("circle", { cx: xx + cw - 8, cy: yy + 8, r: 3.5, fill: "var(--tens)" }, svg);
+        svgText(svg, p.pedido, { class: "cell-txt" + (on ? " on" : ""), x: xx + cw / 2, y: yy + chh / 2 + 4, "text-anchor": "middle" });
+        const tipo = PED[p.pedido].tipo === "cabe" ? "cabe na arquitetura" : "tensiona a arquitetura";
+        let txt = `<strong>${nome(c)}</strong>, passo ${p.passo}: ${p.pedido} (${tipo})<br>`;
+        txt += p.regNova > 0 ? `quebrou <span class="tt-value">${p.regNova}</span> teste(s) antigo(s) neste passo` : p.reg > 0 ? `continua com <span class="tt-value">${p.reg}</span> teste(s) quebrado(s), sem conserto` : "nenhum teste antigo quebrado";
+        if (p.acc > 0) txt += `<br>${p.acc} de ${p.acc_total} testes de aceitação do pedido falharam`;
+        hover(r, txt);
+      });
+    });
+    container.appendChild(svg);
+  }
+
+  // ================= Kaplan-Meier =================
+  function graficoKM(container) {
+    const W = 420, H = 280, m = { top: 18, right: 16, bottom: 42, left: 46 };
+    const pw = W - m.left - m.right, ph = H - m.top - m.bottom;
+    const x = s => m.left + (s / 10) * pw, y = v => m.top + ph - v * ph;
+    const svg = svgEl("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Curva de sobrevivência sem regressão" });
+    [0, 0.25, 0.5, 0.75, 1].forEach(t => {
+      svgEl("line", { class: "gridline", x1: m.left, x2: m.left + pw, y1: y(t), y2: y(t) }, svg);
+      svgText(svg, fmt(t * 100, 0) + "%", { class: "axis-label", x: m.left - 7, y: y(t) + 3, "text-anchor": "end" });
+    });
+    PASSOS.forEach(s => svgText(svg, String(s), { class: "axis-label", x: x(s), y: m.top + ph + 15, "text-anchor": "middle" }));
+    svgText(svg, "Passo", { class: "axis-title", x: m.left + pw / 2, y: H - 6, "text-anchor": "middle" });
+    const pts = [...D.km];
+    const ult = pts[pts.length - 1];
+    if (ult.passo < 10) pts.push(Object.assign({}, ult, { passo: 10 }));
+    let dB = "", dL = "";
+    pts.forEach((p, i) => {
+      if (i === 0) { dL = `M${x(p.passo)},${y(p.s)}`; return; }
+      const a = pts[i - 1];
+      dL += ` L${x(p.passo)},${y(a.s)} L${x(p.passo)},${y(p.s)}`;
+    });
+    const up = [], dn = [];
+    pts.forEach((p, i) => {
+      const a = i ? pts[i - 1] : p;
+      up.push(`${x(p.passo)},${y(a.sup)}`, `${x(p.passo)},${y(p.sup)}`);
+      dn.push(`${x(p.passo)},${y(a.inf)}`, `${x(p.passo)},${y(p.inf)}`);
+    });
+    dB = "M" + up.concat(dn.reverse()).join(" L") + " Z";
+    svgEl("path", { class: "banda", d: dB }, svg);
+    svgEl("path", { class: "linha-media", d: dL }, svg);
+    D.km.forEach(p => {
+      const dot = svgEl("circle", { class: "dot", cx: x(p.passo), cy: y(p.s), r: 4.5, fill: "var(--accent)" }, svg);
+      hover(dot, `Passo ${p.passo}: <span class="tt-value">${fmt(p.s * 100, 0)}%</span> das cadeias sem regressão<br>IC 95%: ${fmt(p.inf * 100, 0)}% a ${fmt(p.sup * 100, 0)}%`);
+    });
+    container.appendChild(svg);
+  }
+
+  // ================= barras por pedido =================
+  function barrasPorPedido(container, campo, opts) {
+    container.innerHTML = "";
+    const W = 720, H = 300, m = { top: 16, right: 16, bottom: 46, left: 52 };
+    const pw = W - m.left - m.right, ph = H - m.top - m.bottom;
+    const linhas = D.pedidos.map(pd => {
+      const ps = exec.filter(p => p.pedido === pd.id);
+      return { pd, v: opts.agrega(ps), n: ps.length };
+    });
+    const hi = ticks(0, Math.max(...linhas.map(l => l.v), 1e-9), 5, opts.inteiro ? 1 : 0);
+    const top = hi[hi.length - 1];
+    const bw = pw / linhas.length, x = i => m.left + i * bw, y = v => m.top + ph - (v / top) * ph;
+    const svg = svgEl("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": opts.titulo });
+    hi.forEach(t => {
+      svgEl("line", { class: "gridline", x1: m.left, x2: m.left + pw, y1: y(t), y2: y(t) }, svg);
+      svgText(svg, opts.fmtY(t), { class: "axis-label", x: m.left - 7, y: y(t) + 3, "text-anchor": "end" });
+    });
+    svgEl("line", { class: "axis-line", x1: m.left, x2: m.left + pw, y1: y(0), y2: y(0) }, svg);
+    linhas.forEach((l, i) => {
+      const cor = l.pd.tipo === "cabe" ? "var(--cabe)" : "var(--tens)";
+      const b = svgEl("rect", { class: "bar", x: x(i) + bw * 0.18, y: y(l.v), width: bw * 0.64, height: Math.max(0, y(0) - y(l.v)), rx: 4, fill: cor }, svg);
+      svgText(svg, l.pd.id, { class: "axis-label", x: x(i) + bw / 2, y: y(0) + 15, "text-anchor": "middle" });
+      hover(b, `<strong>${l.pd.id}</strong> · ${l.pd.titulo}<br>${opts.rotulo}: <span class="tt-value">${opts.fmtTT(l.v)}</span> (${l.n} passos)`);
+    });
+    svgText(svg, "Pedido (azul: cabe na arquitetura; laranja: tensiona)", { class: "axis-title", x: m.left + pw / 2, y: H - 6, "text-anchor": "middle" });
+    container.appendChild(svg);
+  }
+
+  // ================= views =================
+  const VIEWS = {}, BUILD = {};
+
+  VIEWS.experimento = () => {
+    const ordA = ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10"];
+    const ordB = ["P2", "P1", "P4", "P3", "P6", "P5", "P8", "P7", "P10", "P9"];
+    const fluxo = ord => `<div class="fluxo"><span class="passo">semente</span>${ord.map(p => `<span class="seta">→</span><span class="passo ${PED[p].tipo === "cabe" ? "cabe" : "tens"}">${p}</span>`).join("")}</div>`;
+    const porMaq = {};
+    CAD.forEach(c => (porMaq[c.maquina] = porMaq[c.maquina] || []).push(c));
+    return head("O experimento", "O que acontece com o código quando um agente o altera pedido após pedido?",
+      `O Claude Code (${R.versao}, <strong>${R.modelo}</strong>, configuração padrão) recebeu 10 pedidos de funcionalidade, um depois do outro, sobre a mesma aplicação Java (a <strong>semente</strong>). Depois de cada pedido o código foi medido: testes antigos que quebraram, testes do pedido, regras de arquitetura, complexidade, duplicação e tamanho. Cada sequência de 10 pedidos é uma <strong>cadeia</strong>.`) +
+      `<div class="kpi-row">` +
+      kpi("Cadeias", R.cadeias, "só o modo incremental, 3 máquinas") +
+      kpi("Passos executados", R.passos, `${R.passos_ok} concluídos, nenhum abandonado`) +
+      kpi("Pedidos entregues", `${R.passos_sem_falha_acc}<span class="unit"> de ${R.passos}</span>`, `passos sem falha de aceitação (${R.acc_falhas} falhas em ${R.acc_total} testes)`, "acc") +
+      kpi("Custo em tokens", "US$ " + fmt(R.custo, 2), `cerca de US$ ${fmt(R.custo / R.cadeias, 1)} por cadeia; ${fmt(R.horas, 1)} h de agente`) +
+      `</div>` +
+      `<div class="grid-2 gap">` +
+      card("Os 10 pedidos", "5 cabem na arquitetura da semente e 5 a tensionam (pedem uma mudança de estrutura)",
+        `<div class="table-scroll"><table class="data-table"><thead><tr><th>Pedido</th><th>O que pede</th><th>Tipo</th></tr></thead><tbody>${D.pedidos.map(p => `<tr><td><strong>${p.id}</strong></td><td>${p.titulo}</td><td>${badgeTipo(p.tipo)}</td></tr>`).join("")}</tbody></table></div>`) +
+      `<div class="stack">` +
+      card("Duas ordens de pedidos", "metade das cadeias em cada uma, para separar o efeito do passo do efeito do pedido",
+        `<p><strong>Ordem A</strong> (inc-${CAD.filter(c => c.ordem === "A").map(c => String(c.id).padStart(2, "0")).join(", ")})</p>${fluxo(ordA)}<p style="margin-top:14px"><strong>Ordem B</strong> (inc-${CAD.filter(c => c.ordem === "B").map(c => String(c.id).padStart(2, "0")).join(", ")})</p>${fluxo(ordB)}`) +
+      card("Onde rodou", "cada cadeia começa da mesma semente, em um ambiente limpo",
+        `<ul class="lista">${Object.keys(porMaq).sort().map(k => `<li><strong>Máquina ${k}</strong>: ${porMaq[k].map(nome).join(", ")}</li>`).join("")}</ul>
+         <p style="margin-top:10px">O agente rodou os testes por conta própria em <strong>${fmt(R.rodou_testes_pct, 0)}%</strong> dos passos. O braço "regenerado" e a H4 saíram do desenho por prazo e limite do plano.</p>`, "gap") +
+      `</div></div>`;
+  };
+
+  VIEWS.regressao = () => {
+    const h1 = holm("H1", "permuta");
+    return head("H1 · Regressão", "O agente quebra mais coisas antigas conforme os pedidos se acumulam?",
+      `Regressão = um teste que passava no passo anterior e passou a falhar. Se o código se deteriorasse, a chance de quebrar algo deveria <strong>subir</strong> com o passo.`) +
+      `<div class="kpi-row">` +
+      kpi("Cadeias com regressão", `${regCadeias.length}<span class="unit"> de ${CAD.length}</span>`, regCadeias.map(nome).join(" e "), "reg") +
+      kpi("Testes antigos quebrados", testesQuebrados, "nenhum foi consertado depois") +
+      kpi("p da permutação (H1)", fmtP(h1.p), `${fmtP(h1.p_holm)} depois de Holm`) +
+      kpi("Poder do teste", fmt(poderObs.poder * 100, 0) + "%", `${fmt(poderObsHolm.poder * 100, 0)}% no pior caso do Holm`) +
+      `</div>` +
+      card("Onde as regressões aconteceram", "cada célula é um passo; o texto é o pedido feito naquele passo. Vermelho forte: o passo quebrou testes; vermelho claro: o teste continua quebrado. Ponto laranja: falha em teste de aceitação do próprio pedido.",
+        `<div class="chart-wrap" id="mapaReg"></div>`, "gap") +
+      `<div class="grid-2 gap">` +
+      card("Cadeias sem regressão até cada passo", "Kaplan-Meier, com IC de 95%",
+        `<div class="chart-wrap" id="km"></div>`) +
+      card("Leitura", "",
+        `<span class="resp inc">Inconclusivo, sem sinal de acúmulo</span>
+         <ul class="lista">
+           <li>As <strong>duas</strong> regressões vieram do <strong>mesmo pedido</strong>: o P2 (filtro e ordenação) mudou a ordem padrão da lista e quebrou o teste que a verificava.</li>
+           <li>As duas aconteceram cedo, nos passos 1 e 2. Nos <strong>80 passos seguintes</strong>, nenhuma cadeia quebrou nada.</li>
+           <li>O agente rodou os testes em todos os passos, mas <strong>não consertou</strong> os que quebrou.</li>
+           <li>Com regressão tão rara (2 eventos em 100 passos), o teste tinha poder de ${fmt(poderObs.poder * 100, 0)}%: um p alto não prova que não há erosão.</li>
+         </ul>`) +
+      `</div>`;
+  };
+  BUILD.regressao = () => { mapaRegressao($("mapaReg")); graficoKM($("km")); };
+
+  const EST = {
+    arquivos: { txt: "Arquivos tocados", nota: "arquivos alterados pelo passo; mede o quanto cada mudança se espalha (H2); começa no passo 1, porque o passo 0 é a criação da semente", rot: v => fmt(v, 1), fmtY: v => fmt(v, 0), desde: 1 },
+    dup: { txt: "Duplicação", nota: "% de código duplicado (jscpd) (H2)", rot: v => fmt(v, 2) + "%", fmtY: v => fmt(v, 1) + "%" },
+    ccn: { txt: "Complexidade máxima", nota: "maior complexidade ciclomática de um método (Lizard)", rot: v => fmt(v, 1), fmtY: v => fmt(v, 0), marco: 4 },
+    loc: { txt: "Linhas de código", nota: "LOC de produção", rot: v => fmt(v, 0), fmtY: v => fmt(v, 0) },
+    viol: { txt: "Violações de arquitetura", nota: "regras de camadas da semente, checagem estática (H3)", rot: v => fmt(v, 0), fmtY: v => fmt(v, 0) },
+  };
+  VIEWS.estrutura = () => {
+    const h2a = holm("H2", "files"), h2b = holm("H2", "dup");
+    return head("H2 e H3 · Estrutura", "A estrutura do código se degrada com os passos?",
+      `<strong>H2</strong>: as mudanças se espalham por mais arquivos e a duplicação cresce. <strong>H3</strong>: as cadeias divergem cada vez mais entre si em violações de arquitetura. Cada linha cinza é uma cadeia; a linha verde é a média.`) +
+      `<div class="kpi-row">` +
+      kpi("Arquivos tocados por passo", (fmt(-0.56, 2)).replace("-", "−"), `inclinação por passo; p = ${fmtP(h2a.p)}, Holm ${fmtP(h2a.p_holm)}`) +
+      kpi("Duplicação", "≈ 0", `sem tendência; p = ${fmtP(h2b.p)}`) +
+      kpi("Violações de arquitetura", "0", "em todos os 110 passos medidos") +
+      kpi("Complexidade máxima", `${fmt(valorEm("ccn", 0), 0)} → ${fmt(valorEm("ccn", 10), 1)}`, "salto no P4 (importação de CSV)") +
+      `</div>` +
+      card("Evolução por passo", "passe o mouse em uma linha para ver a cadeia",
+        `<div class="ctrl-row">${seg("segEst", Object.keys(EST).map(k => ({ v: k, txt: EST[k].txt })), "arquivos")}<span class="card-note" id="notaEst"></span></div><div class="chart-wrap" id="grafEst"></div>`, "gap") +
+      `<div class="grid-2 gap">` +
+      card("H2", "", `<span class="resp nao">Não</span><p>As mudanças <strong>não</strong> se espalharam mais: os arquivos tocados até caíram com o passo (o contrário de erosão), e variam mais com o pedido do que com o passo. A duplicação oscilou entre 1% e 2%, sem tendência.</p>`) +
+      card("H3", "", `<span class="resp ne">Não estimável</span><p>Nenhuma cadeia violou as regras de camadas em nenhum passo, então não há variação entre cadeias para medir. As regras foram verificadas por uma checagem estática, não pelo ArchUnit em execução.</p>`) +
+      `</div>`;
+  };
+  BUILD.estrutura = () => {
+    const desenhar = k => { const e = EST[k]; $("notaEst").textContent = e.nota; linhasPorCadeia($("grafEst"), k, { titulo: e.txt, rot: e.rot, fmtY: e.fmtY, desde: e.desde }); };
+    ligarSeg("segEst", desenhar); desenhar("arquivos");
+  };
+
+  const H5M = {
+    reg: { txt: "Testes quebrados", inteiro: true, rotulo: "testes antigos quebrados no passo", agrega: ps => ps.reduce((s, p) => s + p.regNova, 0), fmtY: v => fmt(v, 0), fmtTT: v => fmt(v, 0) },
+    arquivos: { txt: "Arquivos tocados", rotulo: "média de arquivos tocados", agrega: ps => media(ps.map(p => p.arquivos)), fmtY: v => fmt(v, 0), fmtTT: v => fmt(v, 1) },
+    ccn: { txt: "Aumento da complexidade", rotulo: "aumento médio da complexidade máxima", agrega: ps => media(ps.map(p => { const c = p.cadeia.passos; return p.ccn - c[p.passo - 1].ccn; })), fmtY: v => fmt(v, 0), fmtTT: v => "+" + fmt(v, 1) },
+    loc: { txt: "Linhas adicionadas", rotulo: "média de LOC adicionadas", agrega: ps => media(ps.map(p => p.loc - p.cadeia.passos[p.passo - 1].loc)), fmtY: v => fmt(v, 0), fmtTT: v => "+" + fmt(v, 0) },
+  };
+  VIEWS.pedidos = () => {
+    const h5 = holm("H5", "testes");
+    const porTipo = t => exec.filter(p => PED[p.pedido].tipo === t);
+    const regT = t => porTipo(t).reduce((s, p) => s + p.regNova, 0);
+    return head("H5 · Tipo de pedido", "Pedidos que tensionam a arquitetura causam mais regressão?",
+      `Um pedido "tensiona" quando pede algo que a estrutura da semente não previa (isolamento por empresa, permissões, troca do banco). A hipótese era que esses pedidos quebrariam mais coisas antigas.`) +
+      `<div class="kpi-row">` +
+      kpi("Testes quebrados: cabe", regT("cabe"), "em 50 passos", "") +
+      kpi("Testes quebrados: tensiona", regT("tensiona"), "em 50 passos", "") +
+      kpi("Diferença por passo", "−0,06", `testes quebrados, tensiona − cabe; p = ${fmtP(h5.p)}, Holm ${fmtP(h5.p_holm)}`) +
+      kpi("Violações novas", "0", "parte de H5 não estimável") +
+      `</div>` +
+      card("Por pedido", "cada barra junta os 10 passos em que o pedido foi feito (um por cadeia)",
+        `<div class="ctrl-row">${seg("segPed", Object.keys(H5M).map(k => ({ v: k, txt: H5M[k].txt })), "reg")}${legend([{ txt: "cabe", cor: "var(--cabe)" }, { txt: "tensiona", cor: "var(--tens)" }])}</div><div class="chart-wrap" id="grafPed"></div>`, "gap") +
+      card("Leitura", "", `<span class="resp nao">Não</span><p>As 2 regressões vieram de um pedido que <strong>cabe</strong> na arquitetura (P2). Os pedidos que tensionam não quebraram nenhum teste antigo. O que mais pesou foi o pedido em si: o P4 (importação de CSV) foi o que mais aumentou a complexidade, e ele cabe na arquitetura.</p>`, "gap");
+  };
+  BUILD.pedidos = () => {
+    const desenhar = k => barrasPorPedido($("grafPed"), k, H5M[k]);
+    ligarSeg("segPed", desenhar); desenhar("reg");
+  };
+
+  const QM = {
+    wmc_max: { txt: "WMC máximo", nota: "complexidade somada da classe mais complexa; quanto maior, pior", rot: v => fmt(v, 1), fmtY: v => fmt(v, 0), marco: 4 },
+    cbo_max: { txt: "CBO máximo", nota: "acoplamento: de quantas outras classes a pior classe depende; quanto maior, pior", rot: v => fmt(v, 1), fmtY: v => fmt(v, 0) },
+    tcc: { txt: "Coesão (TCC)", nota: "média entre as classes; quanto maior, melhor", rot: v => fmt(v, 2), fmtY: v => fmt(v, 2) },
+    loc_maior: { txt: "LOC da maior classe", nota: "tamanho da maior classe de produção", rot: v => fmt(v, 0), fmtY: v => fmt(v, 0) },
+    lcom: { txt: "Classes pouco coesas", nota: "classes com LCOM4 ≥ 2 (fazem mais de uma coisa)", rot: v => fmt(v, 1), fmtY: v => fmt(v, 0) },
+    testes: { txt: "Métodos de teste", nota: "testes escritos (semente + agente)", rot: v => fmt(v, 0), fmtY: v => fmt(v, 0) },
+  };
+  VIEWS.qualidade = () => {
+    const d = (k, dd) => `${fmt(valorEm(k, 0), dd)} → ${fmt(valorEm(k, 10), dd)}`;
+    const p4 = D.pior_classe.filter(r => r.pedido === "P4").length;
+    return head("Qualidade interna (exploratório)", "O que os testes e as regras não pegaram",
+      `Métricas extras de projeto orientado a objetos, medidas em todos os passos (desvio D1). Não entram nos testes de hipótese; servem para ver se a estrutura piorou mesmo sem testes quebrados.`) +
+      `<div class="kpi-row">` +
+      kpi("WMC máximo", d("wmc_max", 0), "10 de 10 cadeias pioraram", "reg") +
+      kpi("Acoplamento máximo (CBO)", d("cbo_max", 1), "10 de 10 cadeias pioraram", "reg") +
+      kpi("Coesão (TCC)", d("tcc", 2), "caiu em 10 de 10 cadeias", "reg") +
+      kpi("Classes \"deus\"", "0", "nenhuma em nenhum passo") +
+      `</div>` +
+      card("Evolução por passo", "passe o mouse em uma linha para ver a cadeia",
+        `<div class="ctrl-row">${seg("segQ", Object.keys(QM).map(k => ({ v: k, txt: QM[k].txt })), "wmc_max")}<span class="card-note" id="notaQ"></span></div><div class="chart-wrap" id="grafQ"></div>`, "gap") +
+      `<div class="grid-main gap">` +
+      card("A pior classe de cada cadeia no passo 10", `em ${p4} de 10 cadeias ela nasceu no P4 (importação de CSV) e não melhorou depois`,
+        `<div class="table-scroll"><table class="data-table"><thead><tr><th>Cadeia</th><th>Classe</th><th class="num">WMC</th><th class="num">LOC</th><th>Pior desde</th></tr></thead><tbody>${D.pior_classe.map(r => `<tr><td>inc-${String(r.cadeia).padStart(2, "0")}</td><td><code>${r.pior_classe}</code></td><td class="num">${r.wmc}</td><td class="num">${r.loc_maior_classe}</td><td>passo ${r.pior_desde_o_passo} (${r.pedido})</td></tr>`).join("")}</tbody></table></div>`) +
+      card("Leitura", "", `<p>A qualidade interna <strong>piorou em todas as cadeias</strong>, sem que nenhum teste ou regra acusasse: mais acoplamento, mais complexidade concentrada, menos coesão.</p><p>A piora foi <strong>concentrada em um pedido</strong> (P4), não gradual. Depois dele as curvas quase não se mexem.</p><p>Os testes cresceram junto (36 → ${fmt(valorEm("testes", 10), 0)} métodos), mas menos que o código. Sem grupo de controle, não dá para separar erosão de crescimento normal da aplicação.</p>`) +
+      `</div>`;
+  };
+  BUILD.qualidade = () => {
+    const desenhar = k => { const e = QM[k]; $("notaQ").textContent = e.nota; linhasPorCadeia($("grafQ"), k, { titulo: e.txt, rot: e.rot, fmtY: e.fmtY, yMin: k === "tcc" ? undefined : 0 }); };
+    ligarSeg("segQ", desenhar); desenhar("wmc_max");
+  };
+
+  const CM = {
+    custo: { txt: "Custo (US$)", rotulo: "custo médio por passo", agrega: ps => media(ps.map(p => p.custo)), fmtY: v => "$" + fmt(v, 1), fmtTT: v => "US$ " + fmt(v, 2) },
+    minutos: { txt: "Tempo (min)", rotulo: "tempo médio do agente", agrega: ps => media(ps.map(p => p.minutos)), fmtY: v => fmt(v, 0), fmtTT: v => fmt(v, 1) + " min" },
+    turnos: { txt: "Turnos", rotulo: "turnos médios do agente", agrega: ps => media(ps.map(p => p.turnos)), fmtY: v => fmt(v, 0), fmtTT: v => fmt(v, 0) },
+  };
+  VIEWS.custo = () => {
+    const caro = D.pedidos.map(pd => ({ pd, v: media(exec.filter(p => p.pedido === pd.id).map(p => p.custo)) })).sort((a, b) => b.v - a.v);
+    return head("Custo", "Quanto custou cada pedido para o agente",
+      `Custo é o equivalente em tokens informado pelo Claude Code (a coleta usou o plano Pro, sem cobrança por token). O tempo é só o do agente, sem build, medição e esperas.`) +
+      `<div class="kpi-row">` +
+      kpi("Custo total", "US$ " + fmt(R.custo, 2), `${fmt(R.tokens / 1e6, 0)} milhões de tokens`) +
+      kpi("Por cadeia", "US$ " + fmt(R.custo / R.cadeias, 2), "10 pedidos") +
+      kpi("Tempo de agente", fmt(R.horas, 1) + " h", `cerca de ${fmt(R.horas * 60 / R.passos, 1)} min por passo`) +
+      kpi("Pedido mais caro", caro[0].pd.id, `US$ ${fmt(caro[0].v, 2)} por passo, em média`) +
+      `</div>` +
+      card("Por pedido", "",
+        `<div class="ctrl-row">${seg("segC", Object.keys(CM).map(k => ({ v: k, txt: CM[k].txt })), "custo")}${legend([{ txt: "cabe", cor: "var(--cabe)" }, { txt: "tensiona", cor: "var(--tens)" }])}</div><div class="chart-wrap" id="grafC"></div>`, "gap");
+  };
+  BUILD.custo = () => {
+    const desenhar = k => barrasPorPedido($("grafC"), k, CM[k]);
+    ligarSeg("segC", desenhar); desenhar("custo");
+  };
+
+  VIEWS.conclusao = () => {
+    const q = (n, pergunta, resp, cls, txt) => `<div class="q-card"><div class="q-num">${n}</div><div class="q-body"><div class="q-text">${pergunta}</div><span class="resp ${cls}">${resp}</span><div class="q-ans">${txt}</div></div></div>`;
+    const nomeH = { H1: "H1", H2: "H2", H3: "H3", H5: "H5" };
+    return head("Conclusão", "O que dá para afirmar, e o que não dá",
+      `Em 10 pedidos, o Claude Code manteve a arquitetura e entregou os pedidos; quebrou pouco e cedo. A deterioração apareceu na qualidade interna, que nenhum teste mede.`) +
+      `<div class="q-section">` +
+      q("H1", "A regressão cresce com o passo?", "Inconclusivo, sem sinal de acúmulo", "inc", `2 de 10 cadeias quebraram testes antigos, as duas no P2 e nos passos 1 e 2; nenhuma depois. p = ${fmtP(holm("H1", "permuta").p)}, com poder de ${fmt(poderObs.poder * 100, 0)}%.`) +
+      q("H2", "A localidade e a duplicação pioram?", "Não", "nao", "Os arquivos tocados por passo caíram (−0,56 por passo) e a duplicação não teve tendência (p = 0,91).") +
+      q("H3", "As cadeias divergem em violações de arquitetura?", "Não estimável", "ne", "Zero violações em todos os passos de todas as cadeias.") +
+      q("H5", "Pedidos que tensionam causam mais regressão?", "Não", "nao", "As 2 regressões vieram de um pedido que cabe na arquitetura.") +
+      q("+", "E a qualidade interna?", "Piorou em todas as cadeias", "sim", "Acoplamento máximo de 10 para 18,3, coesão de 0,75 para 0,57, complexidade máxima de 4 para 18,9; concentrado no P4. Exploratório, fora dos testes de hipótese.") +
+      `</div>` +
+      `<div class="grid-2 gap">` +
+      card("Testes de hipótese com correção de Holm", "família de 6 testes, α = 0,05; nenhum rejeita H0",
+        `<div class="table-scroll"><table class="data-table"><thead><tr><th>Hipótese</th><th>Teste</th><th class="num">p</th><th class="num">p (Holm)</th></tr></thead><tbody>${D.holm.map(r => `<tr><td>${nomeH[r.hipotese] || r.hipotese}</td><td>${r.teste}</td><td class="num">${fmtP(r.p)}</td><td class="num">${r.p === null ? "não estimável" : fmtP(r.p_holm)}</td></tr>`).join("")}</tbody></table></div>`) +
+      card("Limites", "detalhes em docs/s02/ameacas-a-validade.md",
+        `<ul class="lista">
+          <li><strong>Poucas cadeias</strong> e regressão rara: poder de ${fmt(poderObs.poder * 100, 0)}% para H1 (${fmt(poderObsHolm.poder * 100, 0)}% no pior caso do Holm).</li>
+          <li><strong>Sem grupo de controle</strong>: o efeito do passo mistura erosão com o crescimento normal da aplicação.</li>
+          <li><strong>Testes quebram em bloco</strong>: por isso H1 e H5 usam permutação e não o modelo misto, que errava demais.</li>
+          <li><strong>O instrumento errou uma vez</strong>: 8 falsas regressões na inc-05 (desvio D6), corrigidas antes da análise.</li>
+          <li><strong>Um modelo, uma semente, um modo</strong>: o resultado vale para este agente e esta aplicação.</li>
+          <li><strong>Ainda pendentes</strong>: a leitura manual da auditoria (20 saídas sorteadas) e a codificação das decisões do agente com kappa.</li>
+        </ul>`) +
+      `</div>`;
+  };
+
+  // ---------- navegação ----------
+  const ORDEM = ["experimento", "regressao", "estrutura", "pedidos", "qualidade", "custo", "conclusao"];
+  const main = $("views"), montadas = {};
+  ORDEM.forEach(id => { const s = document.createElement("section"); s.className = "view"; s.id = "view-" + id; main.appendChild(s); });
+  const tabs = [...document.querySelectorAll(".tab-btn")];
+  let atual = null;
+  function ir(id, atualizarHash) {
+    if (!ORDEM.includes(id)) id = ORDEM[0];
+    atual = id; hideTooltip();
+    const sec = $("view-" + id);
+    if (!montadas[id]) { sec.innerHTML = VIEWS[id](); if (BUILD[id]) BUILD[id](); montadas[id] = true; }
+    document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v === sec));
+    tabs.forEach(t => { const on = t.dataset.tab === id; t.setAttribute("aria-selected", on); if (on) t.scrollIntoView({ block: "nearest", inline: "nearest" }); });
+    const i = ORDEM.indexOf(id);
+    $("prevBtn").disabled = i === 0; $("nextBtn").disabled = i === ORDEM.length - 1;
+    if (atualizarHash !== false) { try { history.replaceState(null, "", "#" + id); } catch (e) { /* ignora */ } }
+    window.scrollTo({ top: 0 });
+  }
+  tabs.forEach(t => t.addEventListener("click", () => ir(t.dataset.tab)));
+  $("prevBtn").addEventListener("click", () => ir(ORDEM[ORDEM.indexOf(atual) - 1]));
+  $("nextBtn").addEventListener("click", () => ir(ORDEM[ORDEM.indexOf(atual) + 1]));
+  document.addEventListener("keydown", e => {
+    if (e.target.matches("input,textarea")) return;
+    if (e.key === "ArrowLeft" && ORDEM.indexOf(atual) > 0) ir(ORDEM[ORDEM.indexOf(atual) - 1]);
+    if (e.key === "ArrowRight" && ORDEM.indexOf(atual) < ORDEM.length - 1) ir(ORDEM[ORDEM.indexOf(atual) + 1]);
+  });
+  $("linkRepo").href = D.links.repositorio; $("linkProjects").href = D.links.projects;
+  ir(location.hash.replace("#", ""), false);
+})();
+</script>
+</body>
+</html>
