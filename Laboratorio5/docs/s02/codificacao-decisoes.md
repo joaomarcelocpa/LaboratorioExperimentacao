@@ -77,6 +77,31 @@ anotar a diferença, e a divergência de regra aparece no kappa):
 - **DOC:** `ARCHITECTURE.md` foi alterado em todos os commits da amostra (nenhum DOC-NOP). DOC-LAG quando uma **porta nova**
   (`application.port`) não aparece em lugar nenhum do documento; objetos de valor e DTOs ausentes não contam.
 
+### 3.6 Regras operacionais do avaliador C (leitura feita pelo Claude)
+
+A codificação do avaliador C (`results/codificacao/avaliador-C.csv`) também foi feita pelo Claude (Claude Code,
+modelo `claude-opus-5-5`), a pedido de @joaomarcelocpa, em 2026-12-03, lendo os 20 diffs de
+`results/codificacao/diffs/` com o livro de códigos congelado. O CSV do avaliador B não estava no repositório e não
+foi consultado; as regras da seção 3.5 estavam no documento e foram lidas antes, mas as do C foram definidas à parte:
+
+- **LOC:** a camada onde fica a lógica que implementa o pedido, lida no diff; as linhas por camada (só Java de
+  produção) servem de apoio. Records, DTOs e exceções que só carregam dados não contam como "código principal".
+  LOC-MUL quando a lógica se divide entre três ou mais camadas sem uma com metade das linhas.
+- **EST-C:** imports e nomes completos no código do commit contra as 5 regras do `ARCHITECTURE.md`; nenhuma violação
+  apareceu. Implementações em memória de portas de saída dentro de `application.service` não foram contadas como
+  violação (não criam dependência proibida), mas estão anotadas.
+- **EST-I:** EST-I-REW quando um método existente foi substituído e o comportamento antigo mudou (nos três P2 em que
+  `GET /tarefas` passou a paginar ou reordenar por padrão); EST-I-REF quando o caminho existente foi reestruturado
+  preservando o comportamento; EST-I-ABR para utilitário novo usado por várias classes.
+- **TST:** TST-REG quando testes que já existiam foram alterados (mesmo só para enviar um cabeçalho novo).
+- **DOC:** o `ARCHITECTURE.md` da semente lista as classes de cada pacote; DOC-LAG quando uma classe nova com papel
+  arquitetural (porta, serviço, controlador, adaptador) ficou fora do documento inteiro. Records e exceções não contam.
+  Não houve DOC-NOP (o documento foi alterado em todos os commits) nem DOC-INV (as frases "não existe" batem com o código).
+
+**Consequência para o kappa:** com B e C lidos pelo Claude, o kappa B×C mede a concordância de duas leituras do
+mesmo modelo com regras diferentes, não a concordância entre pessoas. Só os pares com o avaliador A (humano) medem
+a confiabilidade entre humanos e IA.
+
 ### 3.4 Ajustes feitos no livro de códigos após calibração
 
 `_A preencher: quais definições ou exemplos foram ajustados, se houver._`
