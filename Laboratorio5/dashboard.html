@@ -217,6 +217,31 @@ td.obs { font-size: 12.5px; color: var(--ink-secondary); min-width: 280px; }
 .resp.ne { background: var(--surface-sunken); color: var(--ink-muted); }
 .resp.sim { background: color-mix(in srgb, var(--reg) 16%, transparent); color: var(--reg); }
 .ctrl-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+
+.ex-ctrl { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; }
+.ex-grupo { display: flex; align-items: center; gap: 8px; }
+.ex-rot { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-muted); }
+.ex-val { font-weight: 700; font-size: 14px; min-width: 150px; text-align: center; }
+.ex-play { border: none; background: var(--accent); color: #fff; font-weight: 700; font-size: 13px; padding: 8px 16px; border-radius: 8px; cursor: pointer; margin-left: auto; }
+.ex-play[aria-pressed="true"] { background: var(--tens); }
+#exSlider { width: 100%; margin: 16px 0 6px; accent-color: var(--accent); }
+.ex-trilha { display: flex; flex-wrap: wrap; gap: 5px; }
+.ex-chip { border: none; font-size: 12px; font-weight: 700; padding: 5px 9px; border-radius: 8px; background: var(--surface-sunken); color: var(--ink-secondary); cursor: pointer; transition: background .2s, color .2s, opacity .2s; }
+.ex-chip.futuro { opacity: .45; }
+.ex-chip.reg { box-shadow: inset 0 -3px 0 var(--reg); }
+.ex-chip.on { background: var(--accent); color: #fff; opacity: 1; }
+.ex-pedido { margin-top: 14px; font-size: 15px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ex-barras { display: grid; gap: 11px; margin-top: 8px; }
+.ex-linha { display: grid; grid-template-columns: 128px 1fr 74px; gap: 10px; align-items: center; font-size: 12.5px; }
+.ex-nome { color: var(--ink-secondary); }
+.ex-trilho { position: relative; height: 12px; background: var(--surface-sunken); border-radius: 6px; }
+.ex-barra { height: 100%; border-radius: 6px; background: var(--accent); transition: width .55s cubic-bezier(.22,.8,.3,1), background .3s; }
+.ex-barra.cresceu { background: var(--tens); }
+.ex-semente { position: absolute; top: -3px; width: 2px; height: 18px; background: var(--ink); opacity: .55; transition: left .55s; }
+.ex-num { font-weight: 700; text-align: right; }
+.ex-num small { display: block; font-size: 10.5px; font-weight: 600; color: var(--ink-muted); }
+.axis-label.ex-sel { fill: var(--accent-strong); font-weight: 700; }
+@media (max-width: 560px) { .ex-linha { grid-template-columns: 96px 1fr 60px; } .ex-play { margin-left: 0; } }
 </style>
 </head>
 <body>
@@ -236,13 +261,14 @@ td.obs { font-size: 12.5px; color: var(--ink-secondary); min-width: 280px; }
         <button class="step-btn" id="prevBtn" aria-label="Seção anterior">‹</button>
         <div class="tabs" role="tablist" aria-label="Seções do dashboard">
           <button class="tab-btn" role="tab" data-tab="experimento">1 · Experimento<small>desenho</small></button>
-          <button class="tab-btn" role="tab" data-tab="regressao">2 · Regressão<small>H1</small></button>
-          <button class="tab-btn" role="tab" data-tab="estrutura">3 · Estrutura<small>H2, H3</small></button>
-          <button class="tab-btn" role="tab" data-tab="pedidos">4 · Tipo de pedido<small>H5</small></button>
-          <button class="tab-btn" role="tab" data-tab="qualidade">5 · Qualidade interna<small>exploratório</small></button>
-          <button class="tab-btn" role="tab" data-tab="custo">6 · Custo<small>esforço do agente</small></button>
-          <button class="tab-btn" role="tab" data-tab="auditoria">7 · Auditoria<small>leitura do código</small></button>
-          <button class="tab-btn" role="tab" data-tab="conclusao">8 · Conclusão<small>respostas e limites</small></button>
+          <button class="tab-btn" role="tab" data-tab="explorar">2 · Explorar<small>passo a passo</small></button>
+          <button class="tab-btn" role="tab" data-tab="regressao">3 · Regressão<small>H1</small></button>
+          <button class="tab-btn" role="tab" data-tab="estrutura">4 · Estrutura<small>H2, H3</small></button>
+          <button class="tab-btn" role="tab" data-tab="pedidos">5 · Tipo de pedido<small>H5</small></button>
+          <button class="tab-btn" role="tab" data-tab="qualidade">6 · Qualidade interna<small>exploratório</small></button>
+          <button class="tab-btn" role="tab" data-tab="custo">7 · Custo<small>esforço do agente</small></button>
+          <button class="tab-btn" role="tab" data-tab="auditoria">8 · Auditoria<small>leitura do código</small></button>
+          <button class="tab-btn" role="tab" data-tab="conclusao">9 · Conclusão<small>respostas e limites</small></button>
         </div>
         <button class="step-btn" id="nextBtn" aria-label="Próxima seção">›</button>
         <div class="nav-divider"></div>
@@ -749,8 +775,135 @@ const D = {"links":{"repositorio":"https://github.com/joaomarcelocpa/Laboratorio
       `</div>`;
   };
 
+  // ================= Explorar: uma cadeia, um pedido de cada vez =================
+  const MET = {
+    ccn:      { txt: "Complexidade máx.", campo: "ccn",      f: v => fmt(v, 0) },
+    dup:      { txt: "Duplicação (%)",    campo: "dup",      f: v => fmt(v, 1) + "%" },
+    loc:      { txt: "Linhas de código",  campo: "loc",      f: v => fmt(v, 0) },
+    cbo:      { txt: "Acoplamento máx.",  campo: "cbo_max",  f: v => fmt(v, 0) },
+    wmc:      { txt: "Peso da classe",    campo: "wmc_max",  f: v => fmt(v, 0) },
+    arquivos: { txt: "Arquivos tocados",  campo: "arquivos", f: v => fmt(v, 0) },
+  };
+  const BARRAS = [
+    ["ccn", "Complexidade máxima"], ["dup", "Duplicação"], ["loc", "Linhas de código"], ["cbo_max", "Acoplamento máximo"],
+    ["wmc_max", "Peso da maior classe"], ["loc_maior", "Maior classe (linhas)"], ["tipos", "Tipos de produção"], ["testes", "Métodos de teste"],
+  ];
+  const EX = { c: 0, passo: 1, metrica: "ccn", t: 0, anim: null, tocando: null };
+  const cadeiaEx = () => CAD[EX.c];
+  const passoEx = () => cadeiaEx().passos.find(p => p.passo === EX.passo);
+  const tem = v => v !== null && v !== undefined;
+
+  VIEWS.explorar = () => head("Explorar", "Uma cadeia, um pedido de cada vez",
+      `Escolha a cadeia e avance pelos pedidos: os gráficos mudam a cada passo e mostram o que o código ficou depois de cada pedido, comparado com a semente (passo 0). O botão de reproduzir percorre os 10 pedidos sozinho.`) +
+    `<div class="card"><div class="ex-ctrl">
+       <div class="ex-grupo"><span class="ex-rot">Cadeia</span><button class="step-btn" id="exCPrev" aria-label="Cadeia anterior">‹</button><span class="ex-val" id="exCNome"></span><button class="step-btn" id="exCNext" aria-label="Próxima cadeia">›</button></div>
+       <div class="ex-grupo"><span class="ex-rot">Pedido</span><button class="step-btn" id="exPPrev" aria-label="Pedido anterior">‹</button><span class="ex-val" id="exPNome"></span><button class="step-btn" id="exPNext" aria-label="Próximo pedido">›</button></div>
+       <button class="ex-play" id="exPlay" aria-pressed="false">▶ Reproduzir</button>
+     </div>
+     <input type="range" id="exSlider" min="0" max="10" step="1" value="1" aria-label="Passo da cadeia">
+     <div class="ex-trilha" id="exTrilha"></div>
+     <div class="ex-pedido" id="exPedido"></div></div>
+     <div class="kpi-row gap" id="exKpis"></div>
+     <div class="grid-2 gap">
+       ${card("O código depois deste passo", "barra cheia = maior valor da cadeia; o traço marca a semente", `<div id="exBarras" class="ex-barras"></div>`)}
+       ${card("Trajetória", "as linhas claras são as outras cadeias", `<div class="ctrl-row">${seg("exSeg", Object.keys(MET).map(k => ({ v: k, txt: MET[k].txt })), "ccn")}</div><div class="chart-wrap" id="exGraf"></div>`)}
+     </div>`;
+
+  function exLinha(container, t) {
+    const met = MET[EX.metrica], campo = met.campo, c = cadeiaEx();
+    const W = 560, H = 300, m = { top: 22, right: 16, bottom: 52, left: 46 }, pw = W - m.left - m.right, ph = H - m.top - m.bottom;
+    const todas = CAD.map(k => serie(campo, k, 0));
+    const vals = todas.flat().map(p => p[1]);
+    if (!vals.length) { container.innerHTML = "<p>Sem dados desta métrica.</p>"; return; }
+    let lo = Math.min(0, ...vals), hi = Math.max(...vals);
+    const tk = ticks(lo, hi, 4); lo = tk[0]; hi = tk[tk.length - 1];
+    const x = s => m.left + (s / 10) * pw, y = v => m.top + ph - ((v - lo) / (hi - lo || 1)) * ph;
+    container.innerHTML = "";
+    const svg = svgEl("svg", { class: "chart", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": met.txt + " por passo" }, null);
+    tk.forEach(v => {
+      svgEl("line", { class: "gridline", x1: m.left, x2: m.left + pw, y1: y(v), y2: y(v) }, svg);
+      svgText(svg, met.f(v), { class: "axis-label", x: m.left - 6, y: y(v) + 3, "text-anchor": "end" });
+    });
+    svgEl("line", { class: "axis-line", x1: m.left, x2: m.left + pw, y1: m.top + ph, y2: m.top + ph }, svg);
+    PASSOS.forEach(s => {
+      const p = c.passos.find(q => q.passo === s);
+      svgText(svg, String(s), { class: "axis-label", x: x(s), y: m.top + ph + 14, "text-anchor": "middle" });
+      svgText(svg, s === 0 ? "sem." : p.pedido, { class: "axis-label" + (s === EX.passo ? " ex-sel" : ""), x: x(s), y: m.top + ph + 28, "text-anchor": "middle" });
+    });
+    svgText(svg, "Passo (e o pedido feito nele, na ordem desta cadeia)", { class: "axis-title", x: m.left + pw / 2, y: H - 6, "text-anchor": "middle" });
+    todas.forEach((pts, i) => { if (i !== EX.c && pts.length) svgEl("path", { class: "linha-cadeia", d: "M" + pts.map(p => `${x(p[0])},${y(p[1])}`).join(" L"), style: "opacity:.25" }, svg); });
+    const pts = serie(campo, c, 0), ate = pts.filter(p => p[0] <= Math.floor(t));
+    const prox = pts.find(p => p[0] === Math.floor(t) + 1);
+    const f = t - Math.floor(t);
+    const topo = ate.map(p => [x(p[0]), y(p[1])]);
+    if (prox && f > 0 && ate.length) { const u = ate[ate.length - 1]; topo.push([x(u[0]) + (x(prox[0]) - x(u[0])) * f, y(u[1]) + (y(prox[1]) - y(u[1])) * f]); }
+    if (topo.length) {
+      svgEl("path", { class: "linha-media", d: "M" + topo.map(p => p.join(",")).join(" L") }, svg);
+      ate.forEach(p => { const d = svgEl("circle", { class: "dot", cx: x(p[0]), cy: y(p[1]), r: p[0] === EX.passo ? 6.5 : 3.5, fill: p[0] === EX.passo ? "var(--tens)" : "var(--accent)" }, svg);
+        hover(d, `${nome(c)} · passo ${p[0]}${p[0] ? " (" + c.passos.find(q => q.passo === p[0]).pedido + ")" : " (semente)"}<br><span class="tt-value">${met.f(p[1])}</span>`); });
+    }
+    container.appendChild(svg);
+  }
+
+  function exBarras() {
+    const c = cadeiaEx(), p = passoEx(), semente = c.passos[0];
+    $("exBarras").innerHTML = BARRAS.map(([k, rot]) => {
+      const todos = c.passos.map(q => q[k]).filter(tem), max = Math.max(...todos, 1e-9), v = p[k], s0 = semente[k];
+      const cresceu = tem(v) && tem(s0) && v > s0 * 1.0001;
+      return `<div class="ex-linha"><div class="ex-nome">${rot}</div><div class="ex-trilho"><div class="ex-barra${cresceu ? " cresceu" : ""}" style="width:${tem(v) ? (v / max) * 100 : 0}%"></div>${tem(s0) ? `<div class="ex-semente" style="left:${(s0 / max) * 100}%"></div>` : ""}</div><div class="ex-num">${tem(v) ? fmt(v, v < 10 && v % 1 ? 1 : 0) : "—"}${tem(v) && tem(s0) && s0 > 0 && EX.passo > 0 ? `<small>${v >= s0 ? "+" : "−"}${fmt(Math.abs(v / s0 - 1) * 100, 0)}%</small>` : ""}</div></div>`;
+    }).join("");
+  }
+
+  function exAtualiza(animar) {
+    const c = cadeiaEx(), p = passoEx();
+    $("exCNome").textContent = `${nome(c)} · Ordem ${c.ordem} · máq. ${c.maquina}`;
+    $("exPNome").textContent = EX.passo === 0 ? "semente" : `${p.pedido} (passo ${EX.passo})`;
+    $("exCPrev").disabled = EX.c === 0; $("exCNext").disabled = EX.c === CAD.length - 1;
+    $("exPPrev").disabled = EX.passo === 0; $("exPNext").disabled = EX.passo === 10;
+    $("exSlider").value = EX.passo;
+    $("exTrilha").innerHTML = c.passos.map(q => `<button class="ex-chip${q.passo === EX.passo ? " on" : ""}${q.passo > EX.passo ? " futuro" : ""}${q.regNova > 0 ? " reg" : ""}" data-p="${q.passo}" title="${q.passo === 0 ? "semente" : q.pedido}">${q.passo === 0 ? "S" : q.pedido}</button>`).join("");
+    $("exTrilha").querySelectorAll(".ex-chip").forEach(b => b.addEventListener("click", () => exIrPasso(+b.dataset.p)));
+    $("exPedido").innerHTML = EX.passo === 0
+      ? `<strong>Semente.</strong> Aplicação de partida, antes de qualquer pedido: ${p.loc} linhas, 30 testes de regressão passando.`
+      : `<strong>${p.pedido}: ${PED[p.pedido].titulo}</strong> ${badgeTipo(PED[p.pedido].tipo)}`;
+    const q = p, pedido = EX.passo > 0;
+    $("exKpis").innerHTML =
+      kpi("Testes antigos quebrados", pedido ? q.reg : 0, pedido ? (q.regNova > 0 ? `${q.regNova} novo(s) neste passo` : q.reg > 0 ? "herdados de passo anterior" : "nenhum") : "semente", q.reg > 0 ? "reg" : "") +
+      kpi("Testes do pedido", pedido ? `${q.acc_total - q.acc} de ${q.acc_total}` : "—", pedido ? (q.acc === 0 ? "aceitação passou" : `${q.acc} falharam`) : "", q.acc > 0 ? "reg" : "acc") +
+      kpi("Violações de arquitetura", q.viol, "regras da semente") +
+      kpi("Custo do passo", pedido ? "US$ " + fmt(q.custo, 2) : "—", pedido ? `${fmt(q.minutos, 1)} min · ${fmt(q.turnos, 0)} turnos` : "");
+    exBarras();
+    const alvo = EX.passo;
+    if (EX.anim) cancelAnimationFrame(EX.anim);
+    if (!animar) { EX.t = alvo; exLinha($("exGraf"), EX.t); return; }
+    const de = EX.t, ini = performance.now(), dur = 500;
+    const quadro = agora => {
+      const u = Math.min(1, (agora - ini) / dur), e = 1 - Math.pow(1 - u, 3);
+      EX.t = de + (alvo - de) * e; exLinha($("exGraf"), EX.t);
+      EX.anim = u < 1 ? requestAnimationFrame(quadro) : null;
+    };
+    EX.anim = requestAnimationFrame(quadro);
+  }
+  function exIrPasso(n) { EX.passo = Math.max(0, Math.min(10, n)); exAtualiza(true); }
+  function exParar() { if (EX.tocando) { clearInterval(EX.tocando); EX.tocando = null; } const b = $("exPlay"); if (b) { b.setAttribute("aria-pressed", "false"); b.textContent = "▶ Reproduzir"; } }
+  BUILD.explorar = () => {
+    $("exCPrev").addEventListener("click", () => { EX.c = Math.max(0, EX.c - 1); EX.t = 0; exAtualiza(true); });
+    $("exCNext").addEventListener("click", () => { EX.c = Math.min(CAD.length - 1, EX.c + 1); EX.t = 0; exAtualiza(true); });
+    $("exPPrev").addEventListener("click", () => exIrPasso(EX.passo - 1));
+    $("exPNext").addEventListener("click", () => exIrPasso(EX.passo + 1));
+    $("exSlider").addEventListener("input", e => { exParar(); exIrPasso(+e.target.value); });
+    ligarSeg("exSeg", v => { EX.metrica = v; exAtualiza(false); });
+    $("exPlay").addEventListener("click", () => {
+      if (EX.tocando) { exParar(); return; }
+      $("exPlay").setAttribute("aria-pressed", "true"); $("exPlay").textContent = "❚❚ Pausar";
+      if (EX.passo >= 10) { EX.passo = 0; EX.t = 0; exAtualiza(false); }
+      EX.tocando = setInterval(() => { if (EX.passo >= 10) exParar(); else exIrPasso(EX.passo + 1); }, 1300);
+    });
+    exAtualiza(false);
+  };
+
   // ---------- navegação ----------
-  const ORDEM = ["experimento", "regressao", "estrutura", "pedidos", "qualidade", "custo", "auditoria", "conclusao"];
+  const ORDEM = ["experimento", "explorar", "regressao", "estrutura", "pedidos", "qualidade", "custo", "auditoria", "conclusao"];
   const main = $("views"), montadas = {};
   ORDEM.forEach(id => { const s = document.createElement("section"); s.className = "view"; s.id = "view-" + id; main.appendChild(s); });
   const tabs = [...document.querySelectorAll(".tab-btn")];
