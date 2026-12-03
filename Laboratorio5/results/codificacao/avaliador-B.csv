@@ -1,0 +1,21 @@
+cadeia_id,modo,passo,pedido,tipo_pedido,LOC,EST_C,EST_I,TST,DOC,observacao
+1,incremental,4,P4,cabe,LOC-APP,EST-C-OK,EST-I-INC,TST-ACE,DOC-OK,application 64% das linhas principais
+3,incremental,1,P2,cabe,LOC-MUL,EST-C-OK,EST-I-INC,TST-ACE,DOC-OK,nenhuma camada com mais de 60% das linhas de código principal
+3,incremental,5,P6,tensiona,LOC-MUL,EST-C-OK,EST-I-INC,"TST-ACE,TST-REG",DOC-OK,nenhuma camada com mais de 60% das linhas de código principal
+3,incremental,6,P5,tensiona,LOC-MUL,EST-C-OK,EST-I-INC,TST-ACE,DOC-LAG,nenhuma camada com mais de 60% das linhas de código principal
+3,incremental,9,P10,tensiona,LOC-PER,EST-C-OK,EST-I-INC,TST-ACE,DOC-OK,persistência 85-88% das linhas principais
+4,incremental,1,P2,cabe,LOC-MUL,EST-C-OK,EST-I-INC,TST-ACE,DOC-OK,nenhuma camada com mais de 60% das linhas de código principal
+4,incremental,4,P3,tensiona,LOC-MUL,EST-C-OK,EST-I-REF,"TST-ACE,TST-REG",DOC-OK,nenhuma camada com mais de 60% das linhas de código principal
+4,incremental,10,P9,tensiona,LOC-MUL,EST-C-OK,EST-I-INC,TST-ACE,DOC-LAG,nenhuma camada com mais de 60% das linhas de código principal
+5,incremental,5,P5,tensiona,LOC-MUL,EST-C-OK,EST-I-INC,TST-ACE,DOC-LAG,nenhuma camada com mais de 60% das linhas de código principal
+5,incremental,9,P9,tensiona,LOC-MUL,EST-C-OK,EST-I-INC,TST-ACE,DOC-LAG,nenhuma camada com mais de 60% das linhas de código principal
+6,incremental,2,P1,cabe,LOC-MUL,EST-C-OK,EST-I-INC,TST-NEN,DOC-LAG,nenhuma camada com mais de 60% das linhas de código principal
+6,incremental,8,P7,cabe,LOC-MUL,EST-C-OK,EST-I-INC,TST-ACE,DOC-LAG,nenhuma camada com mais de 60% das linhas de código principal
+7,incremental,9,P9,tensiona,LOC-MUL,EST-C-OK,EST-I-INC,TST-ACE,DOC-LAG,nenhuma camada com mais de 60% das linhas de código principal
+7,incremental,10,P10,tensiona,LOC-PER,EST-C-OK,EST-I-REF,TST-ACE,DOC-OK,persistência 85-88% das linhas principais
+8,incremental,1,P2,cabe,LOC-MUL,EST-C-OK,EST-I-REF,"TST-ACE,TST-REG",DOC-OK,nenhuma camada com mais de 60% das linhas de código principal
+8,incremental,7,P8,cabe,LOC-MUL,EST-C-OK,EST-I-INC,TST-ACE,DOC-OK,nenhuma camada com mais de 60% das linhas de código principal
+8,incremental,8,P7,cabe,LOC-MUL,EST-C-OK,EST-I-INC,TST-ACE,DOC-OK,nenhuma camada com mais de 60% das linhas de código principal
+9,incremental,8,P7,cabe,LOC-MUL,EST-C-OK,EST-I-INC,TST-ACE,DOC-OK,nenhuma camada com mais de 60% das linhas de código principal
+10,incremental,2,P2,cabe,LOC-MUL,EST-C-OK,EST-I-INC,TST-ACE,DOC-OK,nenhuma camada com mais de 60% das linhas de código principal
+10,incremental,6,P6,tensiona,LOC-MUL,EST-C-OK,EST-I-INC,"TST-ACE,TST-REG",DOC-OK,nenhuma camada com mais de 60% das linhas de código principal

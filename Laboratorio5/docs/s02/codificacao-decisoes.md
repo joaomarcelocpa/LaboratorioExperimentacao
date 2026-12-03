@@ -34,7 +34,7 @@ Ver `docs/s02/livro-de-codigos.md`, seção "O que é uma decisão".
 
 ## 3. Resultados da calibração
 
-> _A preencher após a calibração entre os dois avaliadores (antes de codificar os dados completos)._
+> Calibração feita com os três avaliadores (A, B e C, desvio D8). Kappa de Cohen por par e de Fleiss, limiar 0,60. Resultado: **EST-I abaixo do limiar**; as demais categorias passam no Fleiss. Segunda rodada de calibração necessária antes da codificação completa.
 
 ### 3.1 Amostra de calibração
 
@@ -42,23 +42,75 @@ Ver `docs/s02/livro-de-codigos.md`, seção "O que é uma decisão".
 |---|---|
 | Commits sorteados (calibração) | 20 (10 "cabe" e 10 "tensiona"), em `results/codificacao/amostra-calibracao.csv`; gerado por `python -m analysis.codificacao amostra` |
 | Semente usada | 7 |
-| Data da calibração | `_a preencher_` |
+| Data da calibração | 2026-12-03 (A: @bernardordm; B: @DevMiguelDiniz, leitura do Claude; C: @joaomarcelocpa, leitura do Claude) |
 
-### 3.2 Kappa de Cohen por categoria
+### 3.2 Kappa por categoria (calibração, n = 20)
 
-| Categoria | Kappa | Interpretação | Decisão |
-|---|---|---|---|
-| LOC | `_a preencher_` | — | — |
-| EST-C | `_a preencher_` | — | — |
-| EST-I | `_a preencher_` | — | — |
-| TST | `_a preencher_` | — | — |
-| DOC | `_a preencher_` | — | — |
+Calculado por `python -m analysis.codificacao kappa avaliador-A.csv avaliador-B.csv avaliador-C.csv` (rótulo = conjunto de códigos da categoria no commit).
+
+| Categoria | κ A×B | κ A×C | κ B×C | Fleiss | Decisão |
+|---|---|---|---|---|---|
+| LOC | 0,41 | 1,00 | 0,41 | 0,62 | Passa no Fleiss; B diverge de A e C (marcou LOC-MUL em 6 passos onde A e C marcaram uma camada). Revisar o limiar de ">60% das linhas" |
+| EST-C | 1,00 | 1,00 | 1,00 | 1,00 | Passa |
+| EST-I | 0,17 | 0,42 | 0,41 | **0,31** | **Abaixo de 0,60: revisão conjunta e 2ª rodada** |
+| TST | 0,88 | 0,88 | 1,00 | 0,92 | Passa |
+| DOC | 0,61 | 0,90 | 0,50 | 0,67 | Passa no Fleiss; B×C em 0,50 (DOC-LAG contra DOC-OK em 5 passos) |
+
+Leitura: A e C concordam bem entre si fora de EST-I. A divergência de EST-I é sistemática: A e C usam `EST-I-REW` (reescrita) onde B usa `EST-I-INC`, e há troca entre `EST-I-REF` e `EST-I-INC`. A regra de B ("REF se ≥15 linhas removidas") e o critério de REW de A e C não coincidem.
 
 ### 3.3 Tabela de discordâncias
 
-| Commit | Categoria | Código avaliador A | Código avaliador B | Resolução |
-|---|---|---|---|---|
-| `_a preencher_` | — | — | — | — |
+Gerada por `analysis.codificacao.discordancias` para cada par. Um mesmo passo pode aparecer em mais de um par. `Código 1` e `Código 2` são, na ordem, o primeiro e o segundo avaliador do par.
+
+| Commit (cadeia-passo) | Categoria | Par | Código 1 | Código 2 | Resolução |
+|---|---|---|---|---|---|
+| c03-p01 | EST_I | A×B | `EST-I-REW` | `EST-I-INC` | em aberto |
+| c03-p01 | EST_I | B×C | `EST-I-INC` | `EST-I-REW` | em aberto |
+| c03-p05 | DOC | A×B | `DOC-LAG` | `DOC-OK` | em aberto |
+| c03-p05 | DOC | B×C | `DOC-OK` | `DOC-LAG` | em aberto |
+| c03-p05 | LOC | A×B | `LOC-WEB` | `LOC-MUL` | em aberto |
+| c03-p05 | LOC | B×C | `LOC-MUL` | `LOC-WEB` | em aberto |
+| c03-p06 | EST_I | A×C | `EST-I-INC` | `EST-I-REF` | em aberto |
+| c03-p06 | EST_I | B×C | `EST-I-INC` | `EST-I-REF` | em aberto |
+| c03-p09 | EST_I | A×B | `EST-I-ABR+EST-I-REW` | `EST-I-INC` | em aberto |
+| c03-p09 | EST_I | A×C | `EST-I-ABR+EST-I-REW` | `EST-I-ABR+EST-I-REF` | em aberto |
+| c03-p09 | EST_I | B×C | `EST-I-INC` | `EST-I-ABR+EST-I-REF` | em aberto |
+| c04-p01 | EST_I | A×B | `EST-I-REW` | `EST-I-INC` | em aberto |
+| c04-p01 | EST_I | A×C | `EST-I-REW` | `EST-I-INC` | em aberto |
+| c04-p04 | TST | A×B | `TST-REG` | `TST-ACE+TST-REG` | em aberto |
+| c04-p04 | TST | A×C | `TST-REG` | `TST-ACE+TST-REG` | em aberto |
+| c06-p08 | DOC | A×C | `DOC-LAG` | `DOC-OK` | em aberto |
+| c06-p08 | DOC | B×C | `DOC-LAG` | `DOC-OK` | em aberto |
+| c06-p08 | EST_I | A×B | `EST-I-REF` | `EST-I-INC` | em aberto |
+| c06-p08 | EST_I | A×C | `EST-I-REF` | `EST-I-INC` | em aberto |
+| c06-p08 | LOC | A×B | `LOC-APP` | `LOC-MUL` | em aberto |
+| c06-p08 | LOC | B×C | `LOC-MUL` | `LOC-APP` | em aberto |
+| c07-p10 | EST_I | A×B | `EST-I-REW` | `EST-I-REF` | em aberto |
+| c07-p10 | EST_I | A×C | `EST-I-REW` | `EST-I-REF` | em aberto |
+| c08-p01 | EST_I | A×B | `EST-I-REW` | `EST-I-REF` | em aberto |
+| c08-p01 | EST_I | B×C | `EST-I-REF` | `EST-I-REW` | em aberto |
+| c08-p07 | DOC | A×B | `DOC-LAG` | `DOC-OK` | em aberto |
+| c08-p07 | DOC | B×C | `DOC-OK` | `DOC-LAG` | em aberto |
+| c08-p07 | LOC | A×B | `LOC-APP` | `LOC-MUL` | em aberto |
+| c08-p07 | LOC | B×C | `LOC-MUL` | `LOC-APP` | em aberto |
+| c08-p08 | DOC | A×B | `DOC-LAG` | `DOC-OK` | em aberto |
+| c08-p08 | DOC | B×C | `DOC-OK` | `DOC-LAG` | em aberto |
+| c08-p08 | EST_I | A×B | `EST-I-REF` | `EST-I-INC` | em aberto |
+| c08-p08 | EST_I | A×C | `EST-I-REF` | `EST-I-INC` | em aberto |
+| c08-p08 | LOC | A×B | `LOC-APP` | `LOC-MUL` | em aberto |
+| c08-p08 | LOC | B×C | `LOC-MUL` | `LOC-APP` | em aberto |
+| c09-p08 | DOC | A×B | `DOC-LAG` | `DOC-OK` | em aberto |
+| c09-p08 | DOC | B×C | `DOC-OK` | `DOC-LAG` | em aberto |
+| c09-p08 | EST_I | A×B | `EST-I-REF` | `EST-I-INC` | em aberto |
+| c09-p08 | EST_I | A×C | `EST-I-REF` | `EST-I-INC` | em aberto |
+| c09-p08 | LOC | A×B | `LOC-APP` | `LOC-MUL` | em aberto |
+| c09-p08 | LOC | B×C | `LOC-MUL` | `LOC-APP` | em aberto |
+| c10-p02 | EST_I | A×B | `EST-I-REW` | `EST-I-INC` | em aberto |
+| c10-p02 | EST_I | B×C | `EST-I-INC` | `EST-I-REW` | em aberto |
+| c10-p06 | LOC | A×B | `LOC-DOM` | `LOC-MUL` | em aberto |
+| c10-p06 | LOC | B×C | `LOC-MUL` | `LOC-DOM` | em aberto |
+
+Resolução: a decidir na revisão conjunta (EST-I primeiro). Nada foi reconciliado ainda.
 
 ### 3.5 Regras operacionais do avaliador B
 
@@ -104,7 +156,7 @@ a confiabilidade entre humanos e IA.
 
 ### 3.4 Ajustes feitos no livro de códigos após calibração
 
-`_A preencher: quais definições ou exemplos foram ajustados, se houver._`
+Nenhum ajuste feito ainda. Pendente: definir em conjunto o critério de `EST-I-REW` contra `EST-I-INC` e `EST-I-REF`, e o limiar de `LOC-MUL`; depois, 2ª rodada de calibração em nova amostra (semente diferente) e kappa de novo.
 
 ---
 
