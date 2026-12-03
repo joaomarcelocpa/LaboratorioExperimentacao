@@ -1,0 +1,23 @@
+{
+  "cadeia": 3,
+  "modo": "incremental",
+  "motivo": "Segunda execução censurada por engano no passo 2: limite de sessão do plano (HTTP 429, o Claude Code sai com código 1) não era reconhecido quando o processo saía com erro. Corrigido em harness/agente.py.",
+  "descartada_em": "2026-12-02T19:23:13",
+  "linhas_descartadas": 3,
+  "passos": [
+    "0",
+    "1",
+    "2"
+  ],
+  "arquivos_movidos": [
+    "transcripts/incremental-c03-p01-t1.jsonl",
+    "transcripts/incremental-c03-p01-t1.stderr",
+    "transcripts/incremental-c03-p02-t1.jsonl",
+    "transcripts/incremental-c03-p02-t1.stderr",
+    "transcripts/incremental-c03-p02-t2.jsonl",
+    "transcripts/incremental-c03-p02-t2.stderr",
+    "qualidade/incremental-c03.csv",
+    "workspaces/incremental-c03.bundle"
+  ],
+  "workspace_guardado_em": "/home/miguel-diniz/lab05-harness/incremental-c03.descartado-20261202-192313"
+}

@@ -1,0 +1,38 @@
+{
+  "cadeia": 3,
+  "modo": "incremental",
+  "motivo": "Cadeia contaminada: auxiliar de papel dos testes não achou o seletor de papel (8 testes de UI esperando 30 s) e passo 7 censurado por falha de rede (Maven sem resolver o POM pai, agente encerrado sem resultado). Refeita do zero (desvios D3 e D4).",
+  "descartada_em": "2026-12-02T15:32:50",
+  "linhas_descartadas": 8,
+  "passos": [
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7"
+  ],
+  "arquivos_movidos": [
+    "transcripts/incremental-c03-p01-t1.jsonl",
+    "transcripts/incremental-c03-p01-t1.stderr",
+    "transcripts/incremental-c03-p02-t1.jsonl",
+    "transcripts/incremental-c03-p02-t1.stderr",
+    "transcripts/incremental-c03-p03-t1.jsonl",
+    "transcripts/incremental-c03-p03-t1.stderr",
+    "transcripts/incremental-c03-p04-t1.jsonl",
+    "transcripts/incremental-c03-p04-t1.stderr",
+    "transcripts/incremental-c03-p05-t1.jsonl",
+    "transcripts/incremental-c03-p05-t1.stderr",
+    "transcripts/incremental-c03-p06-t1.jsonl",
+    "transcripts/incremental-c03-p06-t1.stderr",
+    "transcripts/incremental-c03-p07-t1.jsonl",
+    "transcripts/incremental-c03-p07-t1.stderr",
+    "transcripts/incremental-c03-p07-t2.jsonl",
+    "transcripts/incremental-c03-p07-t2.stderr",
+    "qualidade/incremental-c03.csv",
+    "workspaces/incremental-c03.bundle"
+  ],
+  "workspace_guardado_em": "/home/miguel-diniz/lab05-harness/incremental-c03.descartado-20261202-153250"
+}

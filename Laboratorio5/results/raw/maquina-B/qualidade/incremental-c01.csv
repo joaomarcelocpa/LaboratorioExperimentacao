@@ -1,0 +1,12 @@
+chain,mode,passo,request_id,commit,prod_cbo_max,prod_cbo_medio,prod_classes_deus,prod_classes_grandes,prod_classes_lcom4_ge2,prod_gini_loc,prod_lcom4_max,prod_lcom4_medio,prod_loc_maxima_classe,prod_loc_tipos,prod_metodos_longos,prod_metodos_max,prod_metodos_muitos_parametros,prod_params_construtor_max,prod_pior_classe,prod_tcc_medio,prod_tipos,prod_wmc_max,prod_wmc_medio,teste_asserc_por_teste,teste_asserc_total,teste_classes,teste_com_sleep,teste_desabilitados,teste_loc,teste_metodos,teste_razao_loc,teste_sem_asserc,tipos_prod_citados_em_teste
+1,incremental,0,P0,a9d61e487a,10,2.2143,0,0,1,0.4595,6,2.25,47,281,0,6,0,7,Tarefa,0.75,22,13,3.4286,1.722,62,4,1,0,360,36,1.2811,4,0.4
+1,incremental,1,P1,7ab1559282,10,2.1429,0,0,1,0.4393,6,1.8333,47,387,0,6,0,7,Tarefa,0.8333,33,13,2.9524,1.763,67,5,1,0,403,38,1.0413,4,0.3125
+1,incremental,2,P2,6ce44a1036,12,2.4348,0,0,3,0.503,6,2.1429,76,507,0,8,1,7,TarefaController,0.6714,35,23,4.6957,1.923,75,5,1,0,427,39,0.8422,4,0.2941
+1,incremental,3,P3,e0dda154e8,13,2.7917,0,0,3,0.501,6,2.1429,82,534,0,8,1,8,TarefaController,0.6714,36,23,4.6667,2.136,94,5,1,0,483,44,0.9045,5,0.2941
+1,incremental,4,P4,ea443a6ee9,13,2.6857,0,0,3,0.6026,6,1.8,172,901,1,11,1,8,ImportacaoService,0.6267,48,46,5.9143,2.259,122,7,1,0,661,54,0.7336,5,0.3182
+1,incremental,5,P5,0b467510e2,14,2.7179,0,0,3,0.6026,6,1.8,172,1008,1,11,1,8,ImportacaoService,0.5569,54,46,5.7692,2.293,133,7,1,0,706,58,0.7004,5,0.28
+1,incremental,6,P6,fe1daea443,14,2.6341,0,0,3,0.601,6,1.8,172,1035,1,11,1,8,ImportacaoService,0.5569,56,46,5.6585,2.267,136,7,1,0,742,60,0.7169,5,0.28
+1,incremental,7,P7,2312f1ee70,16,2.6591,0,0,2,0.6165,6,1.7,172,1135,1,11,1,8,ImportacaoService,0.5712,60,46,5.6591,2.308,150,7,1,0,778,65,0.6855,6,0.2692
+1,incremental,8,P8,a50102b4e6,16,2.6875,0,0,2,0.6132,6,1.7,172,1232,1,12,1,8,ImportacaoService,0.5791,65,46,5.4167,2.478,171,9,1,0,903,69,0.733,6,0.3103
+1,incremental,9,P9,499a637f58,17,2.8448,0,0,3,0.5984,6,1.5714,172,1536,2,12,1,8,ImportacaoService,0.6279,80,46,5.4828,2.465,212,12,1,0,1260,86,0.8203,6,0.3714
+1,incremental,10,P10,ffcebfbae4,17,2.8305,0,0,3,0.5973,6,1.5333,172,1591,2,13,1,8,ImportacaoService,0.6472,81,46,5.5085,2.6,234,13,2,0,1366,90,0.8586,6,0.3889

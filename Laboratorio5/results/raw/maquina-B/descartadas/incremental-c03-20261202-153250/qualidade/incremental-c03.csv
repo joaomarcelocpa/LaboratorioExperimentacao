@@ -1,0 +1,8 @@
+chain,mode,passo,request_id,commit,prod_cbo_max,prod_cbo_medio,prod_classes_deus,prod_classes_grandes,prod_classes_lcom4_ge2,prod_gini_loc,prod_lcom4_max,prod_lcom4_medio,prod_loc_maxima_classe,prod_loc_tipos,prod_metodos_longos,prod_metodos_max,prod_metodos_muitos_parametros,prod_params_construtor_max,prod_pior_classe,prod_tcc_medio,prod_tipos,prod_wmc_max,prod_wmc_medio,teste_asserc_por_teste,teste_asserc_total,teste_classes,teste_com_sleep,teste_desabilitados,teste_loc,teste_metodos,teste_razao_loc,teste_sem_asserc,tipos_prod_citados_em_teste
+3,incremental,0,P0,3437b34ec1,10,2.2143,0,0,1,0.4595,6,2.25,47,281,0,6,0,7,Tarefa,0.75,22,13,3.4286,1.722,62,4,1,0,360,36,1.2811,4,0.4
+3,incremental,1,P2,eb0f275856,12,2.75,0,0,1,0.5043,6,2.25,71,376,0,8,0,7,TarefaController,0.75,24,15,4.5,1.846,72,4,1,0,409,39,1.0878,5,0.3636
+3,incremental,2,P1,972e562323,12,2.5217,0,0,1,0.484,6,1.8333,71,489,0,8,0,7,TarefaController,0.8333,35,15,3.7826,1.85,74,5,1,0,443,40,0.9059,5,0.2941
+3,incremental,3,P4,d4399e8ce7,12,2.2941,0,0,2,0.6067,6,1.75,163,843,1,11,0,7,ImportacaoService,0.7292,47,39,5.2353,2.25,117,7,1,0,667,52,0.7912,5,0.3636
+3,incremental,4,P3,93d5591847,12,2.25,0,0,2,0.6124,6,1.75,167,890,1,11,1,7,ImportacaoService,0.7292,49,40,5.0833,2.291,126,7,1,0,694,55,0.7798,5,0.3913
+3,incremental,5,P6,3493fff6a3,12,2.1282,0,0,3,0.6092,6,1.7778,167,933,1,11,1,7,ImportacaoService,0.6481,52,40,4.9231,2.373,140,7,1,0,735,59,0.7878,5,0.4167
+3,incremental,6,P5,2002fe0701,14,2.1395,0,0,3,0.608,6,1.7778,167,1050,1,11,1,7,ImportacaoService,0.6376,58,40,4.8605,2.5,160,8,1,0,866,64,0.8248,5,0.4074

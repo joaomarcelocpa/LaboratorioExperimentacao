@@ -1,0 +1,12 @@
+chain,mode,passo,request_id,commit,prod_cbo_max,prod_cbo_medio,prod_classes_deus,prod_classes_grandes,prod_classes_lcom4_ge2,prod_gini_loc,prod_lcom4_max,prod_lcom4_medio,prod_loc_maxima_classe,prod_loc_tipos,prod_metodos_longos,prod_metodos_max,prod_metodos_muitos_parametros,prod_params_construtor_max,prod_pior_classe,prod_tcc_medio,prod_tipos,prod_wmc_max,prod_wmc_medio,teste_asserc_por_teste,teste_asserc_total,teste_classes,teste_com_sleep,teste_desabilitados,teste_loc,teste_metodos,teste_razao_loc,teste_sem_asserc,tipos_prod_citados_em_teste
+8,incremental,0,P0,dc96a6e351,10,2.2143,0,0,1,0.4595,6,2.25,47,281,0,6,0,7,Tarefa,0.75,22,13,3.4286,1.722,62,4,1,0,360,36,1.2811,4,0.4
+8,incremental,1,P2,dc0f93c6c1,14,2.6471,0,0,1,0.5301,6,2.25,74,350,0,8,0,7,TarefaController,0.75,25,15,4.0,1.854,76,4,1,0,421,41,1.2029,5,0.4545
+8,incremental,2,P1,50aa402b15,14,2.55,0,0,1,0.5497,6,2.25,74,400,0,8,0,7,TarefaController,0.75,29,15,3.9,1.864,82,5,1,0,467,44,1.1675,5,0.3571
+8,incremental,3,P4,4498c75757,14,2.4,0,0,2,0.6208,6,2.0,109,700,1,8,0,7,ImportacaoService,0.65,41,28,4.8333,2.077,108,7,1,0,604,52,0.8629,5,0.3889
+8,incremental,4,P3,c6e1212bc1,15,2.5312,0,0,2,0.6253,6,2.0,112,729,1,8,1,7,ImportacaoService,0.65,43,28,4.7188,2.298,131,8,1,0,714,57,0.9794,5,0.4737
+8,incremental,5,P6,f29e119ab8,15,2.3714,0,0,2,0.6224,6,2.0,112,769,1,9,1,7,ImportacaoService,0.65,46,28,4.5714,2.322,137,8,1,0,739,59,0.961,5,0.45
+8,incremental,6,P5,c05ecf4ba2,15,2.4872,0,0,1,0.6269,6,1.8333,112,849,1,9,1,7,ImportacaoService,0.6278,52,28,4.5128,2.25,153,10,1,0,845,68,0.9953,5,0.4783
+8,incremental,7,P8,6535796cae,17,2.4762,0,0,1,0.6294,6,1.8333,112,906,1,9,1,7,ImportacaoService,0.6278,56,28,4.4286,2.329,170,12,1,0,920,73,1.0155,5,0.4615
+8,incremental,8,P7,9acf67e587,20,2.6222,0,0,2,0.6473,6,2.0,123,1006,1,10,1,7,TarefaService,0.5798,60,29,4.5333,2.397,187,12,1,0,958,78,0.9523,5,0.4444
+8,incremental,9,P10,8e7eee1aa6,20,2.6222,0,0,2,0.6524,6,2.0,125,1024,1,10,1,7,TarefaRepositorioJpa,0.5798,60,29,4.6,2.525,202,13,1,0,1021,80,0.9971,5,0.4815
+8,incremental,10,P9,991ee6727a,21,2.7885,0,0,3,0.6358,6,1.8,138,1263,2,11,1,7,TarefaService,0.5479,71,33,4.8269,2.607,232,15,1,0,1228,89,0.9723,5,0.4375

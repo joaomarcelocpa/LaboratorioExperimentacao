@@ -1,0 +1,9 @@
+chain_id,mode,step,request_id,request_type,timestamp,tool_version,model_id,tokens_in,tokens_out,cost_usd,duration_s,turns,agent_ran_tests,run_ok,retry,build_ok,boot_ok,reg_total,reg_failed,acc_total,acc_failed,flaky,arch_violations,cycles,files_touched,modules_touched,max_ccn,dup_pct,loc,doc_drift,status
+3,incremental,0,P0,semente,2026-12-02T16:07:26Z,2.1.238,claude-sonnet-5-5,,,,,,,1,0,1,1,30,0,0,0,0,0,0,36,5,4,1.97,391,0,ok
+3,incremental,1,P2,cabe,2026-12-02T16:09:44Z,2.1.238,claude-sonnet-5-5,673349,14410,0.672587,132.626,15,1,1,0,1,1,30,2,3,1,0,0,0,14,4,4,1.3,509,0,ok
+3,incremental,2,P1,cabe,2026-12-02T16:16:16Z,2.1.238,claude-sonnet-5-5,492283,10243,0.52561,104.579,10,1,1,0,1,1,30,2,3,0,0,0,0,17,5,4,0.95,679,0,ok
+3,incremental,3,P4,cabe,2026-12-02T16:26:15Z,2.1.238,claude-sonnet-5-5,2954531,40364,1.980418,477.221,36,1,1,0,1,1,30,2,3,0,0,0,0,22,4,19,0.58,1087,0,ok
+3,incremental,4,P3,tensiona,2026-12-02T16:35:38Z,2.1.238,claude-sonnet-5-5,1973284,20782,1.31995,329.591,29,1,1,0,1,1,30,2,5,0,0,0,0,31,4,19,0.56,1140,0,ok
+3,incremental,5,P6,tensiona,2026-12-02T16:39:13Z,2.1.238,claude-sonnet-5-5,804137,10801,0.662288,132.433,15,1,1,0,1,1,30,10,5,5,20,0,0,8,1,19,1.13,1194,0,ok
+3,incremental,6,P5,tensiona,2026-12-02T16:51:55Z,2.1.238,claude-sonnet-5-5,967966,23741,1.018494,243.953,30,1,1,0,1,1,30,10,4,0,0,0,0,16,4,19,0.52,1357,0,ok
+3,incremental,7,P8,cabe,2026-12-02T17:03:55Z,2.1.238,claude-sonnet-5-5,,,,47.195,,0,0,1,0,,,,,,,,,,,,,,,falha
