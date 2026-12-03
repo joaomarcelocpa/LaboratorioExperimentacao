@@ -77,6 +77,16 @@ A nova medição com o auxiliar antigo reproduz a coleta, o que confirma que a d
 **Decisão:** corrigir os valores pela nova medição, porque a falha era do instrumento de medida e não do código do agente. Não é preciso refazer a cadeia, porque o código de cada passo está no bundle.
 **Aprovado por:** @joaomarcelocpa; `_pendente_` @DevMiguelDiniz e @bernardordm
 
+### D7 — Leitura da auditoria manual feita pelo Claude, e não por um auditor humano
+
+**Data:** 2026-12-03
+**Descoberto por:** @joaomarcelocpa
+**Passo afetado:** auditoria manual (`auditoria-manual.md`, seção 4); nenhum dado da coleta
+**Descrição:** o protocolo trata a leitura manual como padrão-ouro feito por um membro do grupo. Por prazo, a leitura das 20 saídas sorteadas foi feita pelo Claude (Claude Code, `claude-opus-5-5`), a pedido de @joaomarcelocpa, com os mesmos critérios (seção 2.2) e a mesma amostra (seção 3, sorteada antes). Para apoiar a leitura foi escrito `harness/checagens_auditoria.py`, que confere as regras e a documentação sem usar o medidor da coleta. O motivo de cada veredito ficou registrado em `results/auditoria/auditoria.csv`, para que um membro do grupo possa conferir linha a linha.
+**Impacto estimado:** os vereditos podem ter os mesmos pontos cegos do agente auditado (outro modelo Claude), o que tende a subestimar os falsos negativos. Os resultados de H1 a H5 não mudam; muda só a força da evidência sobre a validade das métricas (ameaça 3.3).
+**Decisão:** manter a leitura como indício, declarada como feita por IA em `auditoria-manual.md` e no relatório, até a conferência humana (`auditoria-manual.md`, seção 4.4).
+**Aprovado por:** `_pendente_` @joaomarcelocpa, @bernardordm e @DevMiguelDiniz
+
 ---
 
 ## Formato de cada desvio

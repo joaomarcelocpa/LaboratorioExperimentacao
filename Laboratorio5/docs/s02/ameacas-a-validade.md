@@ -4,7 +4,7 @@ Base: PLANEJAMENTO.pdf, seções 3.10 e 4.1. Issue: #116.
 
 Evolução das ameaças preliminares da S01 (`docs/s01/proposta.md`, seção 9) para uma versão final, com os quatro tipos, a mitigação e o que de fato aconteceu na coleta. Preenchida em 2026-12-03 com as 10 cadeias (`docs/s02/relatorio-de-analise.md`, `docs/s02/validacao-dos-dados.md`). Mudança de desenho que afeta todas as seções: **só o modo incremental foi coletado** (`escopo-da-coleta.md`); onde o texto original falava de dois modos, vale um.
 
-> **Ainda pendente:** a seção 3.3 depende da auditoria manual (`docs/s02/auditoria-manual.md`).
+> **Ainda pendente:** a conferência humana da auditoria manual (seção 3.3, desvio D7).
 
 ---
 
@@ -97,7 +97,7 @@ Dizem respeito a confundidores que podem explicar o resultado sem ser o tratamen
 **O que aconteceu na coleta:**
 - Cadeias censuradas por falha do agente: **0**. Nos dados válidos, 100 de 100 execuções passaram na primeira tentativa.
 - As 6 tentativas que falharam no log foram todas de infraestrutura (limite do plano, rede), classificadas por engano como erro do agente. Os casos foram corrigidos e registrados: D2 (inc-06, censura desfeita) e D4 (inc-03, refeita duas vezes). O harness foi corrigido para reconhecer o limite do plano também quando o processo sai com código 1.
-- Desvios em `docs/s02/desvios.md`: D1 a D6, resumidos em `validacao-dos-dados.md`, seção 6.
+- Desvios em `docs/s02/desvios.md`: D1 a D7 (D1 a D6 resumidos em `validacao-dos-dados.md`, seção 6; D7 é da auditoria manual).
 - **Residual:** refazer a inc-03 do zero significa que a cadeia que conta é a terceira execução daquela posição do plano. Como o agente não guarda memória entre execuções e a semente é a mesma, isso não deve enviesar o resultado, mas fica registrado.
 
 ---
@@ -150,7 +150,9 @@ Dizem respeito a se as métricas medem o que se pretende medir.
 
 **Mitigação:** auditoria manual de cerca de 20 saídas como padrão-ouro (`docs/s02/auditoria-manual.md`).
 
-**O que aconteceu na auditoria:** _pendente_ (`results/auditoria/auditoria.csv` ainda sem linhas). Preencher com as taxas de falsos negativos de regressão e de violação, a taxa de falsos positivos e a interpretação.
+**O que aconteceu na auditoria:** 20 saídas lidas (`auditoria-manual.md`, seção 4). Regressão: 0 falsos negativos em 19 saídas decididas e 1 inconclusiva (paginação padrão do P2 na inc-08, que a suíte de regressão não pega por rodar com poucos dados). Violação de arquitetura: 0 falsos negativos em 20. Deriva documental: 2 falsos negativos em 20 (recall 0 de 2), porque `doc_drift` conta módulos e não classes nem frases que contradizem o código; o `doc_drift = 0` das cadeias não quer dizer documentação em dia. Não houve falso positivo, porque as métricas não acusaram nada nas 20 saídas.
+
+**Residual:** a leitura foi feita pelo Claude e não por um membro do grupo (desvio D7). Um modelo da mesma família do agente pode ter os mesmos pontos cegos, o que subestima os falsos negativos. Falta a conferência humana (`auditoria-manual.md`, seção 4.4). E só 20 de 100 saídas foram lidas, nenhuma com regressão.
 
 ---
 
@@ -235,7 +237,7 @@ Dizem respeito à generalização dos resultados para outros contextos.
 | Interna | Sem grupo de controle (nova) | Semente como linha de base | Alto para as métricas estruturais |
 | Construto | Testes medem comportamento | Métricas estruturais e adicionais | Estrutura piorou sem que os testes acusassem |
 | Construto | Regras assumem semente boa | Revisão da semente | 5 regras, por verificação estática; violações sempre 0 |
-| Construto | Falsos negativos das métricas | Auditoria manual | _pendente_ |
+| Construto | Falsos negativos das métricas | Auditoria manual (lida pelo Claude, D7) | regressão e violação: 0 FN em 20; deriva: 2 FN em 20; falta conferência humana |
 | Construto | Instrumento de medida errou (nova) | Conferência pelo nome do teste; nova medição (D6) | Defeitos não notados nos testes de aceitação |
 | Construto | Métricas adicionais aproximadas (nova) | Limites fixados antes; distribuições | Fora do Holm; só descritivas |
 | Externa | Uma stack | Limitação declarada | Alta |

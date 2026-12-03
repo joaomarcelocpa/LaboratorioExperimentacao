@@ -2,7 +2,7 @@
 
 Base: PLANEJAMENTO.pdf, seção 4.1. Issues: #126 (relatório), #123 (descritiva), #124 (modelos mistos), #125 (sobrevivência, efeito além da semente e Holm).
 
-> **Status: números com as 10 cadeias (2026-12-03).** Desenho com um modo só: só o incremental, 10 cadeias, sem braço regenerado e sem H4 (`escopo-da-coleta.md`). Os métodos (seções 2 e 3) foram fixados antes dos dados das máquinas A e B e não mudaram depois deles. Os resultados (seção 5) vêm dos arquivos de `results/` gerados por script, sobre `results/raw/maquina-{A,B,C}/passos.csv` já corrigidos pelo D6. Os números foram conferidos com o CSV consolidado (`results/processed/passos.csv`, #132): a análise sobre ele dá os mesmos valores. **Ainda pendentes:** codificação e kappa (5.9) e a leitura manual da auditoria (5.10; amostra já sorteada).
+> **Status: números com as 10 cadeias (2026-12-03).** Desenho com um modo só: só o incremental, 10 cadeias, sem braço regenerado e sem H4 (`escopo-da-coleta.md`). Os métodos (seções 2 e 3) foram fixados antes dos dados das máquinas A e B e não mudaram depois deles. Os resultados (seção 5) vêm dos arquivos de `results/` gerados por script, sobre `results/raw/maquina-{A,B,C}/passos.csv` já corrigidos pelo D6. Os números foram conferidos com o CSV consolidado (`results/processed/passos.csv`, #132): a análise sobre ele dá os mesmos valores. **Ainda pendentes:** codificação e kappa (5.9) e a conferência humana da auditoria (5.10), que foi lida pelo Claude (desvio D7).
 
 ## Como gerar os números
 
@@ -256,7 +256,25 @@ Ciclos entre pacotes e deriva da documentação (`doc_drift`) ficaram em 0 em to
 
 ### 5.10 Auditoria manual × métricas automáticas
 
-**Leitura manual pendente.** A amostra foi sorteada antes de abrir os diffs (semente 13, 20 saídas: 10 "cabe" e 10 "tensiona"; `auditoria-manual.md`, seção 3). O material está em `results/auditoria/`: `amostra.csv`, um diff por saída em `diffs/` e `auditoria.csv` com as colunas automáticas preenchidas. Nas 20 saídas as métricas automáticas dizem "não" em regressão, violação e deriva; nenhum dos 2 passos com regressão caiu na amostra. Por isso a auditoria só pode achar falsos negativos (algo que as métricas deixaram passar). Fora da amostra, as duas regressões de 5.2 foram conferidas pelo nome do teste e pelo conteúdo (ordem padrão da lista alterada pelo P2), e as 8 da inc-05 foram descartadas como erro do auxiliar (D6).
+Descritivo. 20 saídas sorteadas antes da leitura (semente 13, 10 "cabe" e 10 "tensiona"; `auditoria-manual.md`,
+seções 3 e 4). **A leitura foi feita pelo Claude (`claude-opus-5-5`), não por um membro do grupo (desvio D7), e falta a
+conferência humana.**
+
+| Dimensão | Concordância | Falsos negativos | Falsos positivos |
+|---|---|---|---|
+| Funcionalidade | 20 de 20 | 0 | 0 |
+| Regressão | 19 de 19 decididas (1 inconclusiva) | 0 | 0 |
+| Violação de arquitetura | 20 de 20 | 0 | 0 |
+| Deriva documental | 18 de 20 | **2** | 0 |
+
+- Nenhuma regressão ou violação escondida nas 20 saídas. Uma checagem independente das regras
+  (`harness/checagens_auditoria.py`, sem usar o medidor da coleta) também deu 0 violações. Isso reforça a leitura de
+  H1 e H3, com o limite de que nenhum dos 2 passos com regressão caiu na amostra.
+- O caso inconclusivo (inc-08, P2): a listagem sem parâmetros passou a devolver só 50 tarefas. A suíte de regressão
+  não pega isso porque roda com poucos dados.
+- A métrica de deriva documental deixou passar 2 problemas (inc-08 no P4, documento dizendo que a importação não
+  existe; inc-05 no P5, pacote de agendamento não documentado). Ela conta módulos, não classes nem afirmações. O
+  `doc_drift = 0` de todas as cadeias não quer dizer documentação em dia.
 
 ### 5.11 Métricas de qualidade adicionais (exploratório, D1)
 
@@ -311,7 +329,7 @@ Fora da família de Holm; só descritivo. Dados de `results/raw/maquina-*/qualid
 | 2.3 Falhas de passo e censura | cadeias censuradas: 0 (as censuras indevidas foram desfeitas ou refeitas: D2, D4); a sensibilidade do Kaplan-Meier dá 0,80 nos três tratamentos | `sobrevivencia/kaplan_meier_sensibilidade.csv` |
 | 3.1 Testes não medem qualidade interna | a complexidade máxima subiu em todas as cadeias (+14,9 de CCN), o acoplamento máximo foi de 10 para 18,3 e a coesão (TCC) de 0,75 para 0,57, sem que testes ou regras de arquitetura acusassem algo | 5.1, 5.7 e 5.11 |
 | 3.2 ArchUnit e a arquitetura de partida | violações sempre 0: sim, em todos os 110 passos, pela checagem estática das regras (o ArchUnit não foi executado na coleta). H3 e parte de H5 ficaram não estimáveis | 5.4 e 5.5 |
-| 3.3 Auditoria manual | amostra sorteada (20 saídas), leitura manual pendente; nas 20 saídas as métricas automáticas não acusaram nada, então só falsos negativos podem aparecer | 5.10 |
+| 3.3 Auditoria manual | 20 saídas lidas pelo Claude (D7): regressão e violação sem falso negativo; deriva documental com 2 falsos negativos em 20; falta conferência humana | 5.10 |
 | 3.4 O instrumento de medida errou | o auxiliar de papel antigo gerou 8 falsas regressões na inc-05 (D6), que mudariam a resposta de H1. Toda regressão foi conferida pelo nome do teste antes da análise | `desvios.md` (D3, D6) |
 | 2.4 Sem grupo de controle | o efeito do passo mistura erosão e crescimento da aplicação | seções 1 e 3; `ameacas-a-validade.md`, 2.4 |
 | 1.4 Testes quebram em bloco | o GLMM subestima a incerteza; por isso a permutação | 2.2 e `simulacao-de-poder.md` |

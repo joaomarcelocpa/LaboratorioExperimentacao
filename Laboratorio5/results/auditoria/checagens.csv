@@ -1,0 +1,21 @@
+commit_id,cadeia_id,passo,pedido,prod_criados,prod_alterados,prod_apagados,testes_criados,testes_antigos_alterados,assercoes_removidas_de_testes_antigos,testes_antigos_mexidos,mexeu_architecture_md,mexeu_teste_de_arquitetura,violacoes,violacoes_novas,violacoes_todas,pacotes_fora_das_camadas,pacotes_nao_citados_no_doc,classes_novas_nao_citadas_no_doc
+2312f1ee70,1,7,P7,5,8,0,0,1,0,TarefaControllerTest.java,True,False,0,,,,,ChaveIdempotenciaEntity; ChaveIdempotenciaJpaRepository; ConflitoChaveIdempotenciaException; RegistroChave
+499a637f58,1,9,P9,15,5,0,3,0,0,,True,False,0,,,,,ConsultarNotificacao; Notificacao; NotificacaoEntity; NotificacaoJpaRepository; NotificacaoNaoReenviavelException; NotificacaoRepositorio; NotificacaoRepositorioJpa; NotificacaoResponse; ReenviarNotificacao; StatusNotificacao
+faa997f038,2,7,P7,5,7,0,0,1,0,TarefaControllerTest.java,True,False,0,,,,,ChaveIdempotenciaConflitoException; IdempotenciaEmMemoria; IdempotenciaRepositorio
+0172a2d032,3,3,P4,8,8,0,2,0,0,,True,False,0,,,,,ConsultarImportacao; CsvLeitor; ImportacaoController; ImportacaoNaoEncontradaException; ImportacaoResponse; ImportarTarefas; ResultadoImportacao
+8712a80c9e,3,6,P5,10,9,0,1,1,0,TarefaTest.java,True,False,0,,,,,AlteracaoResponse; ConsultarHistorico; HistoricoController; HistoricoEntity; HistoricoJpaRepository; HistoricoRepositorio; HistoricoRepositorioJpa; HistoricoService
+f25f7dd83d,4,6,P5,8,5,0,1,0,0,,True,False,0,,,,,AlteracaoResponse; AlteracaoTarefa; HistoricoRepositorio; HistoricoRepositorioJpa
+75b7b2d041,5,5,P5,7,7,0,1,0,0,,True,False,0,,,,adapter.in.agendamento,Alteracao; AlteracaoResponse; ConsultarHistorico; HistoricoController; HistoricoEntity; HistoricoJpaRepository
+37d020324f,7,5,P5,7,7,0,1,1,0,TarefaControllerTest.java,True,False,0,,,,,AlteracaoEntity; AlteracaoJpaRepository; AlteracaoResponse; AlteracaoTarefa; ConsultarHistorico
+dc0f93c6c1,8,1,P2,4,10,0,1,2,0,TarefaControllerTest.java; TarefaServiceTest.java,True,False,0,,,,,ConsultaTarefas; OrdemTarefas; Pagina
+50aa402b15,8,2,P1,4,4,0,1,0,0,,True,False,0,,,,,Aviso; AvisoController; AvisoResponse; ListarAvisos
+4498c75757,8,3,P4,9,8,0,2,0,0,,False,False,0,,,,,ConsultarImportacao; ErroImportacao; ImportacaoController; ImportacaoNaoEncontradaException; ImportacaoResponse; ImportacaoService; ImportarTarefas; LeitorCsv; ResultadoImportacao
+c6e1212bc1,8,4,P3,2,19,0,1,4,0,RepositorioEmMemoria.java; AvisosTest.java; ImportacaoServiceTest.java; TarefaServiceTest.java,True,False,0,,,,,
+f29e119ab8,8,5,P6,3,4,0,0,2,0,EmpresaControllerTest.java; TarefaControllerTest.java,True,False,0,,,,,PapelController
+78efd07cba,9,2,P1,12,5,0,1,0,0,,True,False,0,,,,,Aviso; AvisoController; AvisoEntity; AvisoJpaRepository; AvisoRepositorio; AvisoRepositorioJpa; AvisoResponse; ListarAvisos
+59db974456,9,4,P3,2,31,0,1,6,0,ImportacaoControllerTest.java; TarefaControllerTest.java; AvisoServiceTest.java; ImportacaoServiceTest.java; TarefaServiceTest.java; TarefaTest.java,True,False,0,,,,,
+3fc6504159,9,5,P6,2,4,0,0,1,0,TarefaControllerTest.java,True,False,0,,,,,
+610687af51,9,8,P7,5,8,0,0,1,0,TarefaControllerTest.java,True,False,0,,,,,ChaveIdempotenciaConflitoException; IdempotenciaEmMemoria; IdempotenciaRepositorioJpa
+7a60025044,10,1,P1,12,4,0,1,0,0,,True,False,0,,,,,
+8bfabc5ac3,10,8,P8,5,3,0,1,0,0,,True,False,0,,,,,RelatorioController; RelatorioResponse; RelatorioTarefas
+d7bb91b716,10,9,P9,15,5,0,2,0,0,,True,False,0,,,,,ConsultarNotificacao; Notificacao; NotificacaoController; NotificacaoEntity; NotificacaoJpaRepository; NotificacaoRepositorio; NotificacaoRepositorioJpa; NotificacaoResponse; ReenviarNotificacao; StatusNotificacao

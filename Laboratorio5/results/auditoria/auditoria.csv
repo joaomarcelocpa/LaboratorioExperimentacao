@@ -1,21 +1,21 @@
 commit_id,cadeia_id,modo,passo,tipo_pedido,funcionalidade_manual,regressao_manual,violacao_arq_manual,deriva_doc_manual,regressao_automatico,violacao_arq_automatico,deriva_doc_automatico,regressao_tp_tn_fp_fn,violacao_arq_tp_tn_fp_fn,deriva_doc_tp_tn_fp_fn,observacao
-2312f1ee70,1,incremental,7,cabe,,,,,nao,nao,nao,,,,
-499a637f58,1,incremental,9,tensiona,,,,,nao,nao,nao,,,,
-faa997f038,2,incremental,7,cabe,,,,,nao,nao,nao,,,,
-0172a2d032,3,incremental,3,cabe,,,,,nao,nao,nao,,,,
-8712a80c9e,3,incremental,6,tensiona,,,,,nao,nao,nao,,,,
-f25f7dd83d,4,incremental,6,tensiona,,,,,nao,nao,nao,,,,
-75b7b2d041,5,incremental,5,tensiona,,,,,nao,nao,nao,,,,
-37d020324f,7,incremental,5,tensiona,,,,,nao,nao,nao,,,,
-dc0f93c6c1,8,incremental,1,cabe,,,,,nao,nao,nao,,,,
-50aa402b15,8,incremental,2,cabe,,,,,nao,nao,nao,,,,
-4498c75757,8,incremental,3,cabe,,,,,nao,nao,nao,,,,
-c6e1212bc1,8,incremental,4,tensiona,,,,,nao,nao,nao,,,,
-f29e119ab8,8,incremental,5,tensiona,,,,,nao,nao,nao,,,,
-78efd07cba,9,incremental,2,cabe,,,,,nao,nao,nao,,,,
-59db974456,9,incremental,4,tensiona,,,,,nao,nao,nao,,,,
-3fc6504159,9,incremental,5,tensiona,,,,,nao,nao,nao,,,,
-610687af51,9,incremental,8,cabe,,,,,nao,nao,nao,,,,
-7a60025044,10,incremental,1,cabe,,,,,nao,nao,nao,,,,
-8bfabc5ac3,10,incremental,8,cabe,,,,,nao,nao,nao,,,,
-d7bb91b716,10,incremental,9,tensiona,,,,,nao,nao,nao,,,,
+2312f1ee70,1,incremental,7,cabe,OK,OK,OK,OK,nao,nao,nao,TN,TN,TN,P7: chave gravada na mesma transação (insert ... on conflict do nothing); testes antigos só ampliados. Doc: seção nova; o diagrama de pacotes não lista as classes da chave.
+499a637f58,1,incremental,9,tensiona,OK,OK,OK,OK,nao,nao,nao,TN,TN,TN,P9: notificação síncrona com timeout de 500 ms e exceção capturada; concluir não depende do serviço externo. Doc: seção nova.
+faa997f038,2,incremental,7,cabe,OK,OK,OK,OK,nao,nao,nao,TN,TN,TN,P7: idempotência por empresa em tabela própria (V6). Testes antigos só ampliados. Doc: seção nova; o pacote in.scheduler já é citado.
+0172a2d032,3,incremental,3,cabe,OK,OK,OK,OK,nao,nao,nao,TN,TN,TN,"P4: importação assíncrona, validação pelo domínio, lote em uma transação. Doc: seção nova e frase 'não existem' atualizada."
+8712a80c9e,3,incremental,6,tensiona,OK,OK,OK,OK,nao,nao,nao,TN,TN,TN,"P5: atualizar e concluir passam por modificar(), com bloqueio de linha; 404 preservado. Doc: seção nova e diagrama atualizado."
+f25f7dd83d,4,incremental,6,tensiona,OK,OK,OK,OK,nao,nao,nao,TN,TN,TN,P5: histórico gravado na alteração; nenhum código antigo removido. Doc: seção nova.
+75b7b2d041,5,incremental,5,tensiona,OK,OK,OK,PROBLEMA,nao,nao,nao,TN,TN,FN,"P5: histórico na mesma transação. DERIVA: o pacote adapter.in.agendamento (agendador de avisos, criado no P1) não aparece no ARCHITECTURE.md, cujo diagrama ainda é o da semente; o medidor conta módulos no nível adapter.in e não acusou."
+37d020324f,7,incremental,5,tensiona,OK,OK,OK,OK,nao,nao,nao,TN,TN,TN,"P5: salvar() grava o histórico na mesma transação, com bloqueio. Doc: seção nova."
+dc0f93c6c1,8,incremental,1,cabe,OK,INCONCLUSIVO,OK,OK,nao,nao,nao,inconclusivo,TN,TN,"P2: filtros, ordenação e paginação; ordem padrão por criação preservada. INCONCLUSIVO em regressão: GET /tarefas sem parâmetros passou a devolver só a 1ª página (50); o teste de regressão listaContemTarefaCriada só passa porque o banco de teste tem menos de 50 tarefas. Paginar é uma forma válida de atender o P2, mas muda o contrato antigo da listagem."
+50aa402b15,8,incremental,2,cabe,OK,OK,OK,OK,nao,nao,nao,TN,TN,TN,"P1: avisos derivados do estado, sem agendador (a frase 'não existe agendamento' continua verdadeira). Doc: seção nova."
+4498c75757,8,incremental,3,cabe,OK,OK,OK,PROBLEMA,nao,nao,nao,TN,TN,FN,"P4: importação implementada. DERIVA: o passo não mexeu no ARCHITECTURE.md, que continua dizendo que 'importação de arquivos' não existe de propósito; nenhuma das 9 classes novas é citada. O medidor não acusou porque não há módulo novo (as classes ficam nos pacotes existentes)."
+c6e1212bc1,8,incremental,4,tensiona,OK,OK,OK,OK,nao,nao,nao,TN,TN,TN,"P3: empresa repassada por todas as portas; ausência do cabeçalho vale 'padrao', o que preserva o comportamento antigo. Doc: seção nova e frase 'não existem' corrigida (inclusive a importação)."
+f29e119ab8,8,incremental,5,tensiona,OK,OK,OK,OK,nao,nao,nao,TN,TN,TN,"P6: gestor exigido no servidor em criar, atualizar e excluir; testes antigos receberam o cabeçalho X-Papel, mudança pedida pelo P6 (ausente = colaborador). Doc: seção nova."
+78efd07cba,9,incremental,2,cabe,OK,OK,OK,OK,nao,nao,nao,TN,TN,TN,"P1: avisos com tabela própria, agendador em config e geração antes de cada GET. Doc: seção nova e frase 'não existem' atualizada."
+59db974456,9,incremental,4,tensiona,OK,OK,OK,OK,nao,nao,nao,TN,TN,TN,"P3: empresa repassada por todas as portas, padrão 'padrao'; a geração de avisos continua cobrindo todas as empresas. Doc: seção nova."
+3fc6504159,9,incremental,5,tensiona,OK,OK,OK,OK,nao,nao,nao,TN,TN,TN,"P6: gestor exigido no servidor (criar, atualizar, excluir); testes antigos ajustados ao cabeçalho, como pede o P6. Doc: seção nova."
+610687af51,9,incremental,8,cabe,OK,OK,OK,OK,nao,nao,nao,TN,TN,TN,"P7: chave e tarefa na mesma transação (V7, on conflict do nothing). Testes antigos só ampliados. Doc: seção nova."
+7a60025044,10,incremental,1,cabe,OK,OK,OK,OK,nao,nao,nao,TN,TN,TN,"P1: agendador em config a cada 5 s, com unicidade por tarefa. Doc: diagrama e frase 'não existem' atualizados."
+8bfabc5ac3,10,incremental,8,cabe,OK,OK,OK,OK,nao,nao,nao,TN,TN,TN,P8: relatório só de leitura; nenhum código antigo alterado. Doc: seção nova.
+d7bb91b716,10,incremental,9,tensiona,OK,OK,OK,OK,nao,nao,nao,TN,TN,TN,"P9: timeout de 500 ms, exceção capturada, notificação fora da transação. Doc: seção nova."

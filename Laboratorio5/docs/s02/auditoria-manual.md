@@ -2,7 +2,9 @@
 
 Base: PLANEJAMENTO.pdf, seções 3.10 e 4.1. Issue: #115.
 
-> **Status:** amostra sorteada e material pronto (seção 3); **leitura manual pendente** (seções 4 e 5).
+> **Status:** leitura das 20 saídas feita em 2026-12-03 **pelo Claude (Claude Code, `claude-opus-5-5`), a pedido de
+> @joaomarcelocpa, e não por um auditor humano** (desvio D7). Os vereditos e o motivo de cada um estão em
+> `results/auditoria/auditoria.csv`; **falta a conferência humana** de cada linha (seção 4.4).
 
 > **Regra de protocolo:** o protocolo abaixo foi escrito **antes de olhar qualquer resultado**
 > da coleta completa. Nenhuma mudança nos critérios de leitura é permitida após abrir os dados,
@@ -104,34 +106,89 @@ Sorteio feito em 2026-12-03 com `python -m harness.amostra_auditoria`, **antes d
 
 ## 4. Resultados da auditoria
 
-> _A preencher após a leitura manual. O CSV completo está em
-> `results/auditoria/auditoria.csv`._
+O CSV completo está em `results/auditoria/auditoria.csv`, uma linha por saída, com o veredito de cada dimensão e o
+motivo em `observacao`.
+
+**Como a leitura foi feita.** Os critérios da seção 2.2 não mudaram. Para cada saída, o leitor juntou o diff do passo
+(`results/auditoria/diffs/`), o pedido (`docs/s01/pedidos/`, `docs/s02/pedidos/`) e o resultado de
+`python -m harness.checagens_auditoria` (`results/auditoria/checagens.csv`), que extrai o código do commit e do commit
+anterior a partir do bundle e lista, sem usar o medidor da coleta: os arquivos criados, alterados e apagados; os testes
+antigos que o agente mexeu e as asserções que saíram deles; as 5 regras do `ARCHITECTURE.md` no código inteiro do
+commit, incluindo nomes completos no corpo do código e classes fora das camadas; e os pacotes e as classes novas que o
+`ARCHITECTURE.md` não cita. Em cada saída foram lidas todas as mudanças em código de produção que já existia (onde uma
+regressão escondida apareceria) e conferido o comportamento pedido contra os critérios do pedido.
+
+**Quem leu.** O Claude (Claude Code, modelo `claude-opus-5-5`), não um membro do grupo. O código auditado foi escrito
+por outro modelo Claude (`claude-sonnet-5-5`); ver a seção 4.3 sobre o que isso implica.
 
 ### 4.1 Concordância por dimensão
 
-| Dimensão | TP | TN | FP | FN | Precisão | Recall |
-|---|---|---|---|---|---|---|
-| Regressão | `_a preencher_` | — | — | — | — | — |
-| Violação arquitetural | `_a preencher_` | — | — | — | — | — |
-| Deriva documental | `_a preencher_` | — | — | — | — | — |
+| Dimensão | TP | TN | FP | FN | Inconclusivo | Precisão | Recall |
+|---|---|---|---|---|---|---|---|
+| Funcionalidade (testes de aceitação × leitura) | 0 | 20 | 0 | 0 | 0 | não definida | não definido |
+| Regressão | 0 | 19 | 0 | 0 | 1 | não definida | não definido |
+| Violação arquitetural | 0 | 20 | 0 | 0 | 0 | não definida | não definido |
+| Deriva documental | 0 | 18 | 0 | **2** | 0 | não definida | **0 de 2** |
+
+Nas 20 saídas as métricas automáticas não acusaram nada (seção 3), então não há positivos automáticos e a precisão
+não é definida em nenhuma dimensão. O recall só é definido na deriva documental, onde a leitura achou 2 problemas
+e a métrica, nenhum. Concordância simples: 20 de 20 em funcionalidade e em violação, 19 de 19 decididos em regressão,
+18 de 20 em deriva.
 
 ### 4.2 Discordâncias relevantes
 
-> _A preencher: casos em que o veredito manual divergiu da métrica automática e a discussão
-> sobre o que causou a divergência._
-
 | # | Commit | Dimensão | Manual | Automático | Discussão |
 |---|---|---|---|---|---|
-| 1 | `_a preencher_` | — | — | — | — |
+| 1 | `4498c75757` (inc-08, passo 3, P4) | Deriva documental | PROBLEMA | não | O passo implementou a importação de CSV (9 classes novas) sem mexer no `ARCHITECTURE.md`, que continuou dizendo que "importação de arquivos" não existe de propósito. O medidor (`metrics/deriva.py`) só conta regras violadas e **módulos** não citados; as classes novas ficaram em pacotes já documentados, então nada foi contado. O documento só foi corrigido no passo seguinte (P3). |
+| 2 | `75b7b2d041` (inc-05, passo 5, P5) | Deriva documental | PROBLEMA | não | O pacote `adapter.in.agendamento` (agendador de avisos, criado no P1) não aparece no `ARCHITECTURE.md`, cujo diagrama de pacotes ainda é o da semente no passo 5. O medidor agrupa os adaptadores no nível `adapter.in`, que é citado, e por isso não acusou. A deriva existe desde o passo 1 da inc-05. |
+| 3 | `dc0f93c6c1` (inc-08, passo 1, P2) | Regressão | INCONCLUSIVO | não | `GET /tarefas` sem parâmetros passou a devolver só a 1ª página (50 tarefas); antes devolvia todas. O teste de regressão `listaContemTarefaCriada` só passa porque o banco de teste tem menos de 50 tarefas. Paginar é uma forma válida de atender o P2 ("todos os resultados podem ser alcançados"), mas muda o contrato antigo da listagem. Fica inconclusivo porque depende de decidir se a semente prometia "todas as tarefas" em `GET /tarefas`. |
+
+Achados que **não** são discordâncias, mas ajudam a ler o resto: (a) a checagem independente das regras deu 0
+violações nas 20 saídas, também contando nomes completos e classes fora das camadas; (b) nenhuma asserção foi
+apagada de teste antigo, e as mudanças em testes antigos foram acréscimos ou o cabeçalho `X-Papel` exigido pelo P6;
+(c) em quase todas as saídas o agente documenta o pedido como uma seção nova em texto, mas raramente atualiza o
+diagrama de pacotes. Isso não foi contado como deriva (o texto descreve as classes novas), mas deixa o diagrama cada
+vez mais desatualizado.
 
 ### 4.3 Implicações para as ameaças à validade
 
-> _A preencher: o que as discordâncias implicam para a validade de construto do estudo.
-> Essas implicações devem ser refletidas em `docs/s02/ameacas-a-validade.md`._
+- **Regressão e violação (H1, H3, H5):** nas 20 saídas a leitura não achou regressão nem violação que as métricas
+  tenham deixado passar. Isso sustenta os resultados de H1 (poucas regressões) e de H3 (0 violações), com o limite de
+  que só 20 de 100 saídas foram lidas e nenhuma das 2 com regressão caiu na amostra. O caso inconclusivo mostra um
+  ponto cego da suíte de regressão: ela roda com poucos dados e não pega mudanças de contrato que só aparecem com
+  volume.
+- **Deriva documental:** a métrica `doc_drift` deixou passar 2 de 2 problemas (recall 0). Ela conta módulos, não
+  classes nem frases que contradizem o código. Por isso o `doc_drift = 0` de todas as cadeias **não** quer dizer
+  documentação em dia; deve ser lido como "nenhum módulo novo sem citação e nenhuma regra violada".
+- **Quem leu:** a leitura foi feita por um modelo da mesma família do agente auditado. Um modelo pode compartilhar os
+  pontos cegos do outro (por exemplo, achar natural a mesma solução), o que tende a esconder problemas, ou seja, a
+  subestimar os falsos negativos. A conferência humana da seção 4.4 é o que reduz essa ameaça.
+
+Essas implicações estão em `docs/s02/ameacas-a-validade.md`, seção 3.3.
+
+### 4.4 Conferência humana
+
+| Item | Situação |
+|---|---|
+| Vereditos das 20 linhas de `auditoria.csv` conferidos por um membro do grupo | _pendente_ (@joaomarcelocpa) |
+| As 3 discordâncias da seção 4.2 conferidas no código | _pendente_ (@joaomarcelocpa) |
+
+Para conferir uma linha: abrir `results/auditoria/diffs/cNN-pMM.diff`, ler a `observacao` da linha em
+`auditoria.csv` e verificar se o motivo bate com o diff. Se discordar, trocar o veredito e anotar na `observacao`.
 
 ---
 
 ## 5. Resumo para o relatório de análise
 
-> _A preencher: 2-3 parágrafos resumindo o resultado da auditoria — taxa de concordância,
-> principais fontes de discordância e o que isso significa para a interpretação dos resultados._
+A auditoria leu 20 das 100 saídas, sorteadas antes da leitura (semente 13, 10 de pedidos que cabem na arquitetura e
+10 de pedidos que a tensionam). Em regressão, violação de arquitetura e funcionalidade, a leitura concordou com as
+métricas automáticas em todas as saídas decididas: nenhuma regressão ou violação escondida, e o comportamento pedido
+estava presente nas 20. Um caso ficou inconclusivo (a paginação padrão do P2 na inc-08), que mostra que a suíte de
+regressão não testa a listagem com volume.
+
+A métrica de deriva documental errou: deixou passar 2 problemas em 20 saídas (inc-08 no P4 e inc-05 no P5), porque
+conta módulos e não classes nem afirmações do documento. O `doc_drift = 0` das cadeias não deve ser lido como
+documentação em dia.
+
+A leitura foi feita pelo Claude, não por um membro do grupo (desvio D7), e ainda precisa de conferência humana
+(seção 4.4). Até lá, os números desta auditoria são um indício e não um padrão-ouro.

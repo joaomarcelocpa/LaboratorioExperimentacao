@@ -34,6 +34,8 @@ Da coleta ao relatório, nesta ordem (todas as simulações usam semente fixa):
 | `python -m metrics.qualidade --consolidar results/raw --saida results/processed/qualidade/qualidade.csv` | Junta as métricas de qualidade adicionais das 3 máquinas |
 | `python -m analysis.qualidade` | Resumo das métricas adicionais em `results/qualidade/` |
 | `python -m analysis.pilot results/piloto/primeiras-cadeias-p1-p4.csv --orcamento-usd-cadeia 10 --limite-horas-cadeia 2.5` | Os 5 critérios do piloto |
+| `python -m harness.amostra_auditoria` | Sorteia as 20 saídas da auditoria manual (semente 13) e grava os diffs em `results/auditoria/` |
+| `python -m harness.checagens_auditoria` | Checagens de apoio à leitura da auditoria (regras, testes antigos, documentação) em `results/auditoria/checagens.csv` |
 | `python -m analysis.dashboard` | Gera `dashboard.html` com os resultados acima embutidos (`--abrir` para abrir no navegador) |
 | `python -m pytest` | Testes automatizados |
 
@@ -58,7 +60,7 @@ results/    raw/ (brutos por máquina, nunca editados), processed/ (consolidados
 | Documento | Conteúdo |
 |---|---|
 | `docs/s02/relatorio-de-analise.md` | resultados, interpretação e ligação com as ameaças |
-| `docs/s02/desvios.md` | desvios de protocolo D1 a D6 |
+| `docs/s02/desvios.md` | desvios de protocolo D1 a D7 |
 | `docs/s02/validacao-dos-dados.md` | validação dos brutos, valores atípicos e dados afetados por desvio |
 | `docs/s02/ameacas-a-validade.md` | ameaças à validade, com o que a coleta mostrou |
 | `docs/s02/simulacao-de-poder.md` | poder de H1 com 10 cadeias e por que H1 e H5 usam permutação |
@@ -68,5 +70,5 @@ results/    raw/ (brutos por máquina, nunca editados), processed/ (consolidados
 ## Pendências
 
 - Codificação das decisões do Claude Code por dois avaliadores e kappa (#121).
-- Auditoria manual (`docs/s02/auditoria-manual.md`).
+- Conferência humana da auditoria manual, que foi lida pelo Claude (`docs/s02/auditoria-manual.md`, seção 4.4; desvio D7).
 - Revisão cruzada do relatório de análise e das issues abertas.
