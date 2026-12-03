@@ -87,13 +87,13 @@ A nova medição com o auxiliar antigo reproduz a coleta, o que confirma que a d
 **Decisão:** manter a leitura como indício, declarada como feita por IA em `auditoria-manual.md` e no relatório, até a conferência humana (`auditoria-manual.md`, seção 4.4).
 **Aprovado por:** @joaomarcelocpa, @bernardordm e @DevMiguelDiniz (aprovação assíncrona, registrada por @DevMiguelDiniz em 2026-12-03)
 
-### D8 — Codificação das decisões feita pelos papéis B e C (não A e B), com a leitura do B feita pelo Claude
+### D8 — Codificação das decisões com os três avaliadores e a leitura do B feita pelo Claude
 
 **Data:** 2026-12-03
 **Descoberto por:** @DevMiguelDiniz
 **Passo afetado:** nenhum dado da coleta; método da codificação (`codificacao-decisoes.md`, `livro-de-codigos.md`)
-**Descrição:** o livro de códigos prevê os avaliadores A e B e o desempate pelo C. Para reduzir as comparações, a codificação e o kappa passam a ser entre **B e C**, e o desempate, se precisar, vai para **A**. A codificação do avaliador B foi feita pelo Claude (Claude Code), a pedido de @DevMiguelDiniz, sobre os diffs de `results/codificacao/diffs/`, com o livro de códigos congelado e regras operacionais registradas em `codificacao-decisoes.md` (seção 3.5). O livro de códigos não mudou.
-**Impacto estimado:** nenhum nos dados. O B ser uma leitura do Claude tende a concordar mais com o raciocínio do agente codificado (mesma família de modelos), o que pode inflar o kappa; o C é humano, então o kappa B×C é também uma medida disso.
+**Descrição:** o livro de códigos prevê dois avaliadores (A e B) e o C só para desempatar. Passam a codificar os **três** (A, B e C), cada um de forma independente. O kappa é calculado **por par** (A×B, A×C, B×C, de Cohen) e para os três juntos (de Fleiss); o desempate de uma discordância é por **maioria** (2 de 3). A codificação do avaliador B foi feita pelo Claude (Claude Code), a pedido de @DevMiguelDiniz, sobre os diffs de `results/codificacao/diffs/`, com o livro de códigos congelado e regras operacionais registradas em `codificacao-decisoes.md` (seção 3.5). O livro de códigos não mudou.
+**Impacto estimado:** nenhum nos dados. Com a leitura do B vinda de um modelo da mesma família do agente codificado, o kappa de B com os humanos pode sair maior ou menor que o entre os humanos; por isso o relatório mostra os três pares.
 **Decisão:** manter; registrar a limitação no relatório.
 **Aprovado por:** `_pendente_` @bernardordm e @joaomarcelocpa
 

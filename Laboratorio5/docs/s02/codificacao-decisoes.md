@@ -2,9 +2,10 @@
 
 Base: PLANEJAMENTO.pdf, seções 3.9 e 4.1. Issue: #114.
 
-> **Status (2026-12-03):** coleta concluída. Avaliadores: **B e C** (desvio D8; o A só desempata). A amostra de
-> calibração e os diffs estão prontos; o avaliador B codificou a calibração (leitura feita pelo Claude, D8) e falta o C.
-> Para manter a independência, o `avaliador-B.csv` **não** é versionado antes de o C entregar o `avaliador-C.csv`.
+> **Status (2026-12-03):** coleta concluída. Avaliadores: **A, B e C**, independentes (desvio D8). A amostra de
+> calibração e os diffs estão prontos; o avaliador B codificou a calibração (leitura feita pelo Claude, D8) e faltam A e C.
+> Para manter a independência, o `avaliador-B.csv` **não** é versionado antes de A e C entregarem os deles
+> (`avaliador-A.csv` e `avaliador-C.csv`). Kappa: `python -m analysis.codificacao kappa A.csv B.csv C.csv`.
 
 ---
 

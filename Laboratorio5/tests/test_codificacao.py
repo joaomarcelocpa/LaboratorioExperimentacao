@@ -42,3 +42,11 @@ def test_exige_mesmos_commits_e_codigo_preenchido():
         c.kappa_por_categoria(a, b)
     with pytest.raises(ValueError):
         c.kappa_por_categoria(_cod(["x", ""]), _cod(["x", "y"]))
+
+
+def test_fleiss_e_tres_avaliadores():
+    assert c.kappa_fleiss([["a", "a", "a"], ["b", "b", "b"]]) == 1.0
+    assert c.kappa_fleiss([["a", "a", "b"], ["b", "b", "a"], ["a", "b", "b"], ["a", "a", "a"]]) < 1.0
+    a = b = z = _cod(["x", "y", "x"])
+    r = c.kappa_tres(a, b, z)
+    assert (r["fleiss"] == 1.0).all() and (r["kappa_AB"] == 1.0).all()

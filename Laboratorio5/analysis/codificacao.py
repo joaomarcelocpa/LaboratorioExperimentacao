@@ -2,7 +2,8 @@
 
 Uso (da pasta Laboratorio5, depois de `python -m harness.consolidar`):
     python -m analysis.codificacao amostra                      # sorteia a calibração e grava os diffs
-    python -m analysis.codificacao kappa A.csv B.csv            # kappa por categoria e tabela de discordâncias
+    python -m analysis.codificacao kappa A.csv B.csv [C.csv]    # kappa por categoria e tabela de discordâncias
+                                                                # com 3 avaliadores: pares (Cohen) e Fleiss
 
 Amostra (livro de códigos, "Protocolo de calibração"): 20% dos commits (mínimo 20), semente 7, estratificada por
 tipo de pedido (cabe e tensiona, mesmo número de cada). Com a coleta só no modo incremental, o estrato de modo não
@@ -111,6 +112,35 @@ def kappa_por_categoria(a: pd.DataFrame, b: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(linhas)
 
 
+def kappa_fleiss(rotulos: list[list[str]]) -> float:
+    """Kappa de Fleiss: `rotulos[i]` são os rótulos que os avaliadores deram ao item i (mesmo número de avaliadores)."""
+    n_itens, m = len(rotulos), len(rotulos[0])
+    if n_itens == 0 or any(len(r) != m for r in rotulos) or m < 2:
+        raise ValueError("itens vazios ou número de avaliadores diferente")
+    cats = sorted({x for r in rotulos for x in r})
+    cont = [[r.count(c) for c in cats] for r in rotulos]
+    p_i = [(sum(x * x for x in linha) - m) / (m * (m - 1)) for linha in cont]
+    p_j = [sum(linha[j] for linha in cont) / (n_itens * m) for j in range(len(cats))]
+    pe = sum(x * x for x in p_j)
+    po = sum(p_i) / n_itens
+    return 1.0 if pe == 1 else (po - pe) / (1 - pe)
+
+
+def kappa_tres(a: pd.DataFrame, b: pd.DataFrame, c: pd.DataFrame) -> pd.DataFrame:
+    """Cohen por par e Fleiss dos três, por categoria."""
+    ab, ac, bc = kappa_por_categoria(a, b), kappa_por_categoria(a, c), kappa_por_categoria(b, c)
+    j = _juntar(_juntar(a, b)[["cadeia_id", "passo"]], c[["cadeia_id", "passo"]])
+    linhas = []
+    for i, cat in enumerate(CATEGORIAS):
+        por_id = {}
+        for nome, d in (("a", a), ("b", b), ("c", c)):
+            por_id[nome] = {(r["cadeia_id"], r["passo"]): _rotulo(r[cat]) for _, r in d.iterrows()}
+        itens = [[por_id[n][(r["cadeia_id"], r["passo"])] for n in "abc"] for _, r in j.iterrows()]
+        linhas.append(dict(categoria=cat, n=len(j), kappa_AB=ab.iloc[i]["kappa"], kappa_AC=ac.iloc[i]["kappa"],
+                           kappa_BC=bc.iloc[i]["kappa"], fleiss=round(kappa_fleiss(itens), 3)))
+    return pd.DataFrame(linhas)
+
+
 def kappa_por_codigo(a: pd.DataFrame, b: pd.DataFrame) -> pd.DataFrame:
     j = _juntar(a, b)
     linhas = []
@@ -146,6 +176,7 @@ def principal(argv=None) -> None:
     k = sub.add_parser("kappa")
     k.add_argument("avaliador_1", type=Path)
     k.add_argument("avaliador_2", type=Path)
+    k.add_argument("avaliador_3", type=Path, nargs="?")
     a = ap.parse_args(argv)
     if a.cmd == "amostra":
         m = gravar_amostra(pd.read_csv(a.passos), a.raw, a.saida)
@@ -153,6 +184,11 @@ def principal(argv=None) -> None:
     else:
         x, y = pd.read_csv(a.avaliador_1, dtype=str), pd.read_csv(a.avaliador_2, dtype=str)
         x["passo"], y["passo"] = x["passo"].astype(int), y["passo"].astype(int)
+        if a.avaliador_3:
+            z = pd.read_csv(a.avaliador_3, dtype=str)
+            z["passo"] = z["passo"].astype(int)
+            print(kappa_tres(x, y, z).to_string(index=False))
+            print()
         print(kappa_por_categoria(x, y).to_string(index=False))
         print()
         print(kappa_por_codigo(x, y).to_string(index=False))
