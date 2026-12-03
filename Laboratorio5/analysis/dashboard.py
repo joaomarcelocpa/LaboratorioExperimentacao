@@ -3,8 +3,9 @@
 A página é um único HTML com os dados embutidos: abre com duplo clique, sem servidor e sem internet.
 Os dados vêm só de arquivos já gerados pelos scripts do pipeline (nada é recalculado aqui):
 `results/processed/passos.csv`, `results/processed/qualidade/qualidade.csv`, `results/testes_holm.csv`,
-`results/sobrevivencia/kaplan_meier.csv`, `results/power/poder.csv`, `results/qualidade/pior_classe.csv`
-e o plano de execução.
+`results/sobrevivencia/kaplan_meier.csv`, `results/power/poder.csv`, `results/qualidade/pior_classe.csv`,
+`results/auditoria/auditoria.csv` e `results/auditoria/checagens.csv`, o plano de execução e, para saber se a
+auditoria já teve conferência humana, a seção 4.4 de `docs/s02/auditoria-manual.md`.
 
 Uso (da pasta Laboratorio5, depois de `python -m harness.consolidar`, `python -m analysis.run ...`,
 `python -m analysis.power` e `python -m analysis.qualidade`):
@@ -79,6 +80,37 @@ def _cadeias(passos: pd.DataFrame, qual: pd.DataFrame, plano: pd.DataFrame) -> l
     return saida
 
 
+DIMENSOES_AUDITORIA = {  # dimensão -> (veredito manual, classificação contra a métrica automática)
+    "funcionalidade": ("funcionalidade_manual", None),
+    "regressao": ("regressao_manual", "regressao_tp_tn_fp_fn"),
+    "arquitetura": ("violacao_arq_manual", "violacao_arq_tp_tn_fp_fn"),
+    "deriva": ("deriva_doc_manual", "deriva_doc_tp_tn_fp_fn"),
+}
+
+
+def conferencia_humana_pendente(texto_auditoria_manual: str) -> bool:
+    """True enquanto a tabela da seção 4.4 de auditoria-manual.md ainda tiver itens `_pendente_`."""
+    secao = texto_auditoria_manual.split("### 4.4", 1)[-1].split("\n## ", 1)[0]
+    return "_pendente_" in secao
+
+
+def _auditoria() -> dict:
+    aud = pd.read_csv(RES / "auditoria" / "auditoria.csv", dtype=str)
+    chec = pd.read_csv(RES / "auditoria" / "checagens.csv", dtype=str).set_index("commit_id")
+    linhas = []
+    for _, r in aud.iterrows():
+        x = dict(commit=r["commit_id"][:10], cadeia=int(r["cadeia_id"]), passo=int(r["passo"]),
+                 pedido=chec.loc[r["commit_id"], "pedido"] if r["commit_id"] in chec.index else None,
+                 tipo=r["tipo_pedido"], observacao=r["observacao"])
+        for dim, (manual, classe) in DIMENSOES_AUDITORIA.items():
+            x[dim] = r[manual]
+            # a funcionalidade é comparada com os testes de aceitação, que passaram nas 20 saídas da amostra
+            x[dim + "_classe"] = r[classe] if classe else {"OK": "TN", "PROBLEMA": "FN"}.get(r[manual], "inconclusivo")
+        linhas.append(x)
+    doc = (LAB / "docs" / "s02" / "auditoria-manual.md").read_text(encoding="utf-8")
+    return {"saidas": linhas, "conferencia_pendente": conferencia_humana_pendente(doc)}
+
+
 def montar_dados() -> dict:
     passos = pd.read_csv(RES / "processed" / "passos.csv")
     qual = pd.read_csv(RES / "processed" / "qualidade" / "qualidade.csv")
@@ -111,6 +143,7 @@ def montar_dados() -> dict:
         "poder": [dict(cenario=r["cenario"], risco=_num(r["risco"]), nivel=r["nivel"], poder=_num(r["poder"]))
                   for _, r in poder10.iterrows()],
         "pior_classe": pior.to_dict("records"),
+        "auditoria": _auditoria(),
     }
 
 

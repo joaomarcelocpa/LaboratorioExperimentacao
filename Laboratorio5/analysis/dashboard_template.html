@@ -195,6 +195,19 @@ footer.app-footer { margin-top: 36px; padding-top: 16px; border-top: 1px solid v
 .fluxo .passo.cabe { background: color-mix(in srgb, var(--cabe) 16%, transparent); color: var(--cabe); }
 .fluxo .passo.tens { background: color-mix(in srgb, var(--tens) 18%, transparent); color: var(--tens); }
 .fluxo .seta { color: var(--ink-muted); font-size: 12px; }
+.badge.inc { background: color-mix(in srgb, var(--tens) 18%, transparent); color: var(--tens); }
+.selo { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 4px 11px; border-radius: 999px; margin-top: 10px; }
+.selo.pend { background: color-mix(in srgb, var(--tens) 16%, transparent); color: var(--tens); }
+.selo.ok { background: var(--accent-wash); color: var(--accent-strong); }
+table.data-table tr.diverge td { background: color-mix(in srgb, var(--reg) 6%, transparent); }
+td.obs { font-size: 12.5px; color: var(--ink-secondary); min-width: 280px; }
+.nao-viu { display: block; font-size: 10.5px; font-weight: 700; color: var(--reg); margin-top: 3px; white-space: nowrap; }
+.diverg { border-left: 3px solid var(--reg); padding: 2px 0 2px 12px; }
+.diverg.inc { border-left-color: var(--tens); }
+.diverg + .diverg { margin-top: 16px; }
+.diverg-tit { font-weight: 700; font-size: 14px; }
+.diverg-tit code { font-size: 12px; }
+.diverg p { margin: 4px 0 0; font-size: 13.5px; color: var(--ink-secondary); }
 .lista { margin: 8px 0 0; padding-left: 18px; font-size: 14px; color: var(--ink-secondary); }
 .lista li + li { margin-top: 6px; }
 .lista strong { color: var(--ink); }
@@ -228,7 +241,8 @@ footer.app-footer { margin-top: 36px; padding-top: 16px; border-top: 1px solid v
           <button class="tab-btn" role="tab" data-tab="pedidos">4 · Tipo de pedido<small>H5</small></button>
           <button class="tab-btn" role="tab" data-tab="qualidade">5 · Qualidade interna<small>exploratório</small></button>
           <button class="tab-btn" role="tab" data-tab="custo">6 · Custo<small>esforço do agente</small></button>
-          <button class="tab-btn" role="tab" data-tab="conclusao">7 · Conclusão<small>respostas e limites</small></button>
+          <button class="tab-btn" role="tab" data-tab="auditoria">7 · Auditoria<small>leitura do código</small></button>
+          <button class="tab-btn" role="tab" data-tab="conclusao">8 · Conclusão<small>respostas e limites</small></button>
         </div>
         <button class="step-btn" id="nextBtn" aria-label="Próxima seção">›</button>
         <div class="nav-divider"></div>
@@ -649,6 +663,64 @@ const D = __DADOS__;
     ligarSeg("segC", desenhar); desenhar("custo");
   };
 
+  const AUD = D.auditoria;
+  const DIMS = [
+    { k: "funcionalidade", txt: "Funcionalidade", contra: "testes de aceitação" },
+    { k: "regressao", txt: "Regressão", contra: "testes de regressão" },
+    { k: "arquitetura", txt: "Arquitetura", contra: "checagem estática das regras" },
+    { k: "deriva", txt: "Deriva da documentação", contra: "métrica doc_drift" },
+  ];
+  const veredito = (v, classe) => {
+    const b = v === "OK" ? '<span class="badge neutral">OK</span>' : v === "PROBLEMA" ? '<span class="badge reg">problema</span>' : '<span class="badge inc">inconclusivo</span>';
+    return b + (classe === "FN" ? '<span class="nao-viu">a métrica não viu</span>' : "");
+  };
+  const nomeSaida = s => `inc-${String(s.cadeia).padStart(2, "0")}, passo ${s.passo}`;
+  VIEWS.auditoria = () => {
+    const S = AUD.saidas;
+    const conta = (k, c) => S.filter(s => s[k + "_classe"] === c).length;
+    const diverg = S.filter(s => DIMS.some(d => s[d.k] !== "OK"));
+    const fnDeriva = conta("deriva", "FN"), incReg = conta("regressao", "inconclusivo");
+    const selo = AUD.conferencia_pendente
+      ? '<span class="selo pend">Lida pelo Claude · conferência humana pendente (desvio D7)</span>'
+      : '<span class="selo ok">Lida pelo Claude · conferida por um membro do grupo</span>';
+    const linhasConc = DIMS.map(d => {
+      const tp = conta(d.k, "TP"), tn = conta(d.k, "TN"), fp = conta(d.k, "FP"), fn = conta(d.k, "FN"), inc = conta(d.k, "inconclusivo");
+      const decididos = tp + tn + fp + fn;
+      const recall = tp + fn > 0 ? `${tp} de ${tp + fn}` : "não definido";
+      return `<tr><td><strong>${d.txt}</strong><div class="card-note">contra ${d.contra}</div></td><td class="num">${tp}</td><td class="num">${tn}</td><td class="num">${fp}</td><td class="num">${fn ? `<strong style="color:var(--reg)">${fn}</strong>` : fn}</td><td class="num">${inc}</td><td class="num">${tp + tn} de ${decididos}</td><td class="num">${recall}</td></tr>`;
+    }).join("");
+    const cartoesDiverg = diverg.map(s => {
+      const dims = DIMS.filter(d => s[d.k] !== "OK");
+      const inc = dims.every(d => s[d.k] === "INCONCLUSIVO");
+      return `<div class="diverg ${inc ? "inc" : ""}"><div class="diverg-tit">${nomeSaida(s)} (${s.pedido}) · ${dims.map(d => d.txt.toLowerCase() + ": " + s[d.k].toLowerCase()).join(", ")} <code>${s.commit}</code></div><p>${s.observacao}</p></div>`;
+    }).join("");
+    const linhas = S.slice().sort((a, b) => a.cadeia - b.cadeia || a.passo - b.passo).map(s =>
+      `<tr class="${diverg.includes(s) ? "diverge" : ""}"><td style="white-space:nowrap">${nomeSaida(s)}</td><td style="white-space:nowrap"><strong>${s.pedido}</strong> ${badgeTipo(s.tipo)}</td>${DIMS.map(d => `<td>${veredito(s[d.k], s[d.k + "_classe"])}</td>`).join("")}<td class="obs">${s.observacao}</td></tr>`).join("");
+    return head("Auditoria", "O que a leitura do código achou que as métricas não viram",
+      `Foram sorteadas ${S.length} das ${R.passos} saídas do agente. Em cada uma, o diff foi lido e comparado com o pedido em 4 dimensões, e o veredito da leitura foi comparado com o que as métricas automáticas disseram. Nas ${S.length} saídas as métricas não acusaram nada, então a auditoria só pode achar o que elas deixaram passar.`) +
+      selo + `<div style="height:16px"></div>` +
+      `<div class="kpi-row">` +
+      kpi("Saídas lidas", `${S.length} de ${R.passos}`, "sorteio estratificado por tipo de pedido") +
+      kpi("Regressão escondida", "0", incReg ? `${incReg} caso inconclusivo` : "nenhum caso") +
+      kpi("Violação escondida", "0", "também contando nomes completos no código") +
+      kpi("Deriva que a métrica não viu", `${fnDeriva} de ${fnDeriva + conta("deriva", "TP")}`, "a métrica conta módulos, não classes nem frases", fnDeriva ? "reg" : "") +
+      `</div>` +
+      `<div class="grid-main">` +
+      card("Leitura × métricas automáticas", "TP, TN, FP e FN tomam a leitura como referência",
+        `<div class="table-scroll"><table class="data-table"><thead><tr><th>Dimensão</th><th class="num">TP</th><th class="num">TN</th><th class="num">FP</th><th class="num">FN</th><th class="num">Inconcl.</th><th class="num">Concordância</th><th class="num">Recall</th></tr></thead><tbody>${linhasConc}</tbody></table></div>`) +
+      card("O que isso muda", "",
+        `<ul class="lista">
+          <li><strong>Regressão e arquitetura se sustentam</strong>: a leitura não achou nada escondido, mas nenhuma das 2 saídas com regressão caiu na amostra.</li>
+          <li><strong>doc_drift = 0 não quer dizer documentação em dia</strong>: a métrica deixou passar ${fnDeriva} de ${fnDeriva} problemas.</li>
+          <li><strong>Ponto cego da suíte de regressão</strong>: ela roda com poucos dados e não pega mudanças de contrato que só aparecem com volume (a paginação do P2).</li>
+          <li><strong>Mesma família de modelo</strong>: o leitor (Claude Opus) e o agente (Claude Sonnet) podem ter os mesmos pontos cegos; ${AUD.conferencia_pendente ? "a conferência humana ainda está pendente" : "a conferência humana reduz essa ameaça"}.</li>
+        </ul>`) +
+      `</div>` +
+      card("As divergências", `${diverg.length} das ${S.length} saídas`, cartoesDiverg, "gap") +
+      card("As 20 saídas lidas", "linhas destacadas: divergência com a métrica automática",
+        `<div class="table-scroll"><table class="data-table"><thead><tr><th>Saída</th><th>Pedido</th>${DIMS.map(d => `<th>${d.txt}</th>`).join("")}<th>O que a leitura viu</th></tr></thead><tbody>${linhas}</tbody></table></div>`, "gap");
+  };
+
   VIEWS.conclusao = () => {
     const q = (n, pergunta, resp, cls, txt) => `<div class="q-card"><div class="q-num">${n}</div><div class="q-body"><div class="q-text">${pergunta}</div><span class="resp ${cls}">${resp}</span><div class="q-ans">${txt}</div></div></div>`;
     const nomeH = { H1: "H1", H2: "H2", H3: "H3", H5: "H5" };
@@ -671,14 +743,14 @@ const D = __DADOS__;
           <li><strong>Testes quebram em bloco</strong>: por isso H1 e H5 usam permutação e não o modelo misto, que errava demais.</li>
           <li><strong>O instrumento errou uma vez</strong>: 8 falsas regressões na inc-05 (desvio D6), corrigidas antes da análise.</li>
           <li><strong>Um modelo, uma semente, um modo</strong>: o resultado vale para este agente e esta aplicação.</li>
-          <li><strong>Auditoria de 20 saídas</strong>: nenhuma regressão ou violação escondida; a métrica de deriva da documentação deixou passar 2 problemas. A leitura foi feita pelo Claude e ainda precisa de conferência humana (desvio D7).</li>
+          <li><strong>Auditoria de 20 saídas</strong>: nenhuma regressão ou violação escondida; a métrica de deriva da documentação deixou passar 2 problemas. ${AUD.conferencia_pendente ? "A leitura foi feita pelo Claude e ainda precisa de conferência humana (desvio D7)." : "Lida pelo Claude e conferida por um membro do grupo (desvio D7)."}</li>
           <li><strong>Ainda pendente</strong>: a codificação das decisões do agente com kappa (dois avaliadores).</li>
         </ul>`) +
       `</div>`;
   };
 
   // ---------- navegação ----------
-  const ORDEM = ["experimento", "regressao", "estrutura", "pedidos", "qualidade", "custo", "conclusao"];
+  const ORDEM = ["experimento", "regressao", "estrutura", "pedidos", "qualidade", "custo", "auditoria", "conclusao"];
   const main = $("views"), montadas = {};
   ORDEM.forEach(id => { const s = document.createElement("section"); s.className = "view"; s.id = "view-" + id; main.appendChild(s); });
   const tabs = [...document.querySelectorAll(".tab-btn")];

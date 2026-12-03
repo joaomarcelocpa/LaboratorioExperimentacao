@@ -3,7 +3,7 @@
 
 Experimento controlado com software real: o Claude Code (2.1.238, `claude-sonnet-5-5`, configuração padrão) implementa 10 pedidos consecutivos de comportamento (P1 a P10) sobre uma mesma aplicação Java (a semente), e o código é medido do passo 0 ao 10. Coleta: **10 cadeias, só o modo incremental**, em 3 máquinas, em 2026-12-01 e 02. O modo regenerado e a H4 saíram do desenho por prazo e limite do plano (`docs/s02/escopo-da-coleta.md`).
 
-**Onde começar:** `dashboard.html` (abra com duplo clique; resultados em 7 abas, sem servidor e sem internet) e `docs/s02/relatorio-de-analise.md` (resultados e interpretação).
+**Onde começar:** `dashboard.html` (abra com duplo clique; resultados em 8 abas, sem servidor e sem internet) e `docs/s02/relatorio-de-analise.md` (resultados e interpretação).
 
 ## Resultado em uma frase por hipótese
 
